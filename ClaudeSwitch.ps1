@@ -1097,4 +1097,28 @@ if ($script:State.accounts.Count -eq 0) { Set-View 'ViewOnboard' } else { Set-Vi
 Start-UpdateCheck
 # Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente
 if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
+
+# Windows garde en cache l'icone d'un raccourci par chemin de fichier : quand l'icone change,
+# on la copie sous un nouveau nom (empreinte du fichier) et on y fait pointer nos raccourcis.
+function Update-ShortcutIcons {
+    $ico = Join-Path $AppDir 'ClaudeSwitch.ico'
+    if (-not (Test-Path $ico)) { return }
+    $iconDir = Join-Path $Root 'icons'
+    New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
+    $stamped = Join-Path $iconDir ('ClaudeSwitch-' + (Get-FileHash $ico -Algorithm MD5).Hash.Substring(0, 8).ToLower() + '.ico')
+    if (-not (Test-Path $stamped)) { Copy-Item $ico $stamped -Force }
+    $sh = New-Object -ComObject WScript.Shell
+    $me = Join-Path $AppDir 'ClaudeSwitch.ps1'
+    $changed = $false
+    foreach ($dir in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Startup')) {
+        foreach ($f in Get-ChildItem $dir -Filter 'Claude Switch*.lnk' -ErrorAction SilentlyContinue) {
+            $l = $sh.CreateShortcut($f.FullName)
+            if ($l.Arguments -notlike "*$me*") { continue }
+            if ($l.IconLocation -ne "$stamped,0") { $l.IconLocation = "$stamped,0"; $l.Save(); $changed = $true }
+        }
+    }
+    Get-ChildItem $iconDir -Filter '*.ico' | Where-Object { $_.FullName -ne $stamped } | Remove-Item -Force -ErrorAction SilentlyContinue
+    if ($changed) { try { Start-Process ie4uinit.exe -ArgumentList '-show' -WindowStyle Hidden } catch {} }
+}
+try { Update-ShortcutIcons } catch { Write-Log "Icones des raccourcis : $_" }
 $Window.ShowDialog() | Out-Null
