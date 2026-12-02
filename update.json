@@ -1,15 +1,15 @@
 {
-  "version": "1.1.2",
-  "notes": "Mises à jour automatiques, menu « ··· » lisible, avatars en image.",
-  "files": [
-    "ClaudeSwitch.ps1",
-    "ClaudeSwitch.xaml",
-    "ClaudeSwitch.ico",
-    "ClaudeSwitch.png",
-    "Install.ps1",
-    "Installer.cmd",
-    "Désinstaller.cmd",
-    "LISEZMOI.txt",
-    "update.json"
-  ]
+    "version":  "1.2.0",
+    "notes":  "Nouveau : icône près de l\u0027horloge pour changer de compte en 2 clics.",
+    "files":  [
+                  "ClaudeSwitch.ps1",
+                  "ClaudeSwitch.xaml",
+                  "ClaudeSwitch.ico",
+                  "ClaudeSwitch.png",
+                  "Install.ps1",
+                  "Installer.cmd",
+                  "Désinstaller.cmd",
+                  "LISEZMOI.txt",
+                  "update.json"
+              ]
 }

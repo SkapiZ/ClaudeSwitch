@@ -15,6 +15,11 @@ $links = @(
 
 if ($Uninstall) {
     foreach ($l in $links) { if (Test-Path $l.Path) { Remove-Item $l.Path -Force } }
+    # Icone pres de l'horloge : raccourci de demarrage + fermeture de l'icone en cours
+    $trayLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
+    if (Test-Path $trayLnk) { Remove-Item $trayLnk -Force }
+    $ev = $null
+    if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchTrayQuit', [ref]$ev)) { [void]$ev.Set() }
     [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User')
     $shell.Popup("Raccourcis retirés.`n`nTes sessions sont toujours dans :`n$env:LOCALAPPDATA\ClaudeSwitch`n(supprime ce dossier si tu n'en as plus besoin).", 0, 'Claude Switch', 64) | Out-Null
     exit

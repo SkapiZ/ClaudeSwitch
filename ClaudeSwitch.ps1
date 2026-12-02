@@ -5,11 +5,12 @@
 #  ClaudeSwitch.ps1                 -> ouvre la fenetre
 #  ClaudeSwitch.ps1 -Next           -> bascule direct sur le compte suivant
 #  ClaudeSwitch.ps1 -Account "Nom"  -> bascule direct sur ce compte
+#  ClaudeSwitch.ps1 -Tray           -> icone pres de l'horloge (menu des comptes)
 # =====================================================================
-param([switch]$Next, [string]$Account)
+param([switch]$Next, [string]$Account, [switch]$Tray)
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
 # Cache la console si on a ete lance depuis un .bat / raccourci
 try {
@@ -360,6 +361,174 @@ if ($Next -or $Account) {
 }
 
 # ---------------------------------------------------------------------
+#  Icone pres de l'horloge (zone de notification)
+#  Un processus "-Tray" lance a l'ouverture de session (dossier Demarrage).
+# ---------------------------------------------------------------------
+$PsExe        = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$TrayLink     = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
+$TrayQuitName = 'Local\ClaudeSwitchTrayQuit'
+
+function Get-TraySetting {
+    if (-not ($script:State.settings.PSObject.Properties.Name -contains 'tray')) {
+        $script:State.settings | Add-Member -NotePropertyName tray -NotePropertyValue $true
+    }
+    return [bool]$script:State.settings.tray
+}
+
+function Start-AppProcess([string]$extra) {
+    Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" $extra"
+}
+
+function Test-TrayRunning {
+    $m = $null
+    if ([Threading.Mutex]::TryOpenExisting('Local\ClaudeSwitchTray', [ref]$m)) { $m.Dispose(); return $true }
+    return $false
+}
+
+# Demande a l'icone en cours de se fermer (elle verifie chaque seconde)
+function Stop-Tray {
+    $ev = $null
+    if ([Threading.EventWaitHandle]::TryOpenExisting($TrayQuitName, [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
+}
+
+function Set-TrayEnabled([bool]$on) {
+    if ($on) {
+        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($TrayLink)
+        $lnk.TargetPath       = $PsExe
+        $lnk.Arguments        = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" -Tray"
+        $lnk.WorkingDirectory = $AppDir
+        $lnk.IconLocation     = "$(Join-Path $AppDir 'ClaudeSwitch.ico'),0"
+        $lnk.WindowStyle      = 7
+        $lnk.Save()
+        if (-not (Test-TrayRunning)) { Start-AppProcess '-Tray' }
+    } else {
+        if (Test-Path $TrayLink) { Remove-Item $TrayLink -Force }
+        Stop-Tray
+    }
+}
+
+# Petite pastille ronde (image ou couleur + initiale) pour le menu
+function New-TrayAvatar($acc, [int]$size = 32) {
+    $bmp = New-Object Drawing.Bitmap($size, $size)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'; $g.TextRenderingHint = 'AntiAliasGridFit'
+    $rect = New-Object Drawing.Rectangle(0, 0, ($size - 1), ($size - 1))
+    $path = New-Object Drawing.Drawing2D.GraphicsPath; $path.AddEllipse($rect)
+    $drawn = $false
+    if ($acc.avatar -and (Test-Path $acc.avatar)) {
+        try {
+            $ms = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($acc.avatar))
+            $img = [Drawing.Image]::FromStream($ms)
+            $g.SetClip($path)
+            $side = [Math]::Min($img.Width, $img.Height)
+            $src = New-Object Drawing.Rectangle([int](($img.Width - $side) / 2), [int](($img.Height - $side) / 2), $side, $side)
+            $g.DrawImage($img, $rect, $src, [Drawing.GraphicsUnit]::Pixel)
+            $g.ResetClip(); $img.Dispose(); $drawn = $true
+        } catch {}
+    }
+    if (-not $drawn) {
+        $g.FillPath((New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml($acc.color))), $path)
+        $font = New-Object Drawing.Font('Segoe UI', ($size * 0.42), [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $fmt = New-Object Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
+        $g.DrawString($acc.name.Substring(0, 1).ToUpper(), $font, (New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml('#1A1622'))), [Drawing.RectangleF]$rect, $fmt)
+    }
+    $g.Dispose()
+    return $bmp
+}
+
+if ($Tray) {
+    $created = $false
+    $script:TrayMutex = New-Object Threading.Mutex($true, 'Local\ClaudeSwitchTray', [ref]$created)
+    if (-not $created) { exit }   # deja lancee
+    $quitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $TrayQuitName)
+    [void]$quitEv.Reset()
+
+    [Windows.Forms.Application]::EnableVisualStyles()
+    $ni = New-Object Windows.Forms.NotifyIcon
+    $icoFile = Join-Path $AppDir 'ClaudeSwitch.ico'
+    $ni.Icon = $(if (Test-Path $icoFile) { New-Object Drawing.Icon((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($icoFile))), 32, 32) } else { [Drawing.SystemIcons]::Application })
+    $ni.Text = 'Claude Switch'
+    $menu = New-Object Windows.Forms.ContextMenuStrip
+    $menu.ImageScalingSize = New-Object Drawing.Size(22, 22)
+    $menu.Font = New-Object Drawing.Font('Segoe UI', 10)
+    $ni.ContextMenuStrip = $menu
+    $script:TrayBusy = $false
+
+    function Invoke-TraySwitch([string]$id) {
+        if ($script:TrayBusy) { return }
+        $script:State = Read-State
+        $acc = Get-Acc $id
+        if (-not $acc) { return }
+        if ($acc.id -eq $script:State.desktopActive -and ($acc.id -eq $script:State.codeActive -or -not $script:State.settings.switchCode)) {
+            $inst = Get-ClaudeInstall
+            if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
+            $ni.ShowBalloonTip(2000, 'Claude Switch', "Tu es déjà sur $($acc.name)", 'Info')
+            return
+        }
+        $firstTime = -not (Test-Path (Join-Path $DeskStash $acc.id)) -and $acc.id -ne $script:State.desktopActive
+        $script:TrayBusy = $true
+        try {
+            Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m" }
+            $msg = $(if ($firstTime) { "Session vierge : connecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" } else { "Tu es sur $($acc.name)" })
+            $ni.ShowBalloonTip(3000, 'Claude Switch', $msg, 'Info')
+        } catch {
+            Write-Log "ERREUR : $_"
+            $ni.ShowBalloonTip(6000, 'Claude Switch', "Échec : $($_.Exception.Message)", 'Error')
+        } finally {
+            $ni.Text = 'Claude Switch'
+            $script:TrayBusy = $false
+        }
+    }
+
+    # Le menu est reconstruit a chaque ouverture : il suit les changements faits dans la fenetre
+    $menu.Add_Opening({
+        $script:State = Read-State
+        foreach ($old in @($menu.Items)) { if ($old.Image) { $old.Image.Dispose() } }
+        $menu.Items.Clear()
+        foreach ($a in @($script:State.accounts)) {
+            $item = New-Object Windows.Forms.ToolStripMenuItem($a.name)
+            $item.Image = New-TrayAvatar $a 44
+            $item.Tag = $a.id
+            if ($a.id -eq $script:State.desktopActive) { $item.Font = New-Object Drawing.Font($menu.Font, [Drawing.FontStyle]::Bold); $item.Text = "$($a.name)   ✓" }
+            if ($a.email) { $item.ToolTipText = $a.email }
+            $item.Enabled = -not $script:TrayBusy
+            $item.Add_Click({ param($s, $e) Invoke-TraySwitch $s.Tag })
+            [void]$menu.Items.Add($item)
+        }
+        if ($script:State.accounts.Count -eq 0) { $e0 = $menu.Items.Add('Aucun compte pour l''instant'); $e0.Enabled = $false }
+        [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
+        $open = $menu.Items.Add('Ouvrir Claude Switch')
+        $open.Add_Click({ Start-AppProcess '' })
+        $hide = $menu.Items.Add('Masquer cette icône')
+        $hide.Add_Click({
+            $script:State = Read-State
+            [void](Get-TraySetting); $script:State.settings.tray = $false; Save-State
+            if (Test-Path $TrayLink) { Remove-Item $TrayLink -Force }
+            [void]$quitEv.Set()
+        })
+    })
+
+    # Clic gauche = meme menu que le clic droit
+    $showMenu = [Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance,NonPublic')
+    $ni.Add_MouseUp({ param($s, $e) if ($e.Button -eq [Windows.Forms.MouseButtons]::Left) { [void]$showMenu.Invoke($ni, $null) } })
+
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Interval = 1000
+    $timer.Add_Tick({
+        if ($quitEv.WaitOne(0)) {
+            $timer.Stop(); $ni.Visible = $false; $ni.Dispose()
+            [Windows.Forms.Application]::Exit()
+        }
+    })
+    $timer.Start()
+    $ni.Visible = $true
+    Write-Log "Icone pres de l'horloge lancee"
+    [Windows.Forms.Application]::Run()
+    $script:TrayMutex.ReleaseMutex()
+    exit
+}
+
+# ---------------------------------------------------------------------
 #  Interface
 # ---------------------------------------------------------------------
 [xml]$Xaml = Get-Content (Join-Path $AppDir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
@@ -491,7 +660,10 @@ function Install-Update {
         Write-Log "Mise a jour : v$AppVersion -> v$($r.version) (ancienne version : $bak)"
 
         Show-Result "Mis à jour en version $($r.version) !" $true
-        Wait-Pump 1200
+        # L'icone tourne encore avec l'ancien code : on la ferme, la fenetre relancee la redemarre
+        Stop-Tray
+        for ($i = 0; $i -lt 20 -and (Test-TrayRunning); $i++) { Wait-Pump 200 }
+        Wait-Pump 600
         $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         Start-Process -FilePath $ps -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`"" -WindowStyle Hidden
         $Window.Close()
@@ -751,6 +923,7 @@ function Render-Accounts {
     foreach ($a in @($script:State.accounts)) { [void]$ui.AccountList.Children.Add((New-Card $a)) }
     $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
+    $ui.ToggleTray.IsChecked = Get-TraySetting
     $cur = Get-Acc $script:State.desktopActive
     $ui.Subtitle.Text = $(if ($cur) { "Connecté : $($cur.name)  ·  clique sur un compte pour basculer" } else { 'Clique sur un compte pour basculer' })
 }
@@ -789,6 +962,7 @@ $ui.OnbGo.Add_Click({
     if (-not $name) { $ui.OnbName.Focus() | Out-Null; return }
     [void](Add-Account $name $ui.OnbEmail.Text.Trim() '' $true)
     Set-View 'ViewAccounts'; Render-Accounts
+    if (Get-TraySetting) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
     Open-Dialog $null
 })
 
@@ -806,6 +980,12 @@ $ui.ToggleCode.Add_Click({
     Save-State; Render-Accounts
 })
 $ui.ToggleClose.Add_Click({ $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
+$ui.ToggleTray.Add_Click({
+    [void](Get-TraySetting)
+    $script:State.settings.tray = [bool]$ui.ToggleTray.IsChecked
+    Save-State
+    try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
+})
 $Window.Add_KeyDown({ param($s, $e)
     if ($e.Key -eq 'Escape') { if ($ui.Dialog.Visibility -eq 'Visible') { $ui.Dialog.Visibility = 'Collapsed' } else { $Window.Close() } }
     if ($e.Key -eq 'Return' -and $ui.Dialog.Visibility -eq 'Visible') { $ui.DlgOk.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
@@ -813,4 +993,6 @@ $Window.Add_KeyDown({ param($s, $e)
 
 if ($script:State.accounts.Count -eq 0) { Set-View 'ViewOnboard' } else { Set-View 'ViewAccounts'; Render-Accounts }
 Start-UpdateCheck
+# Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente
+if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
 $Window.ShowDialog() | Out-Null

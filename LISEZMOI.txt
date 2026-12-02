@@ -16,6 +16,12 @@ CLAUDE CODE
 Si l'option « Basculer aussi Claude Code » est activée, Claude Code (terminal, VS Code)
 suit le même compte. Ferme et rouvre tes terminaux / VS Code après une bascule.
 
+ICÔNE PRÈS DE L'HORLOGE
+Claude Switch met une icône dans la zone de notification (la petite flèche ^ en bas à droite).
+Clic dessus -> la liste des comptes -> clic sur un compte, et c'est basculé.
+Astuce : fais glisser l'icône de la flèche vers la barre des tâches pour l'avoir toujours visible.
+Elle se lance avec Windows ; tu peux la retirer avec l'interrupteur « Icône près de l'horloge ».
+
 MISES À JOUR
 À chaque ouverture, l'app regarde s'il existe une nouvelle version.
 Si oui, un bandeau « Mise à jour disponible » apparaît : un clic et c'est fait.
