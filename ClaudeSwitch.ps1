@@ -385,7 +385,8 @@ function Brush([string]$hex) { [Windows.Media.BrushConverter]::new().ConvertFrom
 #  Mises a jour (depot GitHub public SkapiZ/ClaudeSwitch)
 #  update.json donne la version et la liste des fichiers de l'app.
 # ---------------------------------------------------------------------
-$UpdateBase = 'https://raw.githubusercontent.com/SkapiZ/ClaudeSwitch/main'
+$UpdateRepo = 'SkapiZ/ClaudeSwitch'
+$script:UpdRef = 'main'
 $AppVersion = '0.0.0'
 try { $AppVersion = [string](Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch {}
 $ui.VersionText.Text = "v$AppVersion"
@@ -396,18 +397,36 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $script:Http = New-Object Net.Http.HttpClient
     $script:Http.Timeout = [TimeSpan]::FromSeconds(20)
+    $script:Http.DefaultRequestHeaders.UserAgent.ParseAdd('ClaudeSwitch')
 } catch { Write-Log "HttpClient indisponible : $_" }
 
-# ?t=... evite de recevoir une vieille copie gardee en cache par GitHub
-function Get-UpdateUrl([string]$name) { "$UpdateBase/$([Uri]::EscapeDataString($name))?t=$([DateTime]::UtcNow.Ticks)" }
+# Les fichiers sont lus au commit exact (UpdRef) : ces adresses ne changent jamais,
+# donc pas de vieille copie en cache ni de melange entre deux versions.
+function Get-UpdateUrl([string]$name) { "https://raw.githubusercontent.com/$UpdateRepo/$($script:UpdRef)/$([Uri]::EscapeDataString($name))" }
 
 function Start-UpdateCheck {
     if (-not $script:Http) { return }
-    try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { return }
+    # 1) identifiant du dernier commit (API GitHub, pas de cache)  2) update.json de ce commit
+    try {
+        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/main")
+        $req.Headers.Accept.ParseAdd('application/vnd.github.sha')
+        $script:UpdTask = $script:Http.SendAsync($req)
+    } catch { return }
+    $script:UpdStep = 'sha'
     $timer = New-Object Windows.Threading.DispatcherTimer
-    $timer.Interval = [TimeSpan]::FromMilliseconds(400)
+    $timer.Interval = [TimeSpan]::FromMilliseconds(300)
     $timer.Add_Tick({ param($s, $e)
         if (-not $script:UpdTask.IsCompleted) { return }
+        if ($script:UpdStep -eq 'sha') {
+            if ($script:UpdTask.Status -eq 'RanToCompletion' -and $script:UpdTask.Result.IsSuccessStatusCode) {
+                $sha = $script:UpdTask.Result.Content.ReadAsStringAsync().Result.Trim()
+                if ($sha -match '^[0-9a-f]{40}$') { $script:UpdRef = $sha }
+            }
+            # Si l'API ne repond pas (hors ligne, limite atteinte), on se rabat sur 'main'
+            $script:UpdStep = 'json'
+            try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
+            return
+        }
         $s.Stop()
         if ($script:UpdTask.Status -ne 'RanToCompletion') { Write-Log "Verification de mise a jour impossible (hors ligne ?)"; return }
         try {
