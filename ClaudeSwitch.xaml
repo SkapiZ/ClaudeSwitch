@@ -344,12 +344,37 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
               </Grid.ColumnDefinitions>
-              <Grid Width="52" Height="52" Margin="0,0,14,0" VerticalAlignment="Top">
-                <Ellipse x:Name="DlgAvatar" Fill="#FF8CC8"/>
-                <TextBlock x:Name="DlgInitial" FontSize="22" FontWeight="Bold" Foreground="#1A1622" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Grid Margin="0,0,14,0" VerticalAlignment="Top">
+                <Grid x:Name="DlgAvatarBox" Width="52" Height="52">
+                  <Ellipse x:Name="DlgAvatar" Fill="#FF8CC8"/>
+                  <TextBlock x:Name="DlgInitial" FontSize="22" FontWeight="Bold" Foreground="#1A1622" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <!-- Recadrage : glisser pour placer, molette pour zoomer -->
+                <Grid x:Name="CropBox" Width="120" Height="120" Visibility="Collapsed">
+                  <Canvas x:Name="CropCanvas" Width="120" Height="120" Background="#16131D" Cursor="SizeAll">
+                    <Canvas.Clip>
+                      <EllipseGeometry Center="60,60" RadiusX="60" RadiusY="60"/>
+                    </Canvas.Clip>
+                    <Image x:Name="CropImg" Stretch="Fill"/>
+                  </Canvas>
+                  <Ellipse Stroke="{StaticResource Accent}" StrokeThickness="2" IsHitTestVisible="False"/>
+                </Grid>
               </Grid>
-              <StackPanel Grid.Column="1">
+              <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <WrapPanel x:Name="Swatches" Margin="0,0,0,10"/>
+                <StackPanel x:Name="CropTools" Visibility="Collapsed" Margin="0,0,0,12">
+                  <TextBlock Text="Glisse l'image pour la placer" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE71F;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    <Slider x:Name="CropZoom" Grid.Column="1" Minimum="1" Maximum="5" Value="1" Margin="8,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="&#xE71E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                  </Grid>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="DlgPickImg" Style="{StaticResource LinkBtn}" Content="Choisir une image…"/>
                   <TextBlock Text="   ·   " Foreground="#5C5470" FontSize="12"/>

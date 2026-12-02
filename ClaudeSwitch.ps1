@@ -446,7 +446,8 @@ if ($Tray) {
     [Windows.Forms.Application]::EnableVisualStyles()
     $ni = New-Object Windows.Forms.NotifyIcon
     $icoFile = Join-Path $AppDir 'ClaudeSwitch.ico'
-    $ni.Icon = $(if (Test-Path $icoFile) { New-Object Drawing.Icon((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($icoFile))), 32, 32) } else { [Drawing.SystemIcons]::Application })
+    # Taille exacte demandee par Windows (16, 20 ou 24 px selon la mise a l'echelle) : icone nette
+    $ni.Icon = $(if (Test-Path $icoFile) { New-Object Drawing.Icon((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($icoFile))), [Windows.Forms.SystemInformation]::SmallIconSize) } else { [Drawing.SystemIcons]::Application })
     $ni.Text = 'Claude Switch'
     $menu = New-Object Windows.Forms.ContextMenuStrip
     $menu.ImageScalingSize = New-Object Drawing.Size(22, 22)
@@ -656,6 +657,8 @@ function Install-Update {
             throw "Un fichier de l'app est utilisé ailleurs, rien n'a été changé. Ferme les autres fenêtres Claude Switch et réessaie."
         }
         Get-ChildItem $AppDir -File | Unblock-File -ErrorAction SilentlyContinue
+        # Nouvelle icone : on demande a Windows de rafraichir les icones des raccourcis
+        if ($done -contains 'ClaudeSwitch.ico') { try { Start-Process ie4uinit.exe -ArgumentList '-show' -WindowStyle Hidden } catch {} }
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
         Write-Log "Mise a jour : v$AppVersion -> v$($r.version) (ancienne version : $bak)"
 
@@ -682,7 +685,7 @@ function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
             $bmp = New-Object Windows.Media.Imaging.BitmapImage
             $bmp.BeginInit()
             $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-            $bmp.UriSource = [Uri]$imgPath
+            $bmp.StreamSource = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($imgPath))
             $bmp.DecodePixelWidth = 128
             $bmp.EndInit()
             $ib = New-Object Windows.Media.ImageBrush($bmp)
@@ -720,7 +723,67 @@ function Show-Result([string]$msg, [bool]$ok) {
 # --- Dialogue ajout / modification ---
 $script:EditAcc = $null
 $script:EditColor = $Palette[0]
-$script:EditImg = ''
+$script:EditSrc = ''        # image d'origine choisie
+$script:CropBmp = $null     # image d'origine chargee en memoire
+$script:CropX = 0.5; $script:CropY = 0.5; $script:CropZoom = 1.0   # centre du cercle (0..1) et zoom
+$CropSize = 120
+$Inv = [Globalization.CultureInfo]::InvariantCulture
+
+function Read-BitmapSource([string]$path) {
+    $bi = New-Object Windows.Media.Imaging.BitmapImage
+    $bi.BeginInit()
+    $bi.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+    $bi.StreamSource = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($path))
+    $bi.EndInit(); $bi.Freeze()
+    return $bi
+}
+
+# Cote du carré visible, en pixels de l'image d'origine
+function Get-CropSide { [Math]::Min($script:CropBmp.PixelWidth, $script:CropBmp.PixelHeight) / $script:CropZoom }
+
+function Update-Crop {
+    if (-not $script:CropBmp) { return }
+    $w = $script:CropBmp.PixelWidth; $h = $script:CropBmp.PixelHeight
+    $side = Get-CropSide
+    # L'image doit toujours couvrir tout le cercle
+    $mx = ($side / 2) / $w; $my = ($side / 2) / $h
+    $script:CropX = [Math]::Min([Math]::Max($script:CropX, $mx), 1 - $mx)
+    $script:CropY = [Math]::Min([Math]::Max($script:CropY, $my), 1 - $my)
+    $k = $CropSize / $side
+    $ui.CropImg.Width = $w * $k; $ui.CropImg.Height = $h * $k
+    [Windows.Controls.Canvas]::SetLeft($ui.CropImg, $CropSize / 2 - $script:CropX * $w * $k)
+    [Windows.Controls.Canvas]::SetTop($ui.CropImg, $CropSize / 2 - $script:CropY * $h * $k)
+}
+
+function Set-EditImage([string]$path, [string]$crop) {
+    $script:CropBmp = $null; $script:EditSrc = ''
+    if ($path -and (Test-Path $path)) {
+        try { $script:CropBmp = Read-BitmapSource $path; $script:EditSrc = $path } catch { Write-Log "Image illisible : $path" }
+    }
+    $script:CropX = 0.5; $script:CropY = 0.5; $z = 1.0
+    if ($crop -and $crop -match '^([\d.]+);([\d.]+);([\d.]+)$') {
+        $script:CropX = [double]::Parse($Matches[1], $Inv); $script:CropY = [double]::Parse($Matches[2], $Inv); $z = [double]::Parse($Matches[3], $Inv)
+    }
+    if ($script:CropBmp) { $ui.CropImg.Source = $script:CropBmp }
+    $script:CropZoom = $z
+    $ui.CropZoom.Value = $z
+    Update-DlgAvatar
+}
+
+# Image finale : carre 256 px decoupe dans l'original
+function Save-CroppedAvatar([string]$dest) {
+    $w = $script:CropBmp.PixelWidth; $h = $script:CropBmp.PixelHeight
+    $side = [int][Math]::Max(1, [Math]::Floor((Get-CropSide)))
+    $x = [int][Math]::Min([Math]::Max(0, [Math]::Round($script:CropX * $w - $side / 2)), $w - $side)
+    $y = [int][Math]::Min([Math]::Max(0, [Math]::Round($script:CropY * $h - $side / 2)), $h - $side)
+    $cb = New-Object Windows.Media.Imaging.CroppedBitmap($script:CropBmp, (New-Object Windows.Int32Rect($x, $y, $side, $side)))
+    $k = 256.0 / $side
+    $tb = New-Object Windows.Media.Imaging.TransformedBitmap($cb, (New-Object Windows.Media.ScaleTransform($k, $k)))
+    $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($tb))
+    $fs = [IO.File]::Create($dest)
+    try { $enc.Save($fs) } finally { $fs.Close() }
+}
 
 function Build-Swatches {
     $ui.Swatches.Children.Clear()
@@ -738,12 +801,17 @@ function Build-Swatches {
 }
 
 function Update-DlgAvatar {
-    $ui.DlgAvatar.Fill = Get-AvatarFill $null $script:EditColor $script:EditImg
+    $hasImg = [bool]$script:CropBmp
+    $ui.DlgAvatar.Fill = Brush $script:EditColor
     $n = $ui.DlgName.Text.Trim()
     $ui.DlgInitial.Text = $(if ($n) { $n.Substring(0, 1).ToUpper() } else { '?' })
-    $hasImg = [bool]($script:EditImg -and (Test-Path $script:EditImg))
-    $ui.DlgInitial.Visibility = $(if ($hasImg) { 'Collapsed' } else { 'Visible' })
-    $ui.DlgClearImg.Visibility = $(if ($hasImg) { 'Visible' } else { 'Collapsed' })
+    $ui.DlgAvatarBox.Visibility = $(if ($hasImg) { 'Collapsed' } else { 'Visible' })
+    $ui.Swatches.Visibility     = $(if ($hasImg) { 'Collapsed' } else { 'Visible' })
+    $ui.CropBox.Visibility      = $(if ($hasImg) { 'Visible' } else { 'Collapsed' })
+    $ui.CropTools.Visibility    = $(if ($hasImg) { 'Visible' } else { 'Collapsed' })
+    $ui.DlgClearImg.Visibility  = $(if ($hasImg) { 'Visible' } else { 'Collapsed' })
+    $ui.DlgPickImg.Content      = $(if ($hasImg) { 'Changer d''image…' } else { 'Choisir une image…' })
+    Update-Crop
 }
 
 function Open-Dialog($acc) {
@@ -752,14 +820,16 @@ function Open-Dialog($acc) {
         $ui.DlgTitle.Text = 'Modifier le compte'
         $ui.DlgName.Text = $acc.name; $ui.DlgEmail.Text = $acc.email
         $script:EditColor = $acc.color
-        $script:EditImg = [string]$acc.avatar
+        # On reprend l'image d'origine et son cadrage (ou l'ancienne image si pas d'origine gardee)
+        $src = $(if ($acc.avatarSrc -and (Test-Path $acc.avatarSrc)) { [string]$acc.avatarSrc } else { [string]$acc.avatar })
+        Set-EditImage $src $(if ($src -eq $acc.avatarSrc) { [string]$acc.avatarCrop } else { '' })
         $ui.DlgOk.Content = 'Enregistrer'
         $ui.DlgHint.Visibility = 'Collapsed'
     } else {
         $ui.DlgTitle.Text = 'Ajouter un compte'
         $ui.DlgName.Text = ''; $ui.DlgEmail.Text = ''
         $script:EditColor = $Palette[$script:State.accounts.Count % $Palette.Count]
-        $script:EditImg = ''
+        Set-EditImage '' ''
         $ui.DlgOk.Content = 'Ajouter'
         $ui.DlgHint.Visibility = 'Visible'
     }
@@ -770,7 +840,7 @@ function Open-Dialog($acc) {
 
 $ui.DlgCancel.Add_Click({ $ui.Dialog.Visibility = 'Collapsed' })
 $ui.DlgName.Add_TextChanged({ Update-DlgAvatar })
-$ui.DlgClearImg.Add_Click({ $script:EditImg = ''; Update-DlgAvatar })
+$ui.DlgClearImg.Add_Click({ Set-EditImage '' '' })
 $ui.DlgPickImg.Add_Click({
     $ofd = New-Object Microsoft.Win32.OpenFileDialog
     $ofd.Title = "Choisir l'image du compte"
@@ -778,38 +848,70 @@ $ui.DlgPickImg.Add_Click({
     if ($ofd.ShowDialog($Window)) {
         $dest = Join-Path $AvatarRoot ('tmp-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + [IO.Path]::GetExtension($ofd.FileName))
         Copy-Item $ofd.FileName $dest -Force
-        $script:EditImg = $dest
-        Update-DlgAvatar
+        Set-EditImage $dest ''
+        if (-not $script:CropBmp) { [Windows.MessageBox]::Show("Cette image n'a pas pu être ouverte.", 'Claude Switch') | Out-Null }
     }
 })
+
+# Recadrage a la souris
+$ui.CropCanvas.Add_MouseLeftButtonDown({ param($s, $e)
+    $script:DragPt = $e.GetPosition($ui.CropCanvas); [void]$ui.CropCanvas.CaptureMouse(); $e.Handled = $true
+})
+$ui.CropCanvas.Add_MouseMove({ param($s, $e)
+    if (-not $ui.CropCanvas.IsMouseCaptured -or -not $script:CropBmp) { return }
+    $p = $e.GetPosition($ui.CropCanvas)
+    $script:CropX -= ($p.X - $script:DragPt.X) / $ui.CropImg.Width
+    $script:CropY -= ($p.Y - $script:DragPt.Y) / $ui.CropImg.Height
+    $script:DragPt = $p
+    Update-Crop
+})
+$ui.CropCanvas.Add_MouseLeftButtonUp({ $ui.CropCanvas.ReleaseMouseCapture() })
+$ui.CropCanvas.Add_MouseWheel({ param($s, $e)
+    $ui.CropZoom.Value = [Math]::Min(5, [Math]::Max(1, $ui.CropZoom.Value * [Math]::Pow(1.12, $e.Delta / 120)))
+    $e.Handled = $true
+})
+$ui.CropZoom.Add_ValueChanged({ $script:CropZoom = $ui.CropZoom.Value; Update-Crop })
+
 $ui.DlgOk.Add_Click({
     $name = $ui.DlgName.Text.Trim()
     if (-not $name) { $ui.DlgName.Focus() | Out-Null; return }
-    if ($script:EditAcc) {
-        $script:EditAcc.name = $name; $script:EditAcc.email = $ui.DlgEmail.Text.Trim(); $script:EditAcc.color = $script:EditColor
-        Set-AccAvatar $script:EditAcc $script:EditImg
-        Save-State
-    } else {
-        $new = Add-Account $name $ui.DlgEmail.Text.Trim() $script:EditColor $false
-        Set-AccAvatar $new $script:EditImg
-        Save-State
-    }
+    try {
+        if ($script:EditAcc) {
+            $script:EditAcc.name = $name; $script:EditAcc.email = $ui.DlgEmail.Text.Trim(); $script:EditAcc.color = $script:EditColor
+            Set-AccAvatar $script:EditAcc
+        } else {
+            $new = Add-Account $name $ui.DlgEmail.Text.Trim() $script:EditColor $false
+            Set-AccAvatar $new
+        }
+    } catch { Write-Log "Avatar : $_"; [Windows.MessageBox]::Show("L'image n'a pas pu être enregistrée :`n$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+    Save-State
     $ui.Dialog.Visibility = 'Collapsed'
     Render-Accounts
 })
 
-function Set-AccAvatar($acc, [string]$img) {
-    if (-not ($acc.PSObject.Properties.Name -contains 'avatar')) { $acc | Add-Member -NotePropertyName avatar -NotePropertyValue '' }
-    if ($img -and (Test-Path $img)) {
-        $final = Join-Path $AvatarRoot ($acc.id + [IO.Path]::GetExtension($img))
-        if ($img -ne $final) {
-            Get-ChildItem $AvatarRoot -Filter "$($acc.id).*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-            Move-Item $img $final -Force
-        }
-        $acc.avatar = $final
-    } else {
-        $acc.avatar = ''
+# Garde l'original (<id>-src.ext) + le cadrage, et ecrit l'image finale <id>.png
+function Set-AccAvatar($acc) {
+    foreach ($p in 'avatar', 'avatarSrc', 'avatarCrop') {
+        if (-not ($acc.PSObject.Properties.Name -contains $p)) { $acc | Add-Member -NotePropertyName $p -NotePropertyValue '' }
     }
+    if (-not $script:CropBmp) {
+        Get-ChildItem $AvatarRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $acc.id -or $_.BaseName -eq "$($acc.id)-src" } | Remove-Item -Force -ErrorAction SilentlyContinue
+        $acc.avatar = ''; $acc.avatarSrc = ''; $acc.avatarCrop = ''
+        return
+    }
+    $src = Join-Path $AvatarRoot ("$($acc.id)-src" + [IO.Path]::GetExtension($script:EditSrc).ToLower())
+    if ($script:EditSrc -ne $src) {
+        Get-ChildItem $AvatarRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq "$($acc.id)-src" } | Remove-Item -Force -ErrorAction SilentlyContinue
+        Copy-Item $script:EditSrc $src -Force
+        if ((Split-Path $script:EditSrc -Leaf) -like 'tmp-*') { Remove-Item $script:EditSrc -Force -ErrorAction SilentlyContinue }
+        $script:EditSrc = $src
+    }
+    Get-ChildItem $AvatarRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $acc.id } | Remove-Item -Force -ErrorAction SilentlyContinue
+    $final = Join-Path $AvatarRoot "$($acc.id).png"
+    Save-CroppedAvatar $final
+    $acc.avatar = $final
+    $acc.avatarSrc = $src
+    $acc.avatarCrop = [string]::Format($Inv, '{0:0.####};{1:0.####};{2:0.###}', $script:CropX, $script:CropY, $script:CropZoom)
 }
 
 # --- Cartes de comptes ---

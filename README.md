@@ -1,0 +1,36 @@
+<p align="center"><img src="ClaudeSwitch.png" width="128" alt=""></p>
+
+<h1 align="center">Claude Switch</h1>
+
+<p align="center">Plusieurs comptes Claude sur le même PC Windows, sans jamais se déconnecter.<br>
+Un clic sur un compte : l'app Claude (et Claude Code) passent dessus.</p>
+
+<p align="center"><a href="https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip"><b>⬇️ Télécharger Claude Switch</b></a></p>
+
+## Installation
+
+1. [Télécharge le zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip).
+2. Clic droit sur le zip → **Extraire tout…**, dans un dossier où il restera (par exemple `Documents\ClaudeSwitch`). Ne le déplace plus ensuite.
+3. Dans le dossier extrait, double-clique sur **Installer.cmd**.
+   Si Windows affiche un avertissement, clique sur **Exécuter** (ou **Informations complémentaires → Exécuter quand même**).
+
+Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer, et une icône près de l'horloge.
+
+## Utilisation
+
+- La première fois, l'app demande quel compte est connecté dans Claude : donne-lui un nom.
+- Ajoute tes autres comptes avec **Ajouter un compte**.
+- Pour basculer : clique sur un compte dans la fenêtre, ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
+- La première fois sur un nouveau compte, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
+
+## Mises à jour
+
+L'app vérifie toute seule à chaque ouverture. Quand une nouvelle version existe, un bandeau **Mise à jour disponible** apparaît : un clic et c'est fait.
+
+## À savoir
+
+- Fonctionne avec l'app Claude pour Windows (Microsoft Store ou installeur classique). Windows 10/11, rien d'autre à installer.
+- Chaque compte garde sa connexion, ses conversations locales et ses réglages. Rien n'est jamais supprimé : en cas de souci, tout est dans `%LOCALAPPDATA%\ClaudeSwitch\backups`.
+- **Désinstaller.cmd** retire les raccourcis et l'icône.
+
+Projet perso, non officiel, sans lien avec Anthropic.
