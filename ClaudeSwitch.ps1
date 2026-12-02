@@ -1,0 +1,779 @@
+﻿# =====================================================================
+#  Claude Switch - bascule entre plusieurs comptes Claude (Desktop + Code)
+#  Windows 10/11 - PowerShell 5.1 + WPF, aucune installation requise.
+#
+#  ClaudeSwitch.ps1                 -> ouvre la fenetre
+#  ClaudeSwitch.ps1 -Next           -> bascule direct sur le compte suivant
+#  ClaudeSwitch.ps1 -Account "Nom"  -> bascule direct sur ce compte
+# =====================================================================
+param([switch]$Next, [string]$Account)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+
+# Cache la console si on a ete lance depuis un .bat / raccourci
+try {
+    Add-Type -Name Win -Namespace CS -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+'@
+    [CS.Win]::ShowWindow([CS.Win]::GetConsoleWindow(), 0) | Out-Null
+} catch {}
+
+# ---------------------------------------------------------------------
+#  Chemins & etat
+# ---------------------------------------------------------------------
+$AppDir     = $PSScriptRoot
+$Root       = Join-Path $env:LOCALAPPDATA 'ClaudeSwitch'
+$StateFile  = Join-Path $Root 'state.json'
+$DeskStash  = Join-Path $Root 'desktop'
+$CodeRoot   = Join-Path $Root 'code'
+$BackupRoot = Join-Path $Root 'backups'
+$AvatarRoot = Join-Path $Root 'avatars'
+$LogFile    = Join-Path $Root 'switch.log'
+$CodeHome   = Join-Path $env:USERPROFILE '.claude'
+$Palette    = @('#FF8CC8', '#8CEBD7', '#B79CFF', '#FFB38A', '#8CC8FF', '#F5E08A')
+
+foreach ($d in $Root, $DeskStash, $CodeRoot, $BackupRoot, $AvatarRoot) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+
+function Write-Log([string]$m) {
+    try { Add-Content -Path $LogFile -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {}
+}
+
+function New-State {
+    [pscustomobject]@{
+        accounts      = @()
+        desktopActive = ''
+        codeActive    = ''
+        dataDir       = ''
+        settings      = [pscustomobject]@{ switchCode = $true; closeAfter = $true }
+    }
+}
+
+function Read-State {
+    if (Test-Path $StateFile) {
+        try {
+            $s = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $s.accounts = @($s.accounts | Where-Object { $_ })
+            return $s
+        } catch { Write-Log "state.json illisible : $_" }
+    }
+    return New-State
+}
+
+function Save-State {
+    $json = ConvertTo-Json -InputObject $script:State -Depth 6
+    [IO.File]::WriteAllText($StateFile, $json, (New-Object Text.UTF8Encoding($false)))
+}
+
+$script:State = Read-State
+
+function Get-Acc([string]$id) { $script:State.accounts | Where-Object { $_.id -eq $id } | Select-Object -First 1 }
+function New-Id { 'a' + ([guid]::NewGuid().ToString('N').Substring(0, 8)) }
+function Stamp { Get-Date -Format 'yyyyMMdd-HHmmss' }
+
+# Pompe les messages de la fenetre pendant les attentes (l'UI reste fluide)
+function Wait-Pump([int]$ms) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $ms) {
+        [System.Windows.Forms.Application]::DoEvents()
+        Start-Sleep -Milliseconds 30
+    }
+}
+
+# ---------------------------------------------------------------------
+#  Claude Desktop : detection, arret, lancement
+# ---------------------------------------------------------------------
+function Get-ClaudeInstall {
+    $pkg = Get-AppxPackage -Name 'Claude' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($pkg) {
+        $appId  = ((Get-AppxPackageManifest $pkg).Package.Applications.Application | Select-Object -First 1).Id
+        $suffix = $pkg.PackageFamilyName.Split('_')[-1]
+        $exe    = Get-ChildItem $pkg.InstallLocation -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+        return [pscustomobject]@{
+            Kind        = 'msix'
+            ProcPattern = "*\WindowsApps\Claude_*_$suffix\*"
+            Launch      = "shell:AppsFolder\$($pkg.PackageFamilyName)!$appId"
+            Exe         = $(if ($exe) { $exe.FullName } else { $null })
+            Candidates  = @(
+                (Join-Path $env:LOCALAPPDATA "Claude-Data\claude_$suffix"),
+                (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalCache\Roaming\Claude")
+            )
+        }
+    }
+    $classic = Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe'
+    if (Test-Path $classic) {
+        return [pscustomobject]@{
+            Kind        = 'classic'
+            ProcPattern = (Join-Path $env:LOCALAPPDATA 'AnthropicClaude') + '\*'
+            Launch      = $classic
+            Exe         = $classic
+            Candidates  = @((Join-Path $env:APPDATA 'Claude'))
+        }
+    }
+    return $null
+}
+
+function Get-ClaudeProcs($inst, [string]$dataDir) {
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        ($_.ExecutablePath -and $_.ExecutablePath -like $inst.ProcPattern) -or
+        ($dataDir -and $_.CommandLine -and $_.CommandLine.IndexOf($dataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+    }
+}
+
+function Get-LiveDataDir($inst) {
+    foreach ($p in @(Get-ClaudeProcs $inst $null)) {
+        if ($p.CommandLine -and $p.CommandLine -match '--user-data-dir="?([^"]+?)"?(\s|$)') { return $Matches[1].TrimEnd('\') }
+    }
+    foreach ($c in $inst.Candidates) { if (Test-Path (Join-Path $c 'Local State')) { return $c } }
+    if ($script:State.dataDir) { return $script:State.dataDir }
+    return $inst.Candidates[0]
+}
+
+function Stop-Claude($inst, [string]$dataDir) {
+    $procs = @(Get-ClaudeProcs $inst $dataDir)
+    if ($procs.Count -eq 0) { return $true }
+    foreach ($p in $procs) {
+        try { $gp = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue; if ($gp) { $gp.CloseMainWindow() | Out-Null } } catch {}
+    }
+    Wait-Pump 1500
+    foreach ($p in @(Get-ClaudeProcs $inst $dataDir)) {
+        & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null
+    }
+    for ($i = 0; $i -lt 40; $i++) {
+        if (@(Get-ClaudeProcs $inst $dataDir).Count -eq 0) { Wait-Pump 700; return $true }
+        Wait-Pump 250
+    }
+    return $false
+}
+
+function Start-Claude($inst) {
+    if ($inst.Kind -eq 'msix') { Start-Process explorer.exe $inst.Launch } else { Start-Process -FilePath $inst.Launch }
+}
+
+function Get-SessionUuid([string]$dir) {
+    try {
+        $f = Join-Path $dir 'config.json'
+        if (Test-Path $f) { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json).lastKnownAccountUuid }
+    } catch {}
+    return $null
+}
+
+function Move-Dir([string]$from, [string]$to) {
+    for ($i = 0; $i -lt 12; $i++) {
+        try { [IO.Directory]::Move($from, $to); return } catch { Wait-Pump 500 }
+    }
+    throw "Impossible de déplacer le dossier :`n$from`nUn programme l'utilise encore."
+}
+
+function Move-ToBackup([string]$dir, [string]$label) {
+    $dest = Join-Path $BackupRoot ("$label-" + (Stamp))
+    Move-Dir $dir $dest
+    Write-Log "Dossier mis de cote : $dir -> $dest"
+}
+
+# ---------------------------------------------------------------------
+#  Bascule Claude Desktop
+# ---------------------------------------------------------------------
+function Switch-Desktop($target, [scriptblock]$Progress) {
+    $inst = Get-ClaudeInstall
+    if (-not $inst) { throw "Claude Desktop n'est pas installé sur ce PC." }
+
+    $live = Get-LiveDataDir $inst
+    $script:State.dataDir = $live
+
+    # Qui est vraiment connecte ? (auto-reparation si l'etat a derive)
+    $cur = Get-Acc $script:State.desktopActive
+    $liveUuid = Get-SessionUuid $live
+    if ($liveUuid) {
+        $owner = $script:State.accounts | Where-Object { $_.uuid -eq $liveUuid } | Select-Object -First 1
+        if ($owner) { $cur = $owner }
+        elseif ($cur) { $cur.uuid = $liveUuid }
+    }
+
+    $running = @(Get-ClaudeProcs $inst $live).Count -gt 0
+    if ($cur -and $cur.id -eq $target.id) {
+        $script:State.desktopActive = $target.id
+        if (-not $running) { & $Progress 'Ouverture de Claude…'; Start-Claude $inst }
+        return
+    }
+
+    & $Progress 'Fermeture de Claude…'
+    if (-not (Stop-Claude $inst $live)) { throw "Claude refuse de se fermer. Quitte-le depuis l'icône près de l'horloge, puis réessaie." }
+
+    & $Progress 'Échange des sessions…'
+    $stashTarget = Join-Path $DeskStash $target.id
+    $cfgSource   = $null
+
+    if (Test-Path $live) {
+        if ($cur) {
+            $stashCur = Join-Path $DeskStash $cur.id
+            if (Test-Path $stashCur) { Move-ToBackup $stashCur "orphelin-$($cur.id)" }
+            Move-Dir $live $stashCur
+            $cfgSource = Join-Path $stashCur 'claude_desktop_config.json'
+        } else {
+            Move-ToBackup $live 'session-inconnue'
+        }
+    }
+
+    if (Test-Path $stashTarget) {
+        Move-Dir $stashTarget $live
+    } else {
+        New-Item -ItemType Directory -Force -Path $live | Out-Null
+        if ($cfgSource -and (Test-Path $cfgSource)) { Copy-Item $cfgSource (Join-Path $live 'claude_desktop_config.json') }
+    }
+    $script:State.desktopActive = $target.id
+    Save-State
+    Write-Log "Desktop : $(if ($cur) { $cur.name } else { '?' }) -> $($target.name)"
+
+    & $Progress 'Ouverture de Claude…'
+    Start-Claude $inst
+}
+
+# ---------------------------------------------------------------------
+#  Bascule Claude Code (CLAUDE_CONFIG_DIR par compte)
+# ---------------------------------------------------------------------
+function Switch-Code($target) {
+    if ($target.codeDir) {
+        if (-not (Test-Path $target.codeDir)) {
+            New-Item -ItemType Directory -Force -Path $target.codeDir | Out-Null
+            # On reprend tes reglages (pas la connexion) du dossier Claude Code principal
+            foreach ($item in 'settings.json', 'CLAUDE.md', 'commands', 'agents', 'skills') {
+                $src = Join-Path $CodeHome $item
+                if (Test-Path $src) { Copy-Item $src (Join-Path $target.codeDir $item) -Recurse -Force }
+            }
+        }
+        [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $target.codeDir, 'User')
+    } else {
+        [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User')
+    }
+    $script:State.codeActive = $target.id
+    Save-State
+    Write-Log "Code : -> $($target.name)"
+}
+
+function Invoke-Switch($target, [scriptblock]$Progress) {
+    Switch-Desktop $target $Progress
+    if ($script:State.settings.switchCode) { Switch-Code $target }
+    Save-State
+}
+
+# ---------------------------------------------------------------------
+#  Comptes
+# ---------------------------------------------------------------------
+function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCurrent) {
+    $id = New-Id
+    $first = ($script:State.accounts.Count -eq 0)
+    $acc = [pscustomobject]@{
+        id      = $id
+        name    = $name
+        email   = $email
+        color   = $(if ($color) { $color } else { $Palette[$script:State.accounts.Count % $Palette.Count] })
+        uuid    = ''
+        codeDir = $(if ($first) { '' } else { Join-Path $CodeRoot $id })
+    }
+    $script:State.accounts = @($script:State.accounts) + $acc
+    if ($isCurrent) {
+        $script:State.desktopActive = $id
+        if (-not $script:State.codeActive) { $script:State.codeActive = $id }
+        $inst = Get-ClaudeInstall
+        if ($inst) {
+            $live = Get-LiveDataDir $inst
+            $script:State.dataDir = $live
+            $u = Get-SessionUuid $live
+            if ($u) { $acc.uuid = $u }
+        }
+    }
+    Save-State
+    return $acc
+}
+
+function Remove-Account($acc) {
+    if ($acc.id -eq $script:State.desktopActive) { throw "C'est le compte actif. Bascule d'abord sur un autre compte." }
+    $stash = Join-Path $DeskStash $acc.id
+    if (Test-Path $stash) { Move-ToBackup $stash "supprime-$($acc.name -replace '[^\w@.-]','_')" }
+    if ($script:State.codeActive -eq $acc.id) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User'); $script:State.codeActive = '' }
+    $script:State.accounts = @($script:State.accounts | Where-Object { $_.id -ne $acc.id })
+    Save-State
+}
+
+# ---------------------------------------------------------------------
+#  Import de l'ancienne version (scripts ClaudeDesktopMultiCompte)
+# ---------------------------------------------------------------------
+function Import-Legacy {
+    $old = Join-Path $env:LOCALAPPDATA 'ClaudeDesktopMultiCompte'
+    $oldList = Join-Path $old 'comptes.txt'
+    if ($script:State.accounts.Count -gt 0 -or -not (Test-Path $oldList)) { return }
+
+    $names = @(Get-Content $oldList -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $actif = ''
+    $af = Join-Path $old 'actif.txt'
+    if (Test-Path $af) { $actif = (Get-Content $af -Encoding UTF8 | Select-Object -First 1).Trim() }
+
+    foreach ($n in $names) {
+        $label = if ($n -match '^([^@]+)@') { $Matches[1] } else { $n }
+        $acc = Add-Account $label $(if ($n -like '*@*') { $n } else { '' }) '' $false
+        $src = Join-Path $old "sessions\$n"
+        if (Test-Path $src) {
+            if (Test-Path (Join-Path $src 'Local State')) {
+                $acc.uuid = [string](Get-SessionUuid $src)
+                Move-Dir $src (Join-Path $DeskStash $acc.id)
+            } else {
+                # Morceau de session orphelin (bascule interrompue) : on le garde de cote
+                Move-ToBackup $src "ancien-orphelin-$label"
+            }
+        }
+        if ($n -eq $actif) { $script:State.desktopActive = $acc.id }
+    }
+    if (-not $script:State.desktopActive) { $script:State.desktopActive = $script:State.accounts[0].id }
+    # L'ancienne version ne touchait pas a Claude Code : il est sur le 1er compte (dossier par defaut)
+    $script:State.codeActive = $script:State.accounts[0].id
+    Save-State
+    try { Rename-Item $old ("ClaudeDesktopMultiCompte.ancien-" + (Stamp)) } catch {}
+    $oldLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Claude - Switch compte.lnk'
+    if (Test-Path $oldLnk) { Remove-Item $oldLnk -Force -ErrorAction SilentlyContinue }
+    Write-Log "Import de l'ancienne version : $($names -join ', ')"
+}
+
+try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" }
+
+# ---------------------------------------------------------------------
+#  Mode sans fenetre (-Next / -Account)
+# ---------------------------------------------------------------------
+function Show-Toast([string]$msg, [int]$sec = 2) {
+    (New-Object -ComObject WScript.Shell).Popup($msg, $sec, 'Claude Switch', 64) | Out-Null
+}
+
+if ($Next -or $Account) {
+    $accs = @($script:State.accounts)
+    if ($accs.Count -lt 2) { Show-Toast "Ouvre Claude Switch pour ajouter tes comptes." 4; exit }
+    if ($Account) {
+        $t = $accs | Where-Object { $_.name -eq $Account -or $_.email -eq $Account } | Select-Object -First 1
+        if (-not $t) { Show-Toast "Compte introuvable : $Account" 4; exit }
+    } else {
+        $ids = @($accs | ForEach-Object { $_.id })
+        $t = $accs[([array]::IndexOf($ids, $script:State.desktopActive) + 1) % $accs.Count]
+    }
+    try { Invoke-Switch $t { param($m) }; Show-Toast "Claude : $($t.name)" }
+    catch { Write-Log "ERREUR : $_"; Show-Toast "Échec : $_" 8 }
+    exit
+}
+
+# ---------------------------------------------------------------------
+#  Interface
+# ---------------------------------------------------------------------
+[xml]$Xaml = Get-Content (Join-Path $AppDir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
+$Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
+$ui = @{}
+foreach ($node in $Xaml.SelectNodes('//*')) {
+    foreach ($attr in @($node.Attributes)) { if ($attr.LocalName -eq 'Name') { $ui[$attr.Value] = $Window.FindName($attr.Value) } }
+}
+
+$icoPath = Join-Path $AppDir 'ClaudeSwitch.ico'
+if (Test-Path $icoPath) {
+    $Window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$icoPath)
+}
+$pngPath = Join-Path $AppDir 'ClaudeSwitch.png'
+if (Test-Path $pngPath) { $ui.LogoImg.Source = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$pngPath) }
+
+function Brush([string]$hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($hex) }
+
+# ---------------------------------------------------------------------
+#  Mises a jour (depot GitHub public SkapiZ/ClaudeSwitch)
+#  update.json donne la version et la liste des fichiers de l'app.
+# ---------------------------------------------------------------------
+$UpdateBase = 'https://raw.githubusercontent.com/SkapiZ/ClaudeSwitch/main'
+$AppVersion = '0.0.0'
+try { $AppVersion = [string](Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch {}
+$ui.VersionText.Text = "v$AppVersion"
+$script:Remote = $null
+$script:Http = $null
+try {
+    Add-Type -AssemblyName System.Net.Http
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $script:Http = New-Object Net.Http.HttpClient
+    $script:Http.Timeout = [TimeSpan]::FromSeconds(20)
+} catch { Write-Log "HttpClient indisponible : $_" }
+
+# ?t=... evite de recevoir une vieille copie gardee en cache par GitHub
+function Get-UpdateUrl([string]$name) { "$UpdateBase/$([Uri]::EscapeDataString($name))?t=$([DateTime]::UtcNow.Ticks)" }
+
+function Start-UpdateCheck {
+    if (-not $script:Http) { return }
+    try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { return }
+    $timer = New-Object Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(400)
+    $timer.Add_Tick({ param($s, $e)
+        if (-not $script:UpdTask.IsCompleted) { return }
+        $s.Stop()
+        if ($script:UpdTask.Status -ne 'RanToCompletion') { Write-Log "Verification de mise a jour impossible (hors ligne ?)"; return }
+        try {
+            $r = $script:UpdTask.Result | ConvertFrom-Json
+            if ([version]$r.version -gt [version]$AppVersion) {
+                $script:Remote = $r
+                $ui.UpdateText.Text = "Mise à jour disponible : v$($r.version)"
+                $ui.UpdateNotes.Text = [string]$r.notes
+                $ui.UpdateNotes.Visibility = $(if ($r.notes) { 'Visible' } else { 'Collapsed' })
+                $ui.UpdateBar.Visibility = 'Visible'
+            }
+        } catch { Write-Log "update.json distant illisible : $_" }
+    })
+    $timer.Start()
+}
+
+function Install-Update {
+    $r = $script:Remote
+    if (-not $r) { return }
+    Show-Busy "Téléchargement de la version $($r.version)…"
+    $tmp = Join-Path $Root ('update-' + (Stamp))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    try {
+        $files = @($r.files)
+        foreach ($f in $files) {
+            if ($f -match '[\\/:]' -or $f -like '*..*') { throw "Nom de fichier refusé : $f" }
+            $t = $script:Http.GetByteArrayAsync((Get-UpdateUrl $f))
+            while (-not $t.IsCompleted) { Wait-Pump 100 }
+            if ($t.Status -ne 'RanToCompletion') { throw "Téléchargement impossible : $f" }
+            [IO.File]::WriteAllBytes((Join-Path $tmp $f), $t.Result)
+        }
+        # On n'installe rien si le script telecharge n'est pas du PowerShell valide
+        $errs = $null
+        [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $tmp 'ClaudeSwitch.ps1'), [ref]$null, [ref]$errs)
+        if (@($errs).Count -gt 0) { throw "Le fichier téléchargé est abîmé, rien n'a été changé." }
+
+        Show-Busy 'Installation…'
+        $bak = Join-Path $BackupRoot ("app-v$AppVersion-" + (Stamp))
+        New-Item -ItemType Directory -Force -Path $bak | Out-Null
+        foreach ($f in $files) {
+            $cur = Join-Path $AppDir $f
+            if (Test-Path $cur) { Copy-Item $cur $bak -Force }
+            Copy-Item (Join-Path $tmp $f) $cur -Force
+        }
+        Get-ChildItem $AppDir -File | Unblock-File -ErrorAction SilentlyContinue
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Log "Mise a jour : v$AppVersion -> v$($r.version) (ancienne version : $bak)"
+
+        Show-Result "Mis à jour en version $($r.version) !" $true
+        Wait-Pump 1200
+        $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        Start-Process -FilePath $ps -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`"" -WindowStyle Hidden
+        $Window.Close()
+    } catch {
+        Write-Log "ERREUR mise a jour : $_"
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Show-Result "Mise à jour impossible : $($_.Exception.Message)" $false
+    }
+}
+
+$ui.BtnUpdate.Add_Click({ Install-Update })
+
+function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
+    if ($imgPath -and (Test-Path $imgPath)) {
+        try {
+            $bmp = New-Object Windows.Media.Imaging.BitmapImage
+            $bmp.BeginInit()
+            $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+            $bmp.UriSource = [Uri]$imgPath
+            $bmp.DecodePixelWidth = 128
+            $bmp.EndInit()
+            $ib = New-Object Windows.Media.ImageBrush($bmp)
+            $ib.Stretch = [Windows.Media.Stretch]::UniformToFill
+            return $ib
+        } catch {}
+    }
+    return (Brush $color)
+}
+
+function Set-View([string]$view) {
+    foreach ($v in 'ViewAccounts', 'ViewOnboard') { $ui[$v].Visibility = 'Collapsed' }
+    $ui[$view].Visibility = 'Visible'
+}
+
+function Show-Busy([string]$msg) {
+    $ui.BusyText.Text = $msg
+    $ui.BusySpinner.Visibility = 'Visible'
+    $ui.BusyIcon.Visibility = 'Collapsed'
+    $ui.BusyClose.Visibility = 'Collapsed'
+    $ui.Overlay.Visibility = 'Visible'
+    [System.Windows.Forms.Application]::DoEvents()
+}
+
+function Show-Result([string]$msg, [bool]$ok) {
+    $ui.BusyText.Text = $msg
+    $ui.BusySpinner.Visibility = 'Collapsed'
+    $ui.BusyIcon.Text = $(if ($ok) { [char]0xE73E } else { [char]0xE783 })
+    $ui.BusyIcon.Foreground = Brush $(if ($ok) { '#8CEBD7' } else { '#FF7A8A' })
+    $ui.BusyIcon.Visibility = 'Visible'
+    $ui.BusyClose.Visibility = $(if ($ok) { 'Collapsed' } else { 'Visible' })
+    $ui.Overlay.Visibility = 'Visible'
+}
+
+# --- Dialogue ajout / modification ---
+$script:EditAcc = $null
+$script:EditColor = $Palette[0]
+$script:EditImg = ''
+
+function Build-Swatches {
+    $ui.Swatches.Children.Clear()
+    foreach ($c in $Palette) {
+        $b = New-Object Windows.Controls.Border
+        $b.Width = 26; $b.Height = 26; $b.CornerRadius = 13; $b.Margin = '0,0,8,0'; $b.Cursor = 'Hand'
+        $b.Background = Brush $c
+        $b.BorderThickness = $(if ($c -eq $script:EditColor) { 3 } else { 0 })
+        $b.BorderBrush = Brush '#FFFFFF'
+        $b.Tag = $c
+        $b.Add_MouseLeftButtonUp({ param($s, $e) $script:EditColor = $s.Tag; Build-Swatches })
+        [void]$ui.Swatches.Children.Add($b)
+    }
+    Update-DlgAvatar
+}
+
+function Update-DlgAvatar {
+    $ui.DlgAvatar.Fill = Get-AvatarFill $null $script:EditColor $script:EditImg
+    $n = $ui.DlgName.Text.Trim()
+    $ui.DlgInitial.Text = $(if ($n) { $n.Substring(0, 1).ToUpper() } else { '?' })
+    $hasImg = [bool]($script:EditImg -and (Test-Path $script:EditImg))
+    $ui.DlgInitial.Visibility = $(if ($hasImg) { 'Collapsed' } else { 'Visible' })
+    $ui.DlgClearImg.Visibility = $(if ($hasImg) { 'Visible' } else { 'Collapsed' })
+}
+
+function Open-Dialog($acc) {
+    $script:EditAcc = $acc
+    if ($acc) {
+        $ui.DlgTitle.Text = 'Modifier le compte'
+        $ui.DlgName.Text = $acc.name; $ui.DlgEmail.Text = $acc.email
+        $script:EditColor = $acc.color
+        $script:EditImg = [string]$acc.avatar
+        $ui.DlgOk.Content = 'Enregistrer'
+        $ui.DlgHint.Visibility = 'Collapsed'
+    } else {
+        $ui.DlgTitle.Text = 'Ajouter un compte'
+        $ui.DlgName.Text = ''; $ui.DlgEmail.Text = ''
+        $script:EditColor = $Palette[$script:State.accounts.Count % $Palette.Count]
+        $script:EditImg = ''
+        $ui.DlgOk.Content = 'Ajouter'
+        $ui.DlgHint.Visibility = 'Visible'
+    }
+    Build-Swatches
+    $ui.Dialog.Visibility = 'Visible'
+    $ui.DlgName.Focus() | Out-Null
+}
+
+$ui.DlgCancel.Add_Click({ $ui.Dialog.Visibility = 'Collapsed' })
+$ui.DlgName.Add_TextChanged({ Update-DlgAvatar })
+$ui.DlgClearImg.Add_Click({ $script:EditImg = ''; Update-DlgAvatar })
+$ui.DlgPickImg.Add_Click({
+    $ofd = New-Object Microsoft.Win32.OpenFileDialog
+    $ofd.Title = "Choisir l'image du compte"
+    $ofd.Filter = 'Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp'
+    if ($ofd.ShowDialog($Window)) {
+        $dest = Join-Path $AvatarRoot ('tmp-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + [IO.Path]::GetExtension($ofd.FileName))
+        Copy-Item $ofd.FileName $dest -Force
+        $script:EditImg = $dest
+        Update-DlgAvatar
+    }
+})
+$ui.DlgOk.Add_Click({
+    $name = $ui.DlgName.Text.Trim()
+    if (-not $name) { $ui.DlgName.Focus() | Out-Null; return }
+    if ($script:EditAcc) {
+        $script:EditAcc.name = $name; $script:EditAcc.email = $ui.DlgEmail.Text.Trim(); $script:EditAcc.color = $script:EditColor
+        Set-AccAvatar $script:EditAcc $script:EditImg
+        Save-State
+    } else {
+        $new = Add-Account $name $ui.DlgEmail.Text.Trim() $script:EditColor $false
+        Set-AccAvatar $new $script:EditImg
+        Save-State
+    }
+    $ui.Dialog.Visibility = 'Collapsed'
+    Render-Accounts
+})
+
+function Set-AccAvatar($acc, [string]$img) {
+    if (-not ($acc.PSObject.Properties.Name -contains 'avatar')) { $acc | Add-Member -NotePropertyName avatar -NotePropertyValue '' }
+    if ($img -and (Test-Path $img)) {
+        $final = Join-Path $AvatarRoot ($acc.id + [IO.Path]::GetExtension($img))
+        if ($img -ne $final) {
+            Get-ChildItem $AvatarRoot -Filter "$($acc.id).*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            Move-Item $img $final -Force
+        }
+        $acc.avatar = $final
+    } else {
+        $acc.avatar = ''
+    }
+}
+
+# --- Cartes de comptes ---
+function New-Card($acc) {
+    $isActive = ($acc.id -eq $script:State.desktopActive)
+    $codeActive = ($acc.id -eq $script:State.codeActive)
+
+    $card = New-Object Windows.Controls.Border
+    $card.Style = $Window.FindResource('Card')
+    if ($isActive) { $card.BorderBrush = Brush $acc.color }
+    $card.Tag = $acc.id
+
+    $g = New-Object Windows.Controls.Grid
+    foreach ($star in $false, $true, $false, $false) {
+        $cd = New-Object Windows.Controls.ColumnDefinition
+        $cd.Width = $(if ($star) { New-Object Windows.GridLength(1, [Windows.GridUnitType]::Star) } else { [Windows.GridLength]::Auto })
+        [void]$g.ColumnDefinitions.Add($cd)
+    }
+
+    # Avatar
+    $av = New-Object Windows.Controls.Grid; $av.Width = 44; $av.Height = 44; $av.Margin = '0,0,14,0'
+    $el = New-Object Windows.Shapes.Ellipse; $el.Fill = Get-AvatarFill $acc $acc.color ([string]$acc.avatar); [void]$av.Children.Add($el)
+    $hasImg = [bool]($acc.avatar -and (Test-Path $acc.avatar))
+    $ini = New-Object Windows.Controls.TextBlock
+    $ini.Text = $acc.name.Substring(0, 1).ToUpper(); $ini.FontSize = 19; $ini.FontWeight = [Windows.FontWeights]::Bold
+    $ini.Foreground = Brush '#1A1622'; $ini.HorizontalAlignment = 'Center'; $ini.VerticalAlignment = 'Center'
+    if (-not $hasImg) { [void]$av.Children.Add($ini) }
+    [Windows.Controls.Grid]::SetColumn($av, 0); [void]$g.Children.Add($av)
+
+    # Nom + email + etat
+    $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
+    $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $acc.name; $t1.FontSize = 15; $t1.FontWeight = [Windows.FontWeights]::SemiBold; $t1.Foreground = Brush '#F2EEF8'
+    $t1.TextTrimming = 'CharacterEllipsis'
+    [void]$sp.Children.Add($t1)
+    if ($acc.email) {
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $acc.email; $t2.FontSize = 12; $t2.Foreground = Brush '#9C93AE'; $t2.Margin = '0,2,0,0'
+        $t2.TextTrimming = 'CharacterEllipsis'
+        [void]$sp.Children.Add($t2)
+    }
+    $hasSession = $isActive -or (Test-Path (Join-Path $DeskStash $acc.id))
+    if (-not $hasSession) {
+        $t3 = New-Object Windows.Controls.TextBlock; $t3.Text = 'Pas encore connecté'; $t3.FontSize = 11; $t3.Foreground = Brush '#FFB38A'; $t3.Margin = '0,3,0,0'
+        [void]$sp.Children.Add($t3)
+    }
+    [Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+
+    # Badges
+    $badges = New-Object Windows.Controls.StackPanel; $badges.Orientation = 'Horizontal'; $badges.VerticalAlignment = 'Center'
+    $codeOn = $codeActive -and $script:State.settings.switchCode
+    if ($isActive) {
+        $bd = New-Badge 'ACTIF' $acc.color '#1A1622'
+        $bd.ToolTip = $(if ($codeOn) { 'Claude Desktop et Claude Code sont sur ce compte' } else { 'Claude Desktop est sur ce compte' })
+        [void]$badges.Children.Add($bd)
+    } elseif ($codeOn) {
+        # Cas rare : Claude Code est reste sur un autre compte que Claude Desktop
+        $bc = New-Badge 'CLAUDE CODE' '#2E2840' '#CFC6E0'
+        $bc.ToolTip = 'Claude Code (terminal, VS Code) est encore sur ce compte'
+        [void]$badges.Children.Add($bc)
+    }
+    [Windows.Controls.Grid]::SetColumn($badges, 2); [void]$g.Children.Add($badges)
+
+    # Menu ...
+    $more = New-Object Windows.Controls.Button
+    $more.Style = $Window.FindResource('IconBtn'); $more.Content = [string][char]0xE712; $more.Margin = '6,0,0,0'
+    $more.ToolTip = 'Options'
+    $menu = New-Object Windows.Controls.ContextMenu
+    $mEdit = New-Object Windows.Controls.MenuItem; $mEdit.Header = 'Modifier (nom, email, avatar)'; $mEdit.Tag = $acc.id
+    $mEdit.Add_Click({ param($s, $e) Open-Dialog (Get-Acc $s.Tag) })
+    $mUp = New-Object Windows.Controls.MenuItem; $mUp.Header = 'Monter dans la liste'; $mUp.Tag = $acc.id
+    $mUp.Add_Click({ param($s, $e) Move-AccountUp $s.Tag })
+    $mDel = New-Object Windows.Controls.MenuItem; $mDel.Header = 'Retirer ce compte'; $mDel.Tag = $acc.id
+    $mDel.Add_Click({ param($s, $e) Confirm-Remove (Get-Acc $s.Tag) })
+    $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    foreach ($mi in $mEdit, $mUp, $mDel) { $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi) }
+    $more.ContextMenu = $menu
+    $more.Add_Click({ param($s, $e) $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true; $e.Handled = $true })
+    [Windows.Controls.Grid]::SetColumn($more, 3); [void]$g.Children.Add($more)
+
+    $card.Child = $g
+    $card.Add_MouseLeftButtonUp({ param($s, $e)
+        if ($e.OriginalSource -is [Windows.Controls.Primitives.ButtonBase]) { return }
+        Start-SwitchUi (Get-Acc $s.Tag)
+    })
+    return $card
+}
+
+function New-Badge([string]$text, [string]$bg, [string]$fg) {
+    $b = New-Object Windows.Controls.Border
+    $b.Background = Brush $bg; $b.CornerRadius = 9; $b.Padding = '8,2,8,2'; $b.Margin = '6,0,0,0'
+    $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.FontSize = 10; $t.FontWeight = [Windows.FontWeights]::Bold; $t.Foreground = Brush $fg
+    $b.Child = $t
+    return $b
+}
+
+function Move-AccountUp([string]$id) {
+    $list = [Collections.ArrayList]@($script:State.accounts)
+    $i = -1; for ($k = 0; $k -lt $list.Count; $k++) { if ($list[$k].id -eq $id) { $i = $k } }
+    if ($i -gt 0) { $tmp = $list[$i - 1]; $list[$i - 1] = $list[$i]; $list[$i] = $tmp }
+    $script:State.accounts = @($list)
+    Save-State; Render-Accounts
+}
+
+function Confirm-Remove($acc) {
+    $r = [Windows.MessageBox]::Show("Retirer '$($acc.name)' de Claude Switch ?`n`nSa session est gardée dans un dossier de sauvegarde, rien n'est supprimé sur ton compte Claude.", 'Claude Switch', 'YesNo', 'Question')
+    if ($r -ne 'Yes') { return }
+    try { Remove-Account $acc; Render-Accounts } catch { [Windows.MessageBox]::Show("$_", 'Claude Switch') | Out-Null }
+}
+
+function Render-Accounts {
+    $ui.AccountList.Children.Clear()
+    foreach ($a in @($script:State.accounts)) { [void]$ui.AccountList.Children.Add((New-Card $a)) }
+    $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
+    $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
+    $cur = Get-Acc $script:State.desktopActive
+    $ui.Subtitle.Text = $(if ($cur) { "Connecté : $($cur.name)  ·  clique sur un compte pour basculer" } else { 'Clique sur un compte pour basculer' })
+}
+
+# --- Bascule depuis l'UI ---
+function Start-SwitchUi($acc) {
+    if (-not $acc) { return }
+    if ($acc.id -eq $script:State.desktopActive -and ($acc.id -eq $script:State.codeActive -or -not $script:State.settings.switchCode)) {
+        $inst = Get-ClaudeInstall
+        if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
+        Show-Result "Tu es déjà sur $($acc.name)" $true; Wait-Pump 900; $ui.Overlay.Visibility = 'Collapsed'
+        return
+    }
+    $firstTime = -not (Test-Path (Join-Path $DeskStash $acc.id)) -and $acc.id -ne $script:State.desktopActive
+    try {
+        Invoke-Switch $acc { param($m) Show-Busy $m }
+        Render-Accounts
+        if ($firstTime) {
+            Show-Result "Claude s'ouvre sur une session vierge :`nconnecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" $true
+            Wait-Pump 3500
+        } else {
+            Show-Result "C'est bon, tu es sur $($acc.name)" $true
+            Wait-Pump 1200
+        }
+        if ($script:State.settings.closeAfter) { $Window.Close() } else { $ui.Overlay.Visibility = 'Collapsed' }
+    } catch {
+        Write-Log "ERREUR : $_"
+        Render-Accounts
+        Show-Result "Oups : $($_.Exception.Message)" $false
+    }
+}
+
+# --- Onboarding ---
+$ui.OnbGo.Add_Click({
+    $name = $ui.OnbName.Text.Trim()
+    if (-not $name) { $ui.OnbName.Focus() | Out-Null; return }
+    [void](Add-Account $name $ui.OnbEmail.Text.Trim() '' $true)
+    Set-View 'ViewAccounts'; Render-Accounts
+    Open-Dialog $null
+})
+
+# --- Boutons fenetre / reglages ---
+$ui.TitleBar.Add_MouseLeftButtonDown({ $Window.DragMove() })
+$ui.BtnClose.Add_Click({ $Window.Close() })
+$ui.BtnMin.Add_Click({ $Window.WindowState = 'Minimized' })
+$ui.BtnAdd.Add_Click({ Open-Dialog $null })
+$ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
+$ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
+$ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
+$ui.ToggleCode.Add_Click({
+    $script:State.settings.switchCode = [bool]$ui.ToggleCode.IsChecked
+    if (-not $script:State.settings.switchCode) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User'); $script:State.codeActive = '' }
+    Save-State; Render-Accounts
+})
+$ui.ToggleClose.Add_Click({ $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
+$Window.Add_KeyDown({ param($s, $e)
+    if ($e.Key -eq 'Escape') { if ($ui.Dialog.Visibility -eq 'Visible') { $ui.Dialog.Visibility = 'Collapsed' } else { $Window.Close() } }
+    if ($e.Key -eq 'Return' -and $ui.Dialog.Visibility -eq 'Visible') { $ui.DlgOk.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+})
+
+if ($script:State.accounts.Count -eq 0) { Set-View 'ViewOnboard' } else { Set-View 'ViewAccounts'; Render-Accounts }
+Start-UpdateCheck
+$Window.ShowDialog() | Out-Null

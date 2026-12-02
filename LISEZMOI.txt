@@ -1,0 +1,29 @@
+﻿CLAUDE SWITCH
+Plusieurs comptes Claude sur le même PC, sans jamais se déconnecter.
+
+INSTALLATION
+1. Dézippe le dossier où tu veux le garder (il ne faut plus le déplacer ensuite).
+2. Double-clique sur « Installer.cmd ».
+   -> un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer.
+
+PREMIÈRE UTILISATION
+1. L'app te demande quel compte est connecté dans Claude en ce moment : donne-lui un nom.
+2. Ajoute tes autres comptes avec « Ajouter un compte ».
+3. Clique sur un compte : Claude se ferme, puis se rouvre sur ce compte.
+   La première fois, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
+
+CLAUDE CODE
+Si l'option « Basculer aussi Claude Code » est activée, Claude Code (terminal, VS Code)
+suit le même compte. Ferme et rouvre tes terminaux / VS Code après une bascule.
+
+MISES À JOUR
+À chaque ouverture, l'app regarde s'il existe une nouvelle version.
+Si oui, un bandeau « Mise à jour disponible » apparaît : un clic et c'est fait.
+L'ancienne version est gardée dans %LOCALAPPDATA%\ClaudeSwitch\backups.
+
+À SAVOIR
+- Ça marche avec l'app Claude pour Windows (version Microsoft Store ou installeur classique).
+- Chaque compte garde sa connexion, ses conversations locales et ses réglages MCP.
+- Rien n'est jamais supprimé : en cas de souci, les sessions vont dans
+  %LOCALAPPDATA%\ClaudeSwitch\backups
+- « Désinstaller.cmd » retire les raccourcis (tes sessions restent sur le disque).
