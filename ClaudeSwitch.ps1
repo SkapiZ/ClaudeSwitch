@@ -138,8 +138,11 @@ function Stop-Claude($inst, [string]$dataDir) {
         try { $gp = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue; if ($gp) { $gp.CloseMainWindow() | Out-Null } } catch {}
     }
     Wait-Pump 1500
+    # Un processus peut deja avoir disparu (tue avec son parent) : ce n'est pas une erreur.
+    # Stop-Process plutot que taskkill : sous PowerShell 5.1, le texte d'erreur de taskkill
+    # devenait une exception fatale ("le processus ... est introuvable").
     foreach ($p in @(Get-ClaudeProcs $inst $dataDir)) {
-        & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null
+        try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch {}
     }
     for ($i = 0; $i -lt 40; $i++) {
         if (@(Get-ClaudeProcs $inst $dataDir).Count -eq 0) { Wait-Pump 700; return $true }
