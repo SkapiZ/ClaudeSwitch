@@ -369,12 +369,15 @@ foreach ($node in $Xaml.SelectNodes('//*')) {
     foreach ($attr in @($node.Attributes)) { if ($attr.LocalName -eq 'Name') { $ui[$attr.Value] = $Window.FindName($attr.Value) } }
 }
 
-$icoPath = Join-Path $AppDir 'ClaudeSwitch.ico'
-if (Test-Path $icoPath) {
-    $Window.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$icoPath)
+# Images chargees en memoire : le fichier n'est pas verrouille (sinon la mise a jour ne peut pas le remplacer)
+function Read-Bitmap([string]$path) {
+    $ms = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($path))
+    [Windows.Media.Imaging.BitmapFrame]::Create($ms, [Windows.Media.Imaging.BitmapCreateOptions]::None, [Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
 }
+$icoPath = Join-Path $AppDir 'ClaudeSwitch.ico'
+if (Test-Path $icoPath) { try { $Window.Icon = Read-Bitmap $icoPath } catch {} }
 $pngPath = Join-Path $AppDir 'ClaudeSwitch.png'
-if (Test-Path $pngPath) { $ui.LogoImg.Source = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$pngPath) }
+if (Test-Path $pngPath) { try { $ui.LogoImg.Source = Read-Bitmap $pngPath } catch {} }
 
 function Brush([string]$hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($hex) }
 
@@ -444,10 +447,25 @@ function Install-Update {
         Show-Busy 'Installation…'
         $bak = Join-Path $BackupRoot ("app-v$AppVersion-" + (Stamp))
         New-Item -ItemType Directory -Force -Path $bak | Out-Null
-        foreach ($f in $files) {
-            $cur = Join-Path $AppDir $f
-            if (Test-Path $cur) { Copy-Item $cur $bak -Force }
-            Copy-Item (Join-Path $tmp $f) $cur -Force
+        # update.json en dernier : tant qu'il n'est pas copie, l'app se croit dans l'ancienne version
+        $files = @($files | Where-Object { $_ -ne 'update.json' }) + @($files | Where-Object { $_ -eq 'update.json' })
+        $done = @()
+        try {
+            foreach ($f in $files) {
+                $cur = Join-Path $AppDir $f
+                $new = Join-Path $tmp $f
+                if ((Test-Path $cur) -and ((Get-FileHash $cur).Hash -eq (Get-FileHash $new).Hash)) { continue }
+                if (Test-Path $cur) { Copy-Item $cur $bak -Force }
+                Copy-Item $new $cur -Force
+                $done += $f
+            }
+        } catch {
+            # Retour a l'ancienne version : jamais d'app a moitie mise a jour
+            foreach ($f in $done) {
+                $old = Join-Path $bak $f
+                if (Test-Path $old) { Copy-Item $old (Join-Path $AppDir $f) -Force } else { Remove-Item (Join-Path $AppDir $f) -Force -ErrorAction SilentlyContinue }
+            }
+            throw "Un fichier de l'app est utilisé ailleurs, rien n'a été changé. Ferme les autres fenêtres Claude Switch et réessaie."
         }
         Get-ChildItem $AppDir -File | Unblock-File -ErrorAction SilentlyContinue
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

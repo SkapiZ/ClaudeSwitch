@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "notes": "Mises à jour automatiques, menu « ··· » lisible, avatars en image.",
   "files": [
     "ClaudeSwitch.ps1",
