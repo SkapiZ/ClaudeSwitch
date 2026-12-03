@@ -2,7 +2,7 @@
     "version": "1.8.0",
     "notes": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
     "sha256": {
-        "ClaudeSwitch.ps1": "C8C4C4FDE2BD8C725801D92E8770718D78C81F014C0EA6972BE11196656803E0",
+        "ClaudeSwitch.ps1": "5459CB364EB41EAF8AE91A3AE381DEE5252F8B4F53850D3DDD930B7325B0B005",
         "ClaudeSwitch.xaml": "C9E97CC27D92F743C44A04AEFFB48055BDA84B6ABD52785B35D19D35F021738B",
         "ClaudeSwitch.lang.json": "31392D074DC02C1FDC6F5FBE3EEE4FA85E5F130CCFA50B3630BC95EEED76A585",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",

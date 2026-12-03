@@ -550,7 +550,8 @@ function Update-HistoryLinks {
     $used = @($script:State.accounts | ForEach-Object { [string]$_.historyGroup } | Where-Object { $_ })
     foreach ($g in @(Get-ChildItem $HistoryRoot -Directory -ErrorAction SilentlyContinue)) {
         if ($used -contains $g.Name) { continue }
-        $linked = @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { Get-RealPath (Join-Path $_.codeDir 'projects') } | Where-Object { $_ -and $_.ToLower().StartsWith($g.FullName.ToLower()) })
+        $gReal = (Get-RealPath $g.FullName).ToLower()
+        $linked = @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { Get-RealPath (Join-Path $_.codeDir 'projects') } | Where-Object { $_ -and $_.ToLower().StartsWith($gReal + '\') })
         if (-not $linked.Count) { try { Move-ToBackup $g.FullName "historique-$($g.Name)" } catch { Write-Log "Historique $($g.Name) : $_" } }
     }
 }
@@ -654,11 +655,24 @@ function Get-ActiveCodeDir {
     return $CodeHome
 }
 
+# Chemin complet en noms longs (C:\Users\RUNNER~1\... -> C:\Users\runneradmin\...) : deux ecritures
+# du meme dossier doivent se comparer egales. Le petit bout de C# n'est compile qu'a la premiere utilisation.
+function Get-LongPath([string]$path) {
+    if (-not $path -or $path -notmatch '~') { return $path }
+    if (-not ('CS.LongPath' -as [type])) {
+        Add-Type -Name LongPath -Namespace CS -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern uint GetLongPathName(string s, System.Text.StringBuilder l, uint n);'
+    }
+    $sb = New-Object Text.StringBuilder 1024
+    if ([CS.LongPath]::GetLongPathName($path, $sb, 1024) -gt 0) { return $sb.ToString() }
+    return $path
+}
+
+# Dossier reellement designe par $path (cible de la jonction le cas echeant), en noms longs
 function Get-RealPath([string]$path) {
     $i = Get-Item $path -Force -ErrorAction SilentlyContinue
     if (-not $i) { return $null }
-    if (($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $i.Target) { return ([string]@($i.Target)[0]).TrimEnd('\') }
-    return $i.FullName.TrimEnd('\')
+    if (($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $i.Target) { return (Get-LongPath ([string]@($i.Target)[0])).TrimEnd('\') }
+    return (Get-LongPath $i.FullName).TrimEnd('\')
 }
 
 # Sessions de l'onglet Code de Claude Desktop. Leur fiche (claude-code-sessions\<uuid du compte>)
