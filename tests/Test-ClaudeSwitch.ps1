@@ -326,6 +326,12 @@ try {
     Check 'versions manquees seulement (ordre numerique)' ($h.Count -eq 2 -and $h[0].Version -eq '1.10.0')
     Check 'texte dans la langue, sinon anglais' ($h[0].Text -eq 'dix' -and $h[1].Text -eq 'nine')
     Check 'tout l''historique' (@(Get-VersionNotes '').Count -eq 3)
+    $imp = [pscustomobject]@{ importance = 'normal'; history = @(
+        [pscustomobject]@{ version = '2.2.0'; importance = 'normal' }, [pscustomobject]@{ version = '2.1.0'; importance = 'critical' },
+        [pscustomobject]@{ version = '2.0.0'; importance = 'important' }, [pscustomobject]@{ version = '1.9.0'; importance = 'critical' }) }
+    Check 'importance : version urgente sautee -> reste urgente' ((Get-UpdateImportance $imp '2.0.0') -eq 2)
+    Check 'importance : seulement les versions apportees' ((Get-UpdateImportance $imp '2.1.0') -eq 0 -and (Get-UpdateImportance ([pscustomobject]@{ importance = 'important'; history = @() }) '2.1.0') -eq 1)
+    Check 'importance inconnue : normale' ((Get-ImportanceLevel 'n''importe quoi') -eq 0 -and (Get-ImportanceLevel $null) -eq 0)
     $real = Get-Content (Join-Path $PSScriptRoot '..\update.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Check 'update.json : la version courante a ses notes' (@($real.history)[0].version -eq $real.version)
     $langsAll = @($all.PSObject.Properties.Name)

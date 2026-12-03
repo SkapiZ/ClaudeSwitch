@@ -1,10 +1,11 @@
 {
-    "version": "1.8.0",
-    "notes": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
+    "version": "1.8.1",
+    "importance": "normal",
+    "notes": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
     "sha256": {
-        "ClaudeSwitch.ps1": "5459CB364EB41EAF8AE91A3AE381DEE5252F8B4F53850D3DDD930B7325B0B005",
+        "ClaudeSwitch.ps1": "1510B6B813FB8CAB606E7FC6B43F2CC859C77DF5ACD982BB6CE2FA97EFBB7D4E",
         "ClaudeSwitch.xaml": "C9E97CC27D92F743C44A04AEFFB48055BDA84B6ABD52785B35D19D35F021738B",
-        "ClaudeSwitch.lang.json": "31392D074DC02C1FDC6F5FBE3EEE4FA85E5F130CCFA50B3630BC95EEED76A585",
+        "ClaudeSwitch.lang.json": "1DC24399BB5EEB9BBFB1C54227CA9AE41701D2188DF96F5164A149AF5E519498",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
@@ -27,19 +28,35 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
-        "en": "Signed updates: the app now only installs a version signed by its author, and checks every file before using it. Even with the GitHub account hacked, nobody can get anything else installed.",
-        "es": "Actualizaciones firmadas: la app solo instala una versión firmada por su autor y comprueba cada archivo antes de usarlo. Aunque pirateen la cuenta de GitHub, nadie puede hacer instalar otra cosa.",
-        "de": "Signierte Updates: Die App installiert nur noch eine vom Autor signierte Version und prüft jede Datei vor der Verwendung. Selbst mit gehacktem GitHub-Konto kann niemand etwas anderes installieren lassen.",
-        "pt": "Atualizações assinadas: a app só instala uma versão assinada pelo autor e verifica cada ficheiro antes de o usar. Mesmo com a conta do GitHub pirateada, ninguém consegue instalar outra coisa.",
-        "pt-BR": "Atualizações assinadas: o app só instala uma versão assinada pelo autor e verifica cada arquivo antes de usá-lo. Mesmo com a conta do GitHub invadida, ninguém consegue instalar outra coisa.",
-        "it": "Aggiornamenti firmati: l'app installa solo una versione firmata dal suo autore e verifica ogni file prima di usarlo. Anche con l'account GitHub violato, nessuno può far installare altro.",
-        "nl": "Ondertekende updates: de app installeert alleen nog een versie die door de maker is ondertekend en controleert elk bestand vóór gebruik. Zelfs met een gehackt GitHub-account kan niemand iets anders laten installeren."
+        "fr": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
+        "en": "Each update now shows how important it is: normal, recommended (orange) or urgent (red). If you skipped an urgent version, the next one is still flagged as urgent.",
+        "es": "Cada actualización indica su importancia: normal, recomendada (naranja) o urgente (rojo). Si te saltaste una versión urgente, la siguiente sigue marcada como urgente.",
+        "de": "Jedes Update zeigt jetzt seine Wichtigkeit: normal, empfohlen (orange) oder dringend (rot). Wurde eine dringende Version übersprungen, bleibt die nächste als dringend markiert.",
+        "pt": "Cada atualização indica a sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se saltaste uma versão urgente, a seguinte continua marcada como urgente.",
+        "pt-BR": "Cada atualização mostra sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se você pulou uma versão urgente, a próxima continua marcada como urgente.",
+        "it": "Ogni aggiornamento indica la sua importanza: normale, consigliato (arancione) o urgente (rosso). Se hai saltato una versione urgente, la successiva resta segnalata come urgente.",
+        "nl": "Elke update toont nu hoe belangrijk hij is: normaal, aanbevolen (oranje) of dringend (rood). Heb je een dringende versie overgeslagen, dan blijft de volgende als dringend gemarkeerd."
     },
     "history": [
         {
+            "version": "1.8.1",
+            "date": "2026-12-03",
+            "importance": "normal",
+            "notes": {
+                "fr": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
+                "en": "Each update now shows how important it is: normal, recommended (orange) or urgent (red). If you skipped an urgent version, the next one is still flagged as urgent.",
+                "es": "Cada actualización indica su importancia: normal, recomendada (naranja) o urgente (rojo). Si te saltaste una versión urgente, la siguiente sigue marcada como urgente.",
+                "de": "Jedes Update zeigt jetzt seine Wichtigkeit: normal, empfohlen (orange) oder dringend (rot). Wurde eine dringende Version übersprungen, bleibt die nächste als dringend markiert.",
+                "pt": "Cada atualização indica a sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se saltaste uma versão urgente, a seguinte continua marcada como urgente.",
+                "pt-BR": "Cada atualização mostra sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se você pulou uma versão urgente, a próxima continua marcada como urgente.",
+                "it": "Ogni aggiornamento indica la sua importanza: normale, consigliato (arancione) o urgente (rosso). Se hai saltato una versione urgente, la successiva resta segnalata come urgente.",
+                "nl": "Elke update toont nu hoe belangrijk hij is: normaal, aanbevolen (oranje) of dringend (rood). Heb je een dringende versie overgeslagen, dan blijft de volgende als dringend gemarkeerd."
+            }
+        },
+        {
             "version": "1.8.0",
             "date": "2026-12-03",
+            "importance": "important",
             "notes": {
                 "fr": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
                 "en": "Signed updates: the app now only installs a version signed by its author, and checks every file before using it. Even with the GitHub account hacked, nobody can get anything else installed.",

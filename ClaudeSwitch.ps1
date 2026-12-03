@@ -954,9 +954,23 @@ function Get-VersionNotes([string]$since) {
     foreach ($h in $all) {
         if (-not $h.version) { continue }
         try { if ($since -and [version]$h.version -le [version]$since) { continue } } catch { continue }
-        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes) }
+        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes); Importance = (Get-ImportanceLevel $h.importance) }
     }
 }
+# Importance d'une version (update.json, "importance", signee comme le reste) :
+#   0 normale (par defaut)   1 "important" : recommandee   2 "critical" : urgente (faille, perte de donnees...)
+function Get-ImportanceLevel($v) { switch ([string]$v) { 'critical' { 2 } 'important' { 1 } default { 0 } } }
+
+# Importance d'une mise a jour proposee : la plus haute de toutes les versions qu'elle apporte
+# (sauter une version urgente puis recevoir une version normale reste urgent)
+function Get-UpdateImportance($manifest, [string]$from) {
+    $lvl = Get-ImportanceLevel $manifest.importance
+    foreach ($h in @($manifest.history)) {
+        try { if ($h.version -and [version]$h.version -gt [version]$from) { $lvl = [Math]::Max($lvl, (Get-ImportanceLevel $h.importance)) } } catch {}
+    }
+    return $lvl
+}
+
 function Format-NoteDate([string]$d) {
     try { return ([datetime]::ParseExact($d, 'yyyy-MM-dd', $null)).ToString('d MMMM yyyy', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) } catch { return $d }
 }
@@ -1465,6 +1479,7 @@ function Show-Notes {
         $head.Inlines.Add((New-Object Windows.Documents.Run("v$($h.Version)")))
         $head.FontSize = 14; $head.FontWeight = [Windows.FontWeights]::SemiBold; $head.Foreground = Brush '#F2EEF8'
         if ($h.Date) { $r = New-Object Windows.Documents.Run("   " + (Format-NoteDate $h.Date)); $r.FontSize = 11; $r.FontWeight = [Windows.FontWeights]::Normal; $r.Foreground = Brush '#9C93AE'; $head.Inlines.Add($r) }
+        if ($h.Importance -ge 1) { $r = New-Object Windows.Documents.Run("   " + (T (@('', 'notes.important', 'notes.critical')[$h.Importance]))); $r.FontSize = 11; $r.Foreground = Brush (@('', '#FFB38A', '#FF7A8A')[$h.Importance]); $head.Inlines.Add($r) }
         if ($h.Version -eq $AppVersion) { $r = New-Object Windows.Documents.Run("   " + (T 'notes.current')); $r.FontSize = 11; $r.Foreground = Brush '#FF8CC8'; $head.Inlines.Add($r) }
         $body = New-Object Windows.Controls.TextBlock
         $body.Text = $h.Text; $body.TextWrapping = 'Wrap'; $body.FontSize = 12; $body.Foreground = Brush '#9C93AE'; $body.Margin = '0,4,0,0'; $body.LineHeight = 18
@@ -1576,7 +1591,11 @@ function Start-UpdateCheck {
                 $script:RemoteJson = $script:UpdJson
                 $script:WhatsNew = $false
                 $ui.BtnUpdate.Content = T 'update.install'
-                $ui.UpdateText.Text = T 'update.available.v' $r.version
+                $imp = Get-UpdateImportance $r $AppVersion
+                $ui.UpdateText.Text = T (@('update.available.v', 'update.important.v', 'update.critical.v')[$imp]) $r.version
+                $ui.UpdateBar.BorderBrush = Brush (@('#FF8CC8', '#FFB38A', '#FF7A8A')[$imp])
+                $ui.UpdateBar.Background = Brush (@('#2E2840', '#33283A', '#3A2530')[$imp])
+                if ($imp -ge 2) { $ui.UpdateBar.BorderThickness = 2 }
                 $ui.UpdateNotes.Text = Get-Notes $r
                 $ui.UpdateNotes.Visibility = $(if ($ui.UpdateNotes.Text) { 'Visible' } else { 'Collapsed' })
                 $ui.BtnAllNotes.Visibility = 'Collapsed'
