@@ -13,8 +13,9 @@ param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
-# Cache la console si on a ete lance depuis un .bat / raccourci
-if (-not $LoadOnly) {
+# Cache la console si on a ete lance depuis un .bat. Les raccourcis la lancent deja cachee : on
+# s'epargne alors la compilation du petit bout de C# (~0,15 s au demarrage).
+if (-not $LoadOnly -and (Get-Process -Id $PID).MainWindowHandle -ne [IntPtr]::Zero) {
     try {
         Add-Type -Name Win -Namespace CS -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
@@ -230,12 +231,23 @@ function Wait-Pump([int]$ms) {
 # ---------------------------------------------------------------------
 #  Claude Desktop : detection, arret, lancement
 # ---------------------------------------------------------------------
+# Detection gardee une minute : Get-AppxPackage prend ~0,5 s et une bascule en a besoin plusieurs fois
+$script:InstallCache = $null
 function Get-ClaudeInstall {
+    $c = $script:InstallCache
+    if ($c -and ((Get-Date) - $c.At).TotalSeconds -lt 60 -and (-not $c.Value -or -not $c.Value.Exe -or (Test-Path $c.Value.Exe))) { return $c.Value }
+    $v = Find-ClaudeInstall
+    $script:InstallCache = @{ At = Get-Date; Value = $v }
+    return $v
+}
+
+function Find-ClaudeInstall {
     $pkg = Get-AppxPackage -Name 'Claude' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pkg) {
         $appId  = ((Get-AppxPackageManifest $pkg).Package.Applications.Application | Select-Object -First 1).Id
         $suffix = $pkg.PackageFamilyName.Split('_')[-1]
-        $exe    = Get-ChildItem $pkg.InstallLocation -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $exe    = Get-Item (Join-Path $pkg.InstallLocation 'app\claude.exe') -ErrorAction SilentlyContinue
+        if (-not $exe) { $exe = Get-ChildItem $pkg.InstallLocation -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
         return [pscustomobject]@{
             Kind        = 'msix'
             ProcPattern = "*\WindowsApps\Claude_*_$suffix\*"
@@ -261,7 +273,8 @@ function Get-ClaudeInstall {
 }
 
 function Get-ClaudeProcs($inst, [string]$dataDir) {
-    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    # -Property : seuls ces champs sont lus (3 a 4 fois plus rapide que tout le processus)
+    Get-CimInstance Win32_Process -Property ProcessId, ExecutablePath, CommandLine -ErrorAction SilentlyContinue | Where-Object {
         ($_.ExecutablePath -and $_.ExecutablePath -like $inst.ProcPattern) -or
         ($dataDir -and $_.CommandLine -and $_.CommandLine.IndexOf($dataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0)
     }
@@ -282,7 +295,8 @@ function Stop-Claude($inst, [string]$dataDir) {
     foreach ($p in $procs) {
         try { $gp = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue; if ($gp) { $gp.CloseMainWindow() | Out-Null } } catch {}
     }
-    Wait-Pump 1500
+    # Fermeture normale : jusqu'a 1,5 s, mais on n'attend pas plus que necessaire
+    for ($i = 0; $i -lt 4 -and @(Get-ClaudeProcs $inst $dataDir).Count -gt 0; $i++) { Wait-Pump 250 }
     # Un processus peut deja avoir disparu (tue avec son parent) : ce n'est pas une erreur.
     # Stop-Process plutot que taskkill : sous PowerShell 5.1, le texte d'erreur de taskkill
     # devenait une exception fatale ("le processus ... est introuvable").
@@ -290,7 +304,8 @@ function Stop-Claude($inst, [string]$dataDir) {
         try { Stop-Process -Id $p.ProcessId -Force -ErrorAction Stop } catch {}
     }
     for ($i = 0; $i -lt 40; $i++) {
-        if (@(Get-ClaudeProcs $inst $dataDir).Count -eq 0) { Wait-Pump 700; return $true }
+        # Petit delai pour que Windows libere les fichiers (Move-Dir reessaie de toute facon)
+        if (@(Get-ClaudeProcs $inst $dataDir).Count -eq 0) { Wait-Pump 300; return $true }
         Wait-Pump 250
     }
     return $false
@@ -431,9 +446,9 @@ function Test-SwitchResult($inst, [string]$live, $target, [datetime]$since) {
 # Fichiers : recopies a chaque bascule depuis le compte qu'on quitte, s'ils y sont plus recents.
 $SharedCodeDirs  = @('commands', 'agents', 'skills', 'output-styles')
 $SharedCodeFiles = @('settings.json', 'CLAUDE.md', 'keybindings.json')
-# Historique (conversations, memoire, taches, plans) : commun seulement si le reglage shareHistory
-# est active. Desactive par defaut : un compte pro ne doit pas reprendre une conversation perso, et
-# inversement. Sans ce partage, chaque compte a son propre historique.
+# Historique (conversations, memoire, taches, plans) : propre a chaque compte par defaut (un compte pro
+# ne doit pas reprendre une conversation perso), partage seulement entre les comptes choisis
+# (groupes, voir Set-HistoryPeers).
 $SharedHistoryDirs = @('projects', 'todos', 'plans', 'file-history')
 
 function Get-CodeDir($acc) { if ($acc -and $acc.codeDir) { [string]$acc.codeDir } else { $CodeHome } }
@@ -452,10 +467,28 @@ function Merge-Missing([string]$from, [string]$to) {
 }
 
 function Get-SharedCodeDirs {
-    $d = @()
-    if (Get-Setting 'shareCode' $true) { $d += $SharedCodeDirs }
-    if (Get-Setting 'shareHistory' $false) { $d += $SharedHistoryDirs }
-    return $d
+    if (Get-Setting 'shareCode' $true) { return $SharedCodeDirs }
+    return @()
+}
+
+# Remplace le dossier $link par une jonction vers $master. Ce qu'il contenait (copie propre au
+# compte, ou ancien dossier commun) est d'abord ajoute a $master : rien n'est perdu.
+function Set-DirLink([string]$link, [string]$master, [string]$label) {
+    New-Item -ItemType Directory -Force -Path $master | Out-Null
+    $masterReal = (Get-RealPath $master).ToLower()
+    if (Test-Junction $link) {
+        $old = Get-RealPath $link
+        if ($old -and $old.ToLower() -eq $masterReal) { return }
+        if ($old -and (Test-Path $old)) { Merge-Missing $old $master }
+        [IO.Directory]::Delete($link)
+    } elseif (Test-Path $link) {
+        if (@(Get-ChildItem $link -Force).Count -eq 0) { [IO.Directory]::Delete($link) }
+        else {
+            Merge-Missing $link $master
+            Move-ToBackup $link $label
+        }
+    }
+    New-Item -ItemType Junction -Path $link -Target $master | Out-Null
 }
 
 function Sync-CodeShared([string]$fromDir, [string]$toDir) {
@@ -469,54 +502,115 @@ function Sync-CodeShared([string]$fromDir, [string]$toDir) {
     }
     if ($toDir.TrimEnd('\') -eq $CodeHome.TrimEnd('\')) { return }
     foreach ($d in Get-SharedCodeDirs) {
-        $master = Join-Path $CodeHome $d
-        $link = Join-Path $toDir $d
-        if (Test-Junction $link) { continue }
-        New-Item -ItemType Directory -Force -Path $master | Out-Null
-        if (Test-Path $link) {
-            # Ancienne copie propre a ce compte : ce qui manque dans le dossier commun y est ajoute
-            # (sous-dossiers compris), puis la copie est rangee dans les sauvegardes (rien n'est perdu)
-            if (@(Get-ChildItem $link -Force).Count -eq 0) { [IO.Directory]::Delete($link) }
-            else {
-                Merge-Missing $link $master
-                Move-ToBackup $link ("code-$d-" + (Split-Path $toDir -Leaf))
-            }
-        }
-        New-Item -ItemType Junction -Path $link -Target $master | Out-Null
+        Set-DirLink (Join-Path $toDir $d) (Join-Path $CodeHome $d) ("code-$d-" + (Split-Path $toDir -Leaf))
     }
 }
 
-# Historique commun active : les comptes rejoignent tout de suite le dossier commun, sauf celui
-# qu'utilise Claude Code en ce moment (il le rejoindra a la prochaine bascule).
-function Add-HistoryLinks {
-    foreach ($a in @($script:State.accounts)) {
-        if (-not $a.codeDir -or $a.id -eq $script:State.codeActive -or -not (Test-Path $a.codeDir)) { continue }
-        try { Sync-CodeShared $a.codeDir $a.codeDir } catch { Write-Log "Historique commun ($($a.name)) : $_" }
+# ---------------------------------------------------------------------
+#  Historique Claude Code (conversations, memoire, taches, plans) partage par groupes
+# ---------------------------------------------------------------------
+# Chaque compte a un "historyGroup" : vide = historique propre au compte ; les comptes qui ont le
+# meme groupe partagent le meme historique. Le dossier commun est ~\.claude si le premier compte
+# (celui qui utilise ~\.claude) est dans le groupe, sinon <donnees>\history\<groupe>.
+# Ne sert que si Claude Code est bascule avec les comptes : sinon tous utilisent ~\.claude.
+$HistoryRoot = Join-Path $Root 'history'
+
+function Get-HistoryMaster($acc) {
+    if (-not $acc -or -not $acc.historyGroup) { return $null }
+    $members = @($script:State.accounts | Where-Object { $_.historyGroup -eq $acc.historyGroup })
+    if ($members | Where-Object { -not $_.codeDir }) { return $CodeHome }
+    return (Join-Path $HistoryRoot $acc.historyGroup)
+}
+
+# Met les dossiers d'historique du compte en accord avec son groupe
+function Sync-HistoryLinks($acc) {
+    if (-not $acc -or -not $acc.codeDir) { return }   # ~\.claude : c'est deja le dossier commun
+    New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null
+    $master = Get-HistoryMaster $acc
+    foreach ($d in $SharedHistoryDirs) {
+        $link = Join-Path $acc.codeDir $d
+        if ($master) {
+            Set-DirLink $link (Join-Path $master $d) ("code-$d-" + (Split-Path $acc.codeDir -Leaf))
+        } elseif (Test-Junction $link) {
+            # Sorti du groupe : historique vide propre au compte ; l'historique commun reste en place
+            [IO.Directory]::Delete($link); New-Item -ItemType Directory -Force -Path $link | Out-Null
+        }
     }
 }
 
-# Historique commun desactive : chaque compte repart d'un historique vide qui lui est propre.
-# L'historique deja commun reste dans ~\.claude (le premier compte) : rien n'est supprime.
-function Remove-HistoryLinks {
+# Apres un changement de groupes : tous les comptes sauf celui qu'utilise Claude Code en ce moment
+# (ses fichiers sont ouverts ; il suivra a la prochaine bascule). Les dossiers communs devenus
+# inutiles sont ranges dans les sauvegardes.
+function Update-HistoryLinks {
+    $active = $(if ($script:State.settings.switchCode) { $script:State.codeActive } else { '' })
     foreach ($a in @($script:State.accounts)) {
-        if (-not $a.codeDir) { continue }
-        foreach ($d in $SharedHistoryDirs) {
-            $link = Join-Path $a.codeDir $d
-            if (Test-Junction $link) {
-                try { [IO.Directory]::Delete($link); New-Item -ItemType Directory -Force -Path $link | Out-Null }
-                catch { Write-Log "Historique separe ($($a.name), $d) : $_" }
-            }
+        if (-not $a.codeDir -or $a.id -eq $active) { continue }
+        try { Sync-HistoryLinks $a } catch { Write-Log "Historique Claude Code ($($a.name)) : $_" }
+    }
+    $used = @($script:State.accounts | ForEach-Object { [string]$_.historyGroup } | Where-Object { $_ })
+    foreach ($g in @(Get-ChildItem $HistoryRoot -Directory -ErrorAction SilentlyContinue)) {
+        if ($used -contains $g.Name) { continue }
+        $linked = @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { Get-RealPath (Join-Path $_.codeDir 'projects') } | Where-Object { $_ -and $_.ToLower().StartsWith($g.FullName.ToLower()) })
+        if (-not $linked.Count) { try { Move-ToBackup $g.FullName "historique-$($g.Name)" } catch { Write-Log "Historique $($g.Name) : $_" } }
+    }
+}
+
+# Comptes qui partagent leur historique avec $acc (sans lui-meme)
+function Get-HistoryPeers($acc) {
+    if (-not $acc.historyGroup) { return @() }
+    return @($script:State.accounts | Where-Object { $_.id -ne $acc.id -and $_.historyGroup -eq $acc.historyGroup })
+}
+
+# Le groupe de $acc devient exactement $acc + $peerIds. Les comptes retires du groupe repartent
+# d'un historique propre ; un compte ajoute quitte son ancien groupe.
+function Set-HistoryPeers($acc, [string[]]$peerIds) {
+    $peerIds = @($peerIds | Where-Object { $_ -and $_ -ne $acc.id })
+    foreach ($a in @($script:State.accounts)) { if (-not ($a.PSObject.Properties.Name -contains 'historyGroup')) { $a | Add-Member -NotePropertyName historyGroup -NotePropertyValue '' } }
+    $g = [string]$acc.historyGroup
+    if (-not $peerIds.Count) { $acc.historyGroup = '' }
+    else {
+        if (-not $g) { $g = @($script:State.accounts | Where-Object { $peerIds -contains $_.id -and $_.historyGroup } | ForEach-Object { [string]$_.historyGroup })[0] }
+        if (-not $g) { $g = 'g' + ([guid]::NewGuid().ToString('N').Substring(0, 6)) }
+        $acc.historyGroup = $g
+        foreach ($a in @($script:State.accounts)) {
+            if ($peerIds -contains $a.id) { $a.historyGroup = $g }
+            elseif ($a.id -ne $acc.id -and $a.historyGroup -eq $g) { $a.historyGroup = '' }
         }
     }
+    # Un groupe d'un seul compte n'a plus de raison d'etre
+    foreach ($grp in @($script:State.accounts | Where-Object { $_.historyGroup } | Group-Object historyGroup | Where-Object { $_.Count -lt 2 })) { $grp.Group[0].historyGroup = '' }
+    Save-State
+    Update-HistoryLinks
+    Write-Log "Historique Claude Code de $($acc.name) partage avec : $(@($peerIds | ForEach-Object { (Get-Acc $_).name }) -join ', ')"
+}
+
+# Tous les comptes dans le meme groupe ? (interrupteur "Historique commun" des reglages et du guide)
+function Test-HistoryAllShared {
+    $accs = @($script:State.accounts)
+    if ($accs.Count -lt 2) { return [bool](Get-Setting 'shareHistory' $false) }
+    $g = [string]$accs[0].historyGroup
+    return [bool]($g -and -not ($accs | Where-Object { $_.historyGroup -ne $g }))
 }
 
 function Set-ShareHistory([bool]$on) {
     [void](Sync-State)
-    $was = [bool](Get-Setting 'shareHistory' $false)
-    $script:State.settings.shareHistory = $on
+    [void](Get-Setting 'shareHistory' $false); $script:State.settings.shareHistory = $on   # garde le choix pour les comptes ajoutes ensuite
+    $first = @($script:State.accounts)[0]
+    if ($on -and $first) { Set-HistoryPeers $first @($script:State.accounts | ForEach-Object id) }
+    else {
+        foreach ($a in @($script:State.accounts)) { $a | Add-Member -NotePropertyName historyGroup -NotePropertyValue '' -Force }
+        Save-State; Update-HistoryLinks
+    }
+    Write-Log "Historique Claude Code commun a tous les comptes : $(if ($on) { 'active' } else { 'desactive' })"
+}
+
+# Versions <= 1.6 : un seul reglage "shareHistory" pour tous les comptes -> groupe commun
+function Convert-HistorySetting {
+    if (-not (Get-Setting 'shareHistory' $false)) { return }
+    $accs = @($script:State.accounts)
+    if ($accs.Count -lt 2 -or ($accs | Where-Object { $_.PSObject.Properties.Name -contains 'historyGroup' })) { return }
+    foreach ($a in $accs) { $a | Add-Member -NotePropertyName historyGroup -NotePropertyValue 'commun' -Force }
     Save-State
-    if ($on -and -not $was) { Add-HistoryLinks; Write-Log 'Historique Claude Code commun : active' }
-    if ($was -and -not $on) { Remove-HistoryLinks; Write-Log 'Historique Claude Code commun : desactive' }
 }
 
 # CLAUDE_CONFIG_DIR : pour les programmes lances ensuite (variable utilisateur) et pour ceux
@@ -541,6 +635,8 @@ function Switch-Code($target) {
         try { Sync-CodeShared (Get-CodeDir (Get-Acc $script:State.codeActive)) $dir }
         catch { Write-Log "Reglages Claude Code partages : $_" }
     }
+    # Historique du compte selon son groupe (il n'est pas encore utilise : on peut changer ses dossiers)
+    try { Sync-HistoryLinks $target } catch { Write-Log "Historique Claude Code : $_" }
     if ($target.codeDir) {
         New-Item -ItemType Directory -Force -Path $target.codeDir | Out-Null
         Set-CodeEnv $target.codeDir
@@ -597,7 +693,7 @@ function Repair-DesktopSessions([string]$live, $target) {
     $destReal = Get-RealPath $destProj
     $seen = @{}
     if ($destReal) { $seen[$destReal.ToLower()] = $true }
-    $sources = @($CodeHome) + @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { [string]$_.codeDir })
+    $sources = @($CodeHome) + @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { [string]$_.codeDir }) + @(Get-ChildItem $HistoryRoot -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
     $moved = 0
     foreach ($src in $sources) {
         $proj = Join-Path $src 'projects'
@@ -713,6 +809,7 @@ function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCur
     [void](Sync-State)
     $id = New-Id
     $first = ($script:State.accounts.Count -eq 0)
+    $shareAll = Test-HistoryAllShared
     $acc = [pscustomobject]@{
         id      = $id
         name    = $name
@@ -720,8 +817,15 @@ function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCur
         color   = $(if ($color) { $color } else { $Palette[$script:State.accounts.Count % $Palette.Count] })
         uuid    = ''
         codeDir = $(if ($first) { '' } else { Join-Path $CodeRoot $id })
+        historyGroup = ''
     }
     $script:State.accounts = @($script:State.accounts) + $acc
+    # "Historique commun" active : le nouveau compte rejoint le groupe de tous les autres
+    if ($shareAll -and -not $first) {
+        $g = [string]@($script:State.accounts)[0].historyGroup
+        if (-not $g) { $g = 'commun' }
+        foreach ($a in @($script:State.accounts)) { $a | Add-Member -NotePropertyName historyGroup -NotePropertyValue $g -Force }
+    }
     if ($isCurrent) {
         $script:State.desktopActive = $id
         if (-not $script:State.codeActive) { $script:State.codeActive = $id }
@@ -738,6 +842,7 @@ function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCur
 }
 
 function Remove-Account($acc) {
+    if (-not $acc -or -not $acc.id) { return }   # sinon Join-Path $DeskStash '' viserait tout le dossier
     [void](Sync-State)
     if ($acc.id -eq $script:State.desktopActive) { throw (T 'remove.active') }
     $safe = $acc.name -replace '[^\w@.-]', '_'
@@ -753,6 +858,7 @@ function Remove-Account($acc) {
         } catch { Write-Log "Dossier Claude Code de $($acc.name) : $_" }
     }
     Get-ChildItem $AvatarRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $acc.id -or $_.BaseName -eq "$($acc.id)-src" } | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem (Join-Path $AvatarRoot 'miniatures') -Filter "$($acc.id)-*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     $script:State.accounts = @($script:State.accounts | Where-Object { $_.id -ne $acc.id })
     Save-State
 }
@@ -796,6 +902,7 @@ function Import-Legacy {
 }
 
 if (-not $env:CLAUDESWITCH_ROOT) { try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" } }
+try { Convert-HistorySetting } catch { Write-Log "Historique commun (ancien reglage) : $_" }
 
 # Avant d'installer : le script doit etre du PowerShell valide, la fenetre (XAML) doit se charger,
 # et le nouveau code doit se charger jusqu'au bout dans un dossier d'essai (sans toucher a rien).
@@ -819,6 +926,25 @@ function Test-UpdateFiles([string]$dir) {
     while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 60) { Wait-Pump 200 }
     if (-not $p.HasExited) { try { $p.Kill() } catch {}; throw (T 'update.noresponse') }
     if ($p.ExitCode -ne 0) { throw (T 'update.nostart') }
+}
+
+# Historique des versions (update.json, "history", la plus recente d'abord), texte dans la langue choisie
+function Get-NoteText($n) {
+    if (-not $n) { return '' }
+    foreach ($l in $script:Lang, 'en', 'fr') { if ($n.$l) { return [string]$n.$l } }
+    return ''
+}
+function Get-VersionNotes([string]$since) {
+    $all = @()
+    try { $all = @($localManifest.history) } catch {}
+    foreach ($h in $all) {
+        if (-not $h.version) { continue }
+        try { if ($since -and [version]$h.version -le [version]$since) { continue } } catch { continue }
+        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes) }
+    }
+}
+function Format-NoteDate([string]$d) {
+    try { return ([datetime]::ParseExact($d, 'yyyy-MM-dd', $null)).ToString('d MMMM yyyy', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) } catch { return $d }
 }
 
 if ($LoadOnly) { return }
@@ -1153,28 +1279,33 @@ if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git'))) {
 }
 
 [xml]$Xaml = Get-Content (Join-Path $AppDir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
+
+# Textes du XAML ecrits @@cle@@ : traduits directement dans le XML avant le chargement (bien plus
+# rapide que de parcourir la fenetre ensuite). Chaque element concerne recoit un nom pour pouvoir
+# changer de langue sans rouvrir la fenetre (Update-I18n).
+$script:I18nTargets = New-Object Collections.ArrayList
+$xNs = 'http://schemas.microsoft.com/winfx/2006/xaml'
+$i18nN = 0
+foreach ($node in $Xaml.SelectNodes('//*')) {
+    foreach ($attr in @($node.Attributes)) {
+        if ($attr.LocalName -notin 'Text', 'Content', 'ToolTip', 'Header' -or $attr.Value -notmatch '^@@(.+)@@$') { continue }
+        $key = $Matches[1]
+        $name = $node.GetAttribute('Name', $xNs); if (-not $name) { $name = $node.GetAttribute('Name') }
+        if (-not $name) { $name = 'i18n' + (++$i18nN); [void]$node.SetAttribute('Name', $xNs, $name) }
+        [void]$script:I18nTargets.Add(@($name, $attr.LocalName, $key))
+        $v = T $key
+        $attr.Value = $(if ($v.StartsWith('{')) { '{}' + $v } else { $v })
+    }
+}
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
 $ui = @{}
 foreach ($node in $Xaml.SelectNodes('//*')) {
     foreach ($attr in @($node.Attributes)) { if ($attr.LocalName -eq 'Name') { $ui[$attr.Value] = $Window.FindName($attr.Value) } }
 }
 
-# Textes du XAML ecrits @@cle@@ : on garde la liste des elements concernes pour pouvoir
-# changer de langue sans rouvrir la fenetre
-$script:I18nTargets = New-Object Collections.ArrayList
-function Register-I18n($node) {
-    if ($node -isnot [Windows.DependencyObject]) { return }
-    foreach ($prop in 'Text', 'Content', 'ToolTip', 'Header') {
-        try { $pi = $node.GetType().GetProperty($prop) } catch { $pi = $null }
-        if (-not $pi -or -not $pi.CanWrite) { continue }
-        $v = $pi.GetValue($node, $null)
-        if ($v -is [string] -and $v -match '^@@(.+)@@$') { [void]$script:I18nTargets.Add(@($node, $pi, $Matches[1])) }
-    }
-    foreach ($c in [Windows.LogicalTreeHelper]::GetChildren($node)) { Register-I18n $c }
+function Update-I18n {
+    foreach ($t in $script:I18nTargets) { $el = $Window.FindName($t[0]); if ($el) { $el.($t[1]) = T $t[2] } }
 }
-function Update-I18n { foreach ($t in $script:I18nTargets) { $t[1].SetValue($t[0], (T $t[2]), $null) } }
-Register-I18n $Window
-Update-I18n
 
 # Images chargees en memoire : le fichier n'est pas verrouille (sinon la mise a jour ne peut pas le remplacer)
 function Read-Bitmap([string]$path) {
@@ -1267,6 +1398,28 @@ $script:UpdRef = 'main'
 $AppVersion = '0.0.0'
 $script:LocalNotes = ''
 # Notes de version dans la langue choisie (notesI18n), sinon en anglais, sinon "notes" (francais)
+function Show-Notes {
+    $ui.NotesList.Children.Clear()
+    $lastSeen = $script:NotesSince
+    foreach ($h in @(Get-VersionNotes '')) {
+        $card = New-Object Windows.Controls.Border
+        $card.Background = Brush '#211C2B'; $card.CornerRadius = 14; $card.Padding = '14,11'; $card.Margin = '0,0,0,8'
+        if ($lastSeen -and [version]$h.Version -gt [version]$lastSeen) { $card.BorderBrush = Brush '#FF8CC8'; $card.BorderThickness = 1 }
+        $sp = New-Object Windows.Controls.StackPanel
+        $head = New-Object Windows.Controls.TextBlock
+        $head.Inlines.Add((New-Object Windows.Documents.Run("v$($h.Version)")))
+        $head.FontSize = 14; $head.FontWeight = [Windows.FontWeights]::SemiBold; $head.Foreground = Brush '#F2EEF8'
+        if ($h.Date) { $r = New-Object Windows.Documents.Run("   " + (Format-NoteDate $h.Date)); $r.FontSize = 11; $r.FontWeight = [Windows.FontWeights]::Normal; $r.Foreground = Brush '#9C93AE'; $head.Inlines.Add($r) }
+        if ($h.Version -eq $AppVersion) { $r = New-Object Windows.Documents.Run("   " + (T 'notes.current')); $r.FontSize = 11; $r.Foreground = Brush '#FF8CC8'; $head.Inlines.Add($r) }
+        $body = New-Object Windows.Controls.TextBlock
+        $body.Text = $h.Text; $body.TextWrapping = 'Wrap'; $body.FontSize = 12; $body.Foreground = Brush '#9C93AE'; $body.Margin = '0,4,0,0'; $body.LineHeight = 18
+        [void]$sp.Children.Add($head); [void]$sp.Children.Add($body)
+        $card.Child = $sp
+        [void]$ui.NotesList.Children.Add($card)
+    }
+    Set-View 'ViewNotes'
+}
+
 function Get-Notes($m) {
     if ($m.notesI18n) {
         foreach ($l in $script:Lang, 'en') { if ($m.notesI18n.$l) { return [string]$m.notesI18n.$l } }
@@ -1278,7 +1431,7 @@ try {
     $AppVersion = [string]$localManifest.version
     $script:LocalNotes = Get-Notes $localManifest
 } catch {}
-$ui.VersionText.Text = "v$AppVersion"
+$ui.BtnVersion.Content = "v$AppVersion"
 $script:Remote = $null
 $script:Http = $null
 try {
@@ -1359,6 +1512,7 @@ function Start-UpdateCheck {
                 $ui.UpdateText.Text = T 'update.available.v' $r.version
                 $ui.UpdateNotes.Text = Get-Notes $r
                 $ui.UpdateNotes.Visibility = $(if ($ui.UpdateNotes.Text) { 'Visible' } else { 'Collapsed' })
+                $ui.BtnAllNotes.Visibility = 'Collapsed'
                 $ui.UpdateBar.Visibility = 'Visible'
             }
         } catch { Write-Log "update.json distant illisible : $_" }
@@ -1449,8 +1603,34 @@ $ui.BtnUpdate.Add_Click({
     else { Install-Update }
 })
 
+# Gros avatar (photo de plusieurs Mo) : decode une seule fois en miniature 128 px, gardee dans
+# avatars\miniatures. Le fichier d'origine n'est jamais modifie.
+function Get-AvatarThumb([string]$path) {
+    $f = Get-Item $path -ErrorAction SilentlyContinue
+    if (-not $f -or $f.Length -lt 300KB) { return $path }
+    $dir = Join-Path $AvatarRoot 'miniatures'
+    $thumb = Join-Path $dir ("$($f.BaseName)-$($f.LastWriteTimeUtc.Ticks).png")
+    if (Test-Path $thumb) { return $thumb }
+    try {
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $bmp = New-Object Windows.Media.Imaging.BitmapImage
+        $bmp.BeginInit()
+        $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bmp.StreamSource = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($path))
+        $bmp.DecodePixelWidth = 128
+        $bmp.EndInit()
+        $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+        $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+        $fs = [IO.File]::Create($thumb)
+        try { $enc.Save($fs) } finally { $fs.Close() }
+        Get-ChildItem $dir -Filter "$($f.BaseName)-*.png" | Where-Object { $_.FullName -ne $thumb } | Remove-Item -Force -ErrorAction SilentlyContinue
+        return $thumb
+    } catch { return $path }
+}
+
 function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
     if ($imgPath -and (Test-Path $imgPath)) {
+        $imgPath = Get-AvatarThumb $imgPath
         try {
             $bmp = New-Object Windows.Media.Imaging.BitmapImage
             $bmp.BeginInit()
@@ -1467,7 +1647,7 @@ function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
 }
 
 function Set-View([string]$view) {
-    foreach ($v in 'ViewAccounts', 'ViewOnboard') { $ui[$v].Visibility = 'Collapsed' }
+    foreach ($v in 'ViewAccounts', 'ViewOnboard', 'ViewNotes') { $ui[$v].Visibility = 'Collapsed' }
     $ui[$view].Visibility = 'Visible'
 }
 
@@ -1584,6 +1764,23 @@ function Update-DlgAvatar {
     Update-Crop
 }
 
+# Avec quels comptes ce compte partage son historique Claude Code (un interrupteur par compte)
+function Build-HistoryPeers($acc) {
+    $ui.DlgHistoryPeers.Children.Clear()
+    $others = @($script:State.accounts | Where-Object { $acc -and $_.id -ne $acc.id })
+    if (-not $acc -or -not $others.Count) { $ui.DlgHistoryBox.Visibility = 'Collapsed'; return }
+    $peers = @(Get-HistoryPeers $acc | ForEach-Object id)
+    foreach ($o in $others) {
+        $cb = New-Object Windows.Controls.CheckBox
+        $cb.Style = $Window.FindResource('Switch'); $cb.Margin = '0,6,0,0'
+        $cb.Content = $o.name; $cb.Foreground = Brush '#F2EEF8'; $cb.Tag = $o.id
+        $cb.IsChecked = ($peers -contains $o.id)
+        [void]$ui.DlgHistoryPeers.Children.Add($cb)
+    }
+    $ui.DlgHistoryHint.Text = $(if ($script:State.settings.switchCode) { T 'dlg.history.hint' } else { T 'dlg.history.off' })
+    $ui.DlgHistoryBox.Visibility = 'Visible'
+}
+
 function Open-Dialog($acc) {
     $script:EditAcc = $acc
     if ($acc) {
@@ -1603,6 +1800,7 @@ function Open-Dialog($acc) {
         $ui.DlgOk.Content = T 'dlg.add'
         $ui.DlgHint.Visibility = 'Visible'
     }
+    Build-HistoryPeers $acc
     Build-Swatches
     $ui.Dialog.Visibility = 'Visible'
     $ui.DlgName.Focus() | Out-Null
@@ -1651,6 +1849,11 @@ $ui.DlgOk.Add_Click({
         if ($script:EditAcc) {
             $script:EditAcc.name = $name; $script:EditAcc.email = $ui.DlgEmail.Text.Trim(); $script:EditAcc.color = $script:EditColor
             Set-AccAvatar $script:EditAcc
+            if ($ui.DlgHistoryBox.Visibility -eq 'Visible') {
+                $want = @($ui.DlgHistoryPeers.Children | Where-Object { $_.IsChecked } | ForEach-Object { [string]$_.Tag } | Sort-Object)
+                $have = @(Get-HistoryPeers $script:EditAcc | ForEach-Object id | Sort-Object)
+                if (($want -join ',') -ne ($have -join ',')) { Set-HistoryPeers $script:EditAcc $want }
+            }
         } else {
             $new = Add-Account $name $ui.DlgEmail.Text.Trim() $script:EditColor $false
             Set-AccAvatar $new
@@ -1807,7 +2010,7 @@ function Render-Accounts {
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
     $ui.ToggleTray.IsChecked = Get-TraySetting
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
-    $ui.ToggleHistory.IsChecked = [bool](Get-Setting 'shareHistory' $false)
+    $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
@@ -1866,10 +2069,14 @@ $ui.ConfirmOk.Add_Click({
 
 # --- Raccourci clavier : capture de la combinaison ---
 # Verifie que la combinaison est libre (Windows ou une autre app peut deja l'utiliser)
-Add-Type -Name Hk -Namespace CS -MemberDefinition @'
+# (compile seulement quand on choisit un raccourci : pas de cout au demarrage)
+function Initialize-HkApi {
+    if ('CS.Hk' -as [type]) { return }
+    Add-Type -Name Hk -Namespace CS -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
 [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
 '@
+}
 $script:CapturingHotkey = $false
 
 function Show-Hotkey {
@@ -1922,6 +2129,7 @@ $Window.Add_PreviewKeyDown({ param($s, $e)
     $label = (Get-ModsLabel $mods) + '+' + (Get-KeyLabel $key)
     $cur = Get-Setting 'hotkey' $null
     if (-not $cur -or $cur.label -ne $label) {
+        Initialize-HkApi
         if (-not [CS.Hk]::RegisterHotKey([IntPtr]::Zero, 77, ($mods -bor 0x4000), $vk)) {
             $ui.BtnHotkey.Content = $label
             $ui.HotkeyHint.Text = T 'set.hotkey.taken' $label
@@ -1960,7 +2168,7 @@ function New-GuideItem([int]$glyph, [string]$text) {
 
 function Build-Guide {
     $ui.GuideHowList.Children.Clear()
-    foreach ($p in @(@(0xE8AB, 'guide.how.1'), @(0xE77B, 'guide.how.2'), @(0xE765, 'guide.how.3'), @(0xE7BA, 'guide.how.4'))) {
+    foreach ($p in @(@(0xE8AB, 'guide.how.1'), @(0xE77B, 'guide.how.2'), @(0xE823, 'guide.how.3'), @(0xE8EF, 'guide.how.3b'), @(0xE765, 'guide.how.3c'), @(0xE7BA, 'guide.how.4'))) {
         [void]$ui.GuideHowList.Children.Add((New-GuideItem $p[0] (T $p[1])))
     }
     $ui.GuidePrivacyList.Children.Clear()
@@ -2003,7 +2211,7 @@ function Set-GuideStep([int]$n) {
 function Show-Guide([bool]$firstRun) {
     $script:GuideFirstRun = $firstRun
     $ui.GuideCode.IsChecked = [bool]$script:State.settings.switchCode
-    $ui.GuideHistory.IsChecked = [bool](Get-Setting 'shareHistory' $false)
+    $ui.GuideHistory.IsChecked = Test-HistoryAllShared
     $ui.GuideUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
     Build-Guide
     Set-View 'ViewOnboard'
@@ -2026,7 +2234,7 @@ function Set-UpdateCheck([bool]$on) {
 
 function Save-GuideChoices {
     if ([bool]$ui.GuideCode.IsChecked -ne [bool]$script:State.settings.switchCode) { Set-SwitchCode ([bool]$ui.GuideCode.IsChecked) }
-    if ([bool]$ui.GuideHistory.IsChecked -ne [bool](Get-Setting 'shareHistory' $false)) { Set-ShareHistory ([bool]$ui.GuideHistory.IsChecked) }
+    if ([bool]$ui.GuideHistory.IsChecked -ne (Test-HistoryAllShared)) { Set-ShareHistory ([bool]$ui.GuideHistory.IsChecked) }
     if ([bool]$ui.GuideUpdates.IsChecked -ne [bool](Get-Setting 'updateCheck' $true)) { Set-UpdateCheck ([bool]$ui.GuideUpdates.IsChecked) }
 }
 
@@ -2060,6 +2268,9 @@ $ui.GuideNext.Add_Click({
     Open-Dialog $null
 })
 $ui.BtnGuide.Add_Click({ Show-Guide $false })
+$ui.BtnVersion.Add_Click({ Show-Notes })
+$ui.BtnAllNotes.Add_Click({ Show-Notes })
+$ui.NotesBack.Add_Click({ Set-View 'ViewAccounts'; Render-Accounts })
 
 # Reglages moins utilises : replies par defaut
 function Update-MoreLink { $ui.BtnMore.Content = $(if ($ui.MoreSettings.Visibility -eq 'Visible') { T 'set.less' } else { T 'set.more' }) }
@@ -2135,12 +2346,26 @@ $stateTimer.Add_Tick({
 # --- Quoi de neuf : apres une mise a jour, on affiche une fois les nouveautes ---
 $script:WhatsNew = $false
 $lastSeen = [string](Get-Setting 'lastSeenVersion' '')
+$script:NotesSince = $lastSeen
 if ($lastSeen -ne $AppVersion) {
-    if ($lastSeen -and $script:LocalNotes) {
+    # Plusieurs versions sautees (PC eteint, mises a jour ignorees) : on les resume toutes
+    $missed = @(Get-VersionNotes $lastSeen)
+    if ($lastSeen -and ($missed.Count -gt 1)) {
+        $script:WhatsNew = $true
+        $ui.UpdateText.Text = T 'whatsnew.since' $lastSeen
+        $ui.UpdateNotes.Text = (@($missed | Select-Object -First 3 | ForEach-Object { "v$($_.Version) : $($_.Text)" }) -join "`n")
+        $ui.UpdateNotes.MaxHeight = 120
+        $ui.UpdateNotes.TextTrimming = 'CharacterEllipsis'
+        $ui.UpdateNotes.Visibility = 'Visible'
+        $ui.BtnAllNotes.Visibility = 'Visible'
+        $ui.BtnUpdate.Content = T 'update.ok'
+        $ui.UpdateBar.Visibility = 'Visible'
+    } elseif ($lastSeen -and $script:LocalNotes) {
         $script:WhatsNew = $true
         $ui.UpdateText.Text = T 'whatsnew.title' $AppVersion
         $ui.UpdateNotes.Text = $script:LocalNotes
         $ui.UpdateNotes.Visibility = 'Visible'
+        $ui.BtnAllNotes.Visibility = 'Visible'
         $ui.BtnUpdate.Content = T 'update.ok'
         $ui.UpdateBar.Visibility = 'Visible'
     }
@@ -2243,6 +2468,8 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 Save-Snap 'comptes'
                 $ui.MoreSettings.Visibility = 'Visible'; Update-MoreLink; Save-Snap 'reglages'
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
+                Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
+                Open-Dialog @($script:State.accounts)[1]; Save-Snap 'modifier'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Guide $false
             } else { Show-Guide $true }
             for ($i = 1; $i -le (Get-GuideCount); $i++) { Set-GuideStep $i; Save-Snap "guide$i" }

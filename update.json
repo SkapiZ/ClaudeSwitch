@@ -1,6 +1,6 @@
 {
-    "version": "1.6.2",
-    "notes": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
+    "version": "1.7.0",
+    "notes": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
     "files": [
         "ClaudeSwitch.ps1",
         "ClaudeSwitch.xaml",
@@ -15,13 +15,155 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
-        "en": "Fixes \"Session not found on disk\" in Claude Desktop's Code tab after switching accounts: each account's sessions are found again and their conversations put back in the right place.",
-        "es": "Corrige «Sesión no encontrada en el disco» en la pestaña Code de Claude Desktop tras cambiar de cuenta: las sesiones de cada cuenta se recuperan y sus conversaciones vuelven a su sitio.",
-        "de": "Behebt „Sitzung nicht auf der Festplatte gefunden“ im Code-Tab von Claude Desktop nach einem Kontowechsel: Die Sitzungen jedes Kontos werden wiedergefunden und ihre Unterhaltungen an den richtigen Ort zurückgelegt.",
-        "pt": "Corrige «Sessão não encontrada no disco» no separador Code do Claude Desktop após mudar de conta: as sessões de cada conta são recuperadas e as conversas voltam ao sítio certo.",
-        "pt-BR": "Corrige \"Sessão não encontrada no disco\" na aba Code do Claude Desktop depois de trocar de conta: as sessões de cada conta são recuperadas e as conversas voltam para o lugar certo.",
-        "it": "Corregge «Sessione non trovata sul disco» nella scheda Code di Claude Desktop dopo un cambio di account: le sessioni di ogni account vengono ritrovate e le conversazioni rimesse al posto giusto.",
-        "nl": "Lost \"Sessie niet gevonden op schijf\" op in het Code-tabblad van Claude Desktop na het wisselen van account: de sessies van elk account worden teruggevonden en hun gesprekken op de juiste plek teruggezet."
-    }
+        "fr": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
+        "en": "Claude Code history shared only between the accounts you choose (\"···\" then Edit). \"Patch notes\" tab (click the version number), with a summary of every version you missed. Faster startup and account switching. Clearer guide about shortcuts.",
+        "es": "Historial de Claude Code compartido solo entre las cuentas que elijas («···» y luego Modificar). Pestaña «Notas de versión» (clic en el número de versión), con un resumen de todas las versiones que te perdiste. Apertura y cambio de cuenta más rápidos. Guía más clara sobre los atajos.",
+        "de": "Claude-Code-Verlauf nur zwischen den gewählten Konten geteilt („···“, dann Bearbeiten). Tab „Versionshinweise“ (Klick auf die Versionsnummer) mit einer Zusammenfassung aller verpassten Versionen. Schnellerer Start und Kontowechsel. Klarere Anleitung zu den Tastenkürzeln.",
+        "pt": "Histórico do Claude Code partilhado só entre as contas que escolheres («···» e depois Editar). Separador «Notas de versão» (clique no número da versão), com um resumo de todas as versões que perdeste. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
+        "pt-BR": "Histórico do Claude Code compartilhado só entre as contas que você escolher (\"···\" e depois Editar). Aba \"Notas de versão\" (clique no número da versão), com um resumo de todas as versões que você perdeu. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
+        "it": "Cronologia di Claude Code condivisa solo tra gli account scelti («···» poi Modifica). Scheda «Note di rilascio» (clic sul numero di versione), con un riepilogo di tutte le versioni perse. Avvio e cambio account più rapidi. Guida più chiara sulle scorciatoie.",
+        "nl": "Claude Code-geschiedenis alleen gedeeld tussen de accounts die je kiest (\"···\" en dan Bewerken). Tabblad \"Release-opmerkingen\" (klik op het versienummer), met een samenvatting van alle gemiste versies. Sneller opstarten en wisselen van account. Duidelijkere uitleg over sneltoetsen."
+    },
+    "history": [
+        {
+            "version": "1.7.0",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
+                "en": "Claude Code history shared only between the accounts you choose (\"···\" then Edit). \"Patch notes\" tab (click the version number), with a summary of every version you missed. Faster startup and account switching. Clearer guide about shortcuts.",
+                "es": "Historial de Claude Code compartido solo entre las cuentas que elijas («···» y luego Modificar). Pestaña «Notas de versión» (clic en el número de versión), con un resumen de todas las versiones que te perdiste. Apertura y cambio de cuenta más rápidos. Guía más clara sobre los atajos.",
+                "de": "Claude-Code-Verlauf nur zwischen den gewählten Konten geteilt („···“, dann Bearbeiten). Tab „Versionshinweise“ (Klick auf die Versionsnummer) mit einer Zusammenfassung aller verpassten Versionen. Schnellerer Start und Kontowechsel. Klarere Anleitung zu den Tastenkürzeln.",
+                "pt": "Histórico do Claude Code partilhado só entre as contas que escolheres («···» e depois Editar). Separador «Notas de versão» (clique no número da versão), com um resumo de todas as versões que perdeste. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
+                "pt-BR": "Histórico do Claude Code compartilhado só entre as contas que você escolher (\"···\" e depois Editar). Aba \"Notas de versão\" (clique no número da versão), com um resumo de todas as versões que você perdeu. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
+                "it": "Cronologia di Claude Code condivisa solo tra gli account scelti («···» poi Modifica). Scheda «Note di rilascio» (clic sul numero di versione), con un riepilogo di tutte le versioni perse. Avvio e cambio account più rapidi. Guida più chiara sulle scorciatoie.",
+                "nl": "Claude Code-geschiedenis alleen gedeeld tussen de accounts die je kiest (\"···\" en dan Bewerken). Tabblad \"Release-opmerkingen\" (klik op het versienummer), met een samenvatting van alle gemiste versies. Sneller opstarten en wisselen van account. Duidelijkere uitleg over sneltoetsen."
+            }
+        },
+        {
+            "version": "1.6.2",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
+                "en": "Fixes \"Session not found on disk\" in Claude Desktop's Code tab after switching accounts: each account's sessions are found again and their conversations put back in the right place.",
+                "es": "Corrige «Sesión no encontrada en el disco» en la pestaña Code de Claude Desktop tras cambiar de cuenta: las sesiones de cada cuenta se recuperan y sus conversaciones vuelven a su sitio.",
+                "de": "Behebt „Sitzung nicht auf der Festplatte gefunden“ im Code-Tab von Claude Desktop nach einem Kontowechsel: Die Sitzungen jedes Kontos werden wiedergefunden und ihre Unterhaltungen an den richtigen Ort zurückgelegt.",
+                "pt": "Corrige «Sessão não encontrada no disco» no separador Code do Claude Desktop após mudar de conta: as sessões de cada conta são recuperadas e as conversas voltam ao sítio certo.",
+                "pt-BR": "Corrige \"Sessão não encontrada no disco\" na aba Code do Claude Desktop depois de trocar de conta: as sessões de cada conta são recuperadas e as conversas voltam para o lugar certo.",
+                "it": "Corregge «Sessione non trovata sul disco» nella scheda Code di Claude Desktop dopo un cambio di account: le sessioni di ogni account vengono ritrovate e le conversazioni rimesse al posto giusto.",
+                "nl": "Lost \"Sessie niet gevonden op schijf\" op in het Code-tabblad van Claude Desktop na het wisselen van account: de sessies van elk account worden teruggevonden en hun gesprekken op de juiste plek teruggezet."
+            }
+        },
+        {
+            "version": "1.6.1",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Portugais du Brésil ajouté (choisi tout seul sur un Windows en portugais du Brésil).",
+                "en": "Brazilian Portuguese added (picked automatically on a Windows set to Brazilian Portuguese).",
+                "es": "Se añade el portugués de Brasil (elegido automáticamente en un Windows en portugués de Brasil).",
+                "de": "Brasilianisches Portugiesisch hinzugefügt (wird bei einem Windows auf brasilianischem Portugiesisch automatisch gewählt).",
+                "pt": "Adicionado o português do Brasil (escolhido automaticamente num Windows em português do Brasil).",
+                "pt-BR": "Português do Brasil adicionado (escolhido automaticamente em um Windows em português do Brasil).",
+                "it": "Aggiunto il portoghese del Brasile (scelto automaticamente su un Windows in portoghese del Brasile).",
+                "nl": "Braziliaans Portugees toegevoegd (automatisch gekozen op een Windows in het Braziliaans Portugees)."
+            }
+        },
+        {
+            "version": "1.6.0",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "7 langues avec leur drapeau : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Guide de première utilisation (lien « Guide » pour le revoir). Corrige l'onglet Code de Claude Desktop qui restait sur le compte précédent après une bascule. Historique de Claude Code commun à tous les comptes, en option. Retirer un compte range aussi sa connexion Claude Code. Vérification des mises à jour désactivable.",
+                "en": "7 languages with their flag: French, English, Spanish, German, Portuguese, Italian, Dutch. First-run guide (the \"Guide\" link shows it again). Fixes the Code tab of Claude Desktop staying on the previous account after a switch. Optional Claude Code history shared by all accounts. Removing an account also puts away its Claude Code sign-in. Update checks can be turned off.",
+                "es": "7 idiomas con su bandera: francés, inglés, español, alemán, portugués, italiano, neerlandés. Guía de primer uso (el enlace «Guía» la vuelve a mostrar). Corrige la pestaña Code de Claude Desktop, que se quedaba en la cuenta anterior tras un cambio. Historial de Claude Code compartido entre cuentas, opcional. Quitar una cuenta también guarda su sesión de Claude Code. La búsqueda de actualizaciones se puede desactivar.",
+                "de": "7 Sprachen mit Flagge: Französisch, Englisch, Spanisch, Deutsch, Portugiesisch, Italienisch, Niederländisch. Anleitung beim ersten Start (über den Link „Anleitung“ erneut aufrufbar). Behebt, dass der Code-Tab von Claude Desktop nach einem Wechsel beim vorherigen Konto blieb. Optional gemeinsamer Claude-Code-Verlauf für alle Konten. Beim Entfernen eines Kontos wird auch seine Claude-Code-Anmeldung weggeräumt. Update-Prüfung abschaltbar.",
+                "pt": "7 idiomas com a respetiva bandeira: francês, inglês, espanhol, alemão, português, italiano, neerlandês. Guia de primeira utilização (o link «Guia» volta a mostrá-lo). Corrige o separador Code do Claude Desktop, que ficava na conta anterior depois de uma mudança. Histórico do Claude Code partilhado entre contas, opcional. Retirar uma conta também arruma a sessão do Claude Code. A procura de atualizações pode ser desativada.",
+                "it": "7 lingue con la loro bandiera: francese, inglese, spagnolo, tedesco, portoghese, italiano, olandese. Guida al primo avvio (il link «Guida» la mostra di nuovo). Corregge la scheda Code di Claude Desktop, che restava sull'account precedente dopo un cambio. Cronologia di Claude Code condivisa tra gli account, facoltativa. Rimuovere un account mette da parte anche il suo accesso a Claude Code. La ricerca degli aggiornamenti si può disattivare.",
+                "nl": "7 talen met hun vlag: Frans, Engels, Spaans, Duits, Portugees, Italiaans, Nederlands. Uitleg bij de eerste start (de link „Uitleg” toont hem opnieuw). Herstelt het Code-tabblad van Claude Desktop, dat na een wissel op het vorige account bleef. Optioneel gedeelde Claude Code-geschiedenis voor alle accounts. Een account verwijderen ruimt ook de Claude Code-aanmelding op. Controleren op updates kan worden uitgezet.",
+                "pt-BR": "7 idiomas com suas bandeiras: francês, inglês, espanhol, alemão, português, italiano, holandês. Guia de primeiro uso (o link \"Guia\" mostra de novo). Corrige a aba Code do Claude Desktop, que ficava na conta anterior depois de uma troca. Histórico do Claude Code compartilhado entre contas, opcional. Remover uma conta também guarda a sessão do Claude Code. A busca de atualizações pode ser desativada."
+            }
+        },
+        {
+            "version": "1.5.0",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Mises à jour plus sûres (vérifiées avant l'installation, retour automatique à l'ancienne version si la nouvelle ne démarre pas), copie de secours des réglages, vérification après chaque bascule, réglages de Claude Code communs à tous les comptes, touches 1 à 9 pour basculer, ménage des vieilles sauvegardes.",
+                "en": "Safer updates (checked before installing, automatic return to the previous version if the new one does not start), backup copy of your settings, check after each switch, Claude Code settings shared by all accounts, keys 1 to 9 to switch, cleanup of old backups.",
+                "es": "Actualizaciones más seguras (verificadas antes de instalarse, vuelta automática a la versión anterior si la nueva no arranca), copia de seguridad de los ajustes, verificación tras cada cambio, ajustes de Claude Code comunes a todas las cuentas, teclas 1 a 9 para cambiar, limpieza de copias antiguas.",
+                "de": "Sicherere Updates (vor der Installation geprüft, automatische Rückkehr zur alten Version, wenn die neue nicht startet), Sicherungskopie der Einstellungen, Prüfung nach jedem Wechsel, gemeinsame Claude-Code-Einstellungen für alle Konten, Tasten 1 bis 9 zum Wechseln, Aufräumen alter Sicherungen.",
+                "pt": "Atualizações mais seguras (verificadas antes de instalar, regresso automático à versão anterior se a nova não arrancar), cópia de segurança das definições, verificação após cada troca, definições do Claude Code comuns a todas as contas, teclas 1 a 9 para trocar, limpeza de cópias antigas.",
+                "pt-BR": "Atualizações mais seguras (verificadas antes de instalar, volta automática à versão anterior se a nova não abrir), cópia de segurança das configurações, verificação após cada troca, configurações do Claude Code comuns a todas as contas, teclas 1 a 9 para trocar, limpeza de backups antigos.",
+                "it": "Aggiornamenti più sicuri (verificati prima dell'installazione, ritorno automatico alla versione precedente se la nuova non si avvia), copia di sicurezza delle impostazioni, verifica dopo ogni cambio, impostazioni di Claude Code comuni a tutti gli account, tasti da 1 a 9 per cambiare, pulizia dei vecchi backup.",
+                "nl": "Veiligere updates (gecontroleerd vóór installatie, automatisch terug naar de vorige versie als de nieuwe niet start), reservekopie van je instellingen, controle na elke wissel, Claude Code-instellingen gedeeld door alle accounts, toetsen 1 tot 9 om te wisselen, opruimen van oude back-ups."
+            }
+        },
+        {
+            "version": "1.4.0",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Confirmation avant de fermer Claude, raccourci clavier au choix, compte actif visible sur l'icône, menu sombre, app installée dans AppData (plus dans Téléchargements), bascules plus sûres.",
+                "en": "Confirmation before closing Claude, keyboard shortcut of your choice, active account shown on the icon, dark menu, app installed in AppData (no longer in Downloads), safer switches.",
+                "es": "Confirmación antes de cerrar Claude, atajo de teclado a elegir, cuenta activa visible en el icono, menú oscuro, app instalada en AppData (ya no en Descargas), cambios más seguros.",
+                "de": "Bestätigung vor dem Schließen von Claude, frei wählbares Tastenkürzel, aktives Konto auf dem Symbol sichtbar, dunkles Menü, App in AppData installiert (nicht mehr in Downloads), sicherere Wechsel.",
+                "pt": "Confirmação antes de fechar o Claude, atalho de teclado à escolha, conta ativa visível no ícone, menu escuro, app instalada no AppData (já não nas Transferências), trocas mais seguras.",
+                "pt-BR": "Confirmação antes de fechar o Claude, atalho de teclado à sua escolha, conta ativa visível no ícone, menu escuro, app instalado no AppData (não mais em Downloads), trocas mais seguras.",
+                "it": "Conferma prima di chiudere Claude, scorciatoia da tastiera a scelta, account attivo visibile sull'icona, menu scuro, app installata in AppData (non più in Download), cambi più sicuri.",
+                "nl": "Bevestiging vóór het sluiten van Claude, zelf te kiezen sneltoets, actief account zichtbaar op het pictogram, donker menu, app geïnstalleerd in AppData (niet meer in Downloads), veiligere wissels."
+            }
+        },
+        {
+            "version": "1.3.2",
+            "date": "2026-12-02",
+            "notes": {
+                "fr": "Corrige l'erreur « processus introuvable » pendant une bascule.",
+                "en": "Fixes the \"process not found\" error during a switch.",
+                "es": "Corrige el error «proceso no encontrado» durante un cambio.",
+                "de": "Behebt den Fehler „Prozess nicht gefunden“ während eines Wechsels.",
+                "pt": "Corrige o erro «processo não encontrado» durante uma troca.",
+                "pt-BR": "Corrige o erro \"processo não encontrado\" durante uma troca.",
+                "it": "Corregge l'errore «processo non trovato» durante un cambio.",
+                "nl": "Lost de fout \"proces niet gevonden\" tijdens een wissel op."
+            }
+        },
+        {
+            "version": "1.3.1",
+            "date": "2026-12-02",
+            "notes": {
+                "fr": "Nouvelle icône plus visible (aussi sur les raccourcis), avatars recadrables (glisser + zoom).",
+                "en": "New, more visible icon (also on the shortcuts), avatars you can crop (drag + zoom).",
+                "es": "Nuevo icono más visible (también en los accesos directos), avatares recortables (arrastrar + zoom).",
+                "de": "Neues, besser sichtbares Symbol (auch auf den Verknüpfungen), zuschneidbare Avatare (ziehen + zoomen).",
+                "pt": "Novo ícone mais visível (também nos atalhos), avatares recortáveis (arrastar + zoom).",
+                "pt-BR": "Novo ícone mais visível (também nos atalhos), avatares que podem ser recortados (arrastar + zoom).",
+                "it": "Nuova icona più visibile (anche sui collegamenti), avatar ritagliabili (trascina + zoom).",
+                "nl": "Nieuw, beter zichtbaar pictogram (ook op de snelkoppelingen), bij te snijden avatars (slepen + zoomen)."
+            }
+        },
+        {
+            "version": "1.2.0",
+            "date": "2026-12-02",
+            "notes": {
+                "fr": "Icône près de l'horloge pour changer de compte en 2 clics.",
+                "en": "Icon next to the clock to switch accounts in 2 clicks.",
+                "es": "Icono junto al reloj para cambiar de cuenta en 2 clics.",
+                "de": "Symbol neben der Uhr, um das Konto mit 2 Klicks zu wechseln.",
+                "pt": "Ícone junto ao relógio para trocar de conta em 2 cliques.",
+                "pt-BR": "Ícone ao lado do relógio para trocar de conta em 2 cliques.",
+                "it": "Icona vicino all'orologio per cambiare account in 2 clic.",
+                "nl": "Pictogram naast de klok om in 2 klikken van account te wisselen."
+            }
+        },
+        {
+            "version": "1.1.0",
+            "date": "2026-12-02",
+            "notes": {
+                "fr": "Mises à jour automatiques, menu « ··· » lisible, avatars en image.",
+                "en": "Automatic updates, readable \"···\" menu, picture avatars.",
+                "es": "Actualizaciones automáticas, menú «···» legible, avatares con imagen.",
+                "de": "Automatische Updates, gut lesbares „···“-Menü, Bild-Avatare.",
+                "pt": "Atualizações automáticas, menu «···» legível, avatares com imagem.",
+                "pt-BR": "Atualizações automáticas, menu \"···\" legível, avatares com imagem.",
+                "it": "Aggiornamenti automatici, menu «···» leggibile, avatar con immagine.",
+                "nl": "Automatische updates, leesbaar \"···\"-menu, avatars met afbeelding."
+            }
+        }
+    ]
 }

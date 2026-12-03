@@ -241,30 +241,65 @@ try {
     Sync-CodeShared $CodeHome $acc2
     Check 'deuxieme passage sans effet' ((Test-Junction (Join-Path $acc2 'skills')) -and (Get-Content (Join-Path $acc2 'settings.json') -Raw).Trim() -eq 'modifie sur le compte 2')
 
-    Write-Host 'Historique Claude Code'
-    $acc3 = Join-Path $tmp 'code-acc3'
+    Write-Host 'Historique Claude Code partage entre comptes choisis'
+    $acc3 = Join-Path $tmp 'code-acc3'; $acc4 = Join-Path $tmp 'code-acc4'
     foreach ($f in 'projects\p1\s1.jsonl', 'projects\p1\memory\MEMORY.md', 'todos\t1.json') { New-Item -ItemType File -Force -Path (Join-Path $acc3 $f) -Value 'compte3' | Out-Null }
     foreach ($f in 'projects\p1\s0.jsonl', 'projects\p1\memory\MEMORY.md') { New-Item -ItemType File -Force -Path (Join-Path $CodeHome $f) -Value 'principal' | Out-Null }
-    Sync-CodeShared $CodeHome $acc3
+    New-Item -ItemType File -Force -Path (Join-Path $acc4 'projects\p2\s4.jsonl') -Value 'compte4' | Out-Null
+    $C = Add-Account 'Carol' '' '' $false; $C.codeDir = $acc3
+    $D = Add-Account 'Dan' '' '' $false; $D.codeDir = $acc4; Save-State
+    $A1 = Get-Acc $A.id
+    Sync-HistoryLinks (Get-Acc $C.id)
     Check 'historique separe par defaut' (-not (Test-Junction (Join-Path $acc3 'projects')))
-    [void](Get-Setting 'shareHistory' $false); $script:State.settings.shareHistory = $true
-    Sync-CodeShared $CodeHome $acc3
-    Check 'historique commun : jonction' ((Test-Junction (Join-Path $acc3 'projects')) -and (Test-Junction (Join-Path $acc3 'todos')))
+    Set-HistoryPeers $A1 @($C.id)
+    Check 'A + Carol : jonction vers ~\.claude' ((Test-Junction (Join-Path $acc3 'projects')) -and (Test-Junction (Join-Path $acc3 'todos')) -and (Get-RealPath (Join-Path $acc3 'projects')) -eq (Join-Path $CodeHome 'projects'))
     Check 'conversations des deux comptes reunies' ((Test-Path (Join-Path $acc3 'projects\p1\s0.jsonl')) -and (Test-Path (Join-Path $CodeHome 'projects\p1\s1.jsonl')) -and (Test-Path (Join-Path $CodeHome 'todos\t1.json')))
     Check 'fichier deja present jamais ecrase' ((Get-Content (Join-Path $CodeHome 'projects\p1\memory\MEMORY.md') -Raw).Trim() -eq 'principal')
     Check 'ancien historique du compte garde' (@(Get-ChildItem $BackupRoot -Directory -Filter 'code-projects-code-acc3-*').Count -eq 1)
-    $C = Add-Account 'Carol' '' '' $false
-    $C.codeDir = $acc3; Save-State
-    Set-ShareHistory $false
-    Check 'historique de nouveau separe' ((Test-Path (Join-Path $acc3 'projects')) -and -not (Test-Junction (Join-Path $acc3 'projects')) -and @(Get-ChildItem (Join-Path $acc3 'projects')).Count -eq 0)
-    Check 'historique commun intact' (Test-Path (Join-Path $CodeHome 'projects\p1\s1.jsonl'))
+    Check 'Dan n''est pas dans le groupe' (-not (Test-Junction (Join-Path $acc4 'projects')) -and (Get-HistoryPeers (Get-Acc $D.id)).Count -eq 0)
+    Check 'interrupteur "tous" eteint (groupe partiel)' (-not (Test-HistoryAllShared))
+    Set-HistoryPeers (Get-Acc $C.id) @($D.id)
+    $gDir = Get-HistoryMaster (Get-Acc $C.id)
+    Check 'Carol + Dan : dossier commun a part' ($gDir -and $gDir.StartsWith($HistoryRoot) -and (Get-RealPath (Join-Path $acc4 'projects')) -eq (Join-Path $gDir 'projects'))
+    Check 'A sorti du groupe' (-not (Get-Acc $A.id).historyGroup)
+    Check 'Carol garde ses conversations, Dan les voit' ((Test-Path (Join-Path $acc4 'projects\p1\s1.jsonl')) -and (Test-Path (Join-Path $acc3 'projects\p2\s4.jsonl')))
+    Set-HistoryPeers (Get-Acc $C.id) @()
+    Check 'groupe dissous : historiques propres' (-not (Test-Junction (Join-Path $acc3 'projects')) -and -not (Test-Junction (Join-Path $acc4 'projects')) -and -not (Get-Acc $D.id).historyGroup)
+    Check 'dossier commun inutile range' (-not (Test-Path $gDir) -and @(Get-ChildItem $BackupRoot -Directory -Filter 'historique-*').Count -eq 1)
+    Check 'historique de ~\.claude intact' (Test-Path (Join-Path $CodeHome 'projects\p1\s1.jsonl'))
     Set-ShareHistory $true
-    Check 'reactive : le compte rejoint l''historique commun' (Test-Junction (Join-Path $acc3 'projects'))
+    Check 'tous les comptes partagent' ((Test-HistoryAllShared) -and (Test-Junction (Join-Path $acc3 'projects')) -and (Test-Junction (Join-Path $acc4 'projects')))
+    $E = Add-Account 'Eve' '' '' $false
+    Check 'compte ajoute : rejoint l''historique commun' ((Get-Acc $E.id).historyGroup -and (Test-HistoryAllShared))
+    Remove-Account (Get-Acc $E.id)
+    Set-ShareHistory $false
+    Check 'plus aucun partage' (-not (Test-HistoryAllShared) -and -not (Test-Junction (Join-Path $acc3 'projects')) -and -not @($script:State.accounts | Where-Object { $_.historyGroup }).Count)
+    foreach ($x in $script:State.accounts) { $x.PSObject.Properties.Remove('historyGroup') }
+    $script:State.settings.shareHistory = $true
+    Convert-HistorySetting
+    Check 'ancien reglage "historique commun" converti' (Test-HistoryAllShared)
+    Set-ShareHistory $true
+    Remove-Account (Get-Acc $D.id)
     Remove-Account (Get-Acc $C.id)
     Check 'connexion Claude Code du compte retire rangee' (-not (Test-Path $acc3) -and @(Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*').Count -eq 1)
     Check 'dossiers communs intacts apres le retrait' ((Test-Path (Join-Path $CodeHome 'projects\p1\s0.jsonl')) -and (Test-Path (Join-Path $CodeHome 'skills\commun')))
     Check 'aucune jonction dans la sauvegarde' (@(Get-ChildItem (Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*')[0].FullName -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -eq 0)
-    $script:State.settings.shareHistory = $false; Save-State
+    Set-ShareHistory $false
+
+    Write-Host 'Notes de patch'
+    $localManifest = [pscustomobject]@{ history = @(
+        [pscustomobject]@{ version = '1.10.0'; date = '2026-12-05'; notes = [pscustomobject]@{ fr = 'dix'; en = 'ten' } },
+        [pscustomobject]@{ version = '1.9.0'; date = '2026-12-04'; notes = [pscustomobject]@{ en = 'nine' } },
+        [pscustomobject]@{ version = '1.8.0'; date = '2026-12-03'; notes = [pscustomobject]@{ fr = 'huit' } }) }
+    $h = @(Get-VersionNotes '1.8.0')
+    Check 'versions manquees seulement (ordre numerique)' ($h.Count -eq 2 -and $h[0].Version -eq '1.10.0')
+    Check 'texte dans la langue, sinon anglais' ($h[0].Text -eq 'dix' -and $h[1].Text -eq 'nine')
+    Check 'tout l''historique' (@(Get-VersionNotes '').Count -eq 3)
+    $real = Get-Content (Join-Path $PSScriptRoot '..\update.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Check 'update.json : la version courante a ses notes' (@($real.history)[0].version -eq $real.version)
+    $langsAll = @($all.PSObject.Properties.Name)
+    $bad = @($real.history | Where-Object { $n = $_.notes; @($langsAll | Where-Object { -not $n.$_ }).Count })
+    Check 'update.json : notes dans toutes les langues' ($bad.Count -eq 0) (@($bad | ForEach-Object version) -join ', ')
 
     Write-Host 'Menage des sauvegardes'
     $bk = Join-Path $tmp 'menage'
@@ -321,6 +356,7 @@ try {
 
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
+    Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))
     Remove-Account (Get-Acc $A.id)
     Check 'compte retire' (-not (Get-Acc $A.id))
     Check 'session gardee en sauvegarde' (@(Get-ChildItem $BackupRoot -Directory | Where-Object { (Get-Marker $_.FullName) -eq 'uuid-A' }).Count -eq 1)
