@@ -5,6 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $tmp = Join-Path $env:TEMP ('cs-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $env:CLAUDESWITCH_ROOT = Join-Path $tmp 'root'
+$env:CLAUDESWITCH_LANG = 'fr'   # messages verifies en francais, quelle que soit la langue de Windows
 . (Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1') -LoadOnly
 
 # --- Fausse app Claude : un dossier "live", aucun processus ---
@@ -37,6 +38,34 @@ function Throws([scriptblock]$sb) { try { & $sb; return '' } catch { return $_.E
 try {
     $script:State.settings.switchCode = $false   # ne jamais toucher a CLAUDE_CONFIG_DIR
     Save-State
+    # Par securite : meme si un test active Claude Code, la vraie variable n'est jamais modifiee
+    $script:FakeEnv = 'jamais defini'
+    function Set-CodeEnv([string]$dir) { $script:FakeEnv = $dir }
+    $CodeHome = Join-Path $tmp 'home-claude'
+
+    Write-Host 'Langues'
+    $all = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\ClaudeSwitch.lang.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $frKeys = @($all.fr.PSObject.Properties.Name)
+    foreach ($l in $all.PSObject.Properties.Name) {
+        $keys = @($all.$l.PSObject.Properties.Name)
+        $missing = @($frKeys | Where-Object { $keys -notcontains $_ }) + @($keys | Where-Object { $frKeys -notcontains $_ })
+        Check "langue $l : memes cles que le francais" ($missing.Count -eq 0) ($missing -join ', ')
+        $bad = @($frKeys | Where-Object { (([regex]::Matches($all.fr.$_, '\{\d\}') | ForEach-Object Value | Sort-Object -Unique) -join '') -ne (([regex]::Matches([string]$all.$l.$_, '\{\d\}') | ForEach-Object Value | Sort-Object -Unique) -join '') })
+        Check "langue $l : memes {0} {1} que le francais" ($bad.Count -eq 0) ($bad -join ', ')
+        Check "langue $l : drapeau valide" ([string]$all.$l.'lang.flag' -match '^(uk|[vh]:#[0-9A-Fa-f]{6}(\*\d+)?(,#[0-9A-Fa-f]{6}(\*\d+)?)+)$')
+    }
+    $xamlKeys = @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.xaml') -Raw -Encoding UTF8), '@@([\w.]+)@@') | ForEach-Object { $_.Groups[1].Value })
+    $unknown = @($xamlKeys | Where-Object { $frKeys -notcontains $_ })
+    Check 'textes de la fenetre tous traduits' ($xamlKeys.Count -gt 20 -and $unknown.Count -eq 0) ($unknown -join ', ')
+    $codeKeys = @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1') -Raw -Encoding UTF8), "\bT '([\w.]+)'") | ForEach-Object { $_.Groups[1].Value })
+    $codeKeys += @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\Install.ps1') -Raw -Encoding UTF8), "'(inst\.[\w.]+)'") | ForEach-Object { $_.Groups[1].Value })
+    $unknown = @($codeKeys | Where-Object { $frKeys -notcontains $_ })
+    Check 'messages du code tous traduits' ($codeKeys.Count -gt 50 -and $unknown.Count -eq 0) ($unknown -join ', ')
+    Check 'texte avec argument' ((T 'sw.done' 'Bob') -eq "C'est bon, tu es sur Bob")
+    Check 'cle inconnue : la cle s''affiche' ((T 'pas.une.cle') -eq 'pas.une.cle')
+    $env:CLAUDESWITCH_LANG = 'xx'; Set-Lang
+    Check 'langue inconnue : anglais' ($script:Lang -eq 'en' -and (T 'sw.done' 'Bob') -eq "Done, you're on Bob")
+    $env:CLAUDESWITCH_LANG = 'fr'; Set-Lang
 
     Write-Host 'Comptes et premiere bascule'
     New-Session $live 'uuid-A'
@@ -112,6 +141,24 @@ try {
     Check 'mauvais compte : signale' ((Test-SwitchResult $inst $live $B2 (Get-Date)) -like '*autre compte*')
     $B2.uuid = 'uuid-B'
 
+    Write-Host 'Claude Code bascule avant la relance de Claude'
+    # L'onglet Code de Claude Desktop herite de CLAUDE_CONFIG_DIR au lancement : la variable doit
+    # deja designer le nouveau compte quand Claude est relance
+    $script:EnvAtStart = 'pas lance'
+    function Start-Claude { $script:Started++; $script:Running = $true; $script:EnvAtStart = $script:FakeEnv }
+    $script:State.settings.switchCode = $true; $script:State.codeActive = $B.id; Save-State
+    Invoke-Switch (Get-Acc $A.id) { param($m) }
+    Check 'relance avec le dossier Claude Code de A' ($script:EnvAtStart -eq '' -and $script:State.codeActive -eq $A.id)
+    Invoke-Switch (Get-Acc $B.id) { param($m) }
+    Check 'relance avec le dossier Claude Code de B' ($script:EnvAtStart -eq (Get-Acc $B.id).codeDir -and $script:State.codeActive -eq $B.id)
+    $script:State.codeActive = $A.id; $script:Running = $false; Save-State; $script:EnvAtStart = 'pas lance'
+    Invoke-Switch (Get-Acc $B.id) { param($m) }
+    Check 'Claude ferme, deja sur B : Claude Code bascule avant l''ouverture' ($script:EnvAtStart -eq (Get-Acc $B.id).codeDir)
+    $script:State.codeActive = $A.id; Save-State; $n = $script:Started
+    Invoke-Switch (Get-Acc $B.id) { param($m) }
+    Check 'Claude ouvert, deja sur B : Claude Code bascule sans relance' ($script:Started -eq $n -and $script:State.codeActive -eq $B.id -and $script:FakeEnv -eq (Get-Acc $B.id).codeDir)
+    $script:State.settings.switchCode = $false; Save-State
+
     Write-Host 'Copie de secours de state.json'
     Save-State
     Check 'copie de secours creee' (Test-Path $StateBak)
@@ -132,7 +179,6 @@ try {
     Check 'message premiere fois' ((Get-SwitchMessage $B 'first') -like '*b@test*')
 
     Write-Host 'Reglages Claude Code partages'
-    $CodeHome = Join-Path $tmp 'home-claude'
     New-Item -ItemType Directory -Force -Path (Join-Path $CodeHome 'skills\commun') | Out-Null
     Set-Content (Join-Path $CodeHome 'settings.json') 'principal'
     $acc2 = Join-Path $tmp 'code-acc2'
@@ -151,6 +197,31 @@ try {
     Check 'modification recopiee vers l''autre compte' ((Get-Content (Join-Path $CodeHome 'settings.json') -Raw).Trim() -eq 'modifie sur le compte 2')
     Sync-CodeShared $CodeHome $acc2
     Check 'deuxieme passage sans effet' ((Test-Junction (Join-Path $acc2 'skills')) -and (Get-Content (Join-Path $acc2 'settings.json') -Raw).Trim() -eq 'modifie sur le compte 2')
+
+    Write-Host 'Historique Claude Code'
+    $acc3 = Join-Path $tmp 'code-acc3'
+    foreach ($f in 'projects\p1\s1.jsonl', 'projects\p1\memory\MEMORY.md', 'todos\t1.json') { New-Item -ItemType File -Force -Path (Join-Path $acc3 $f) -Value 'compte3' | Out-Null }
+    foreach ($f in 'projects\p1\s0.jsonl', 'projects\p1\memory\MEMORY.md') { New-Item -ItemType File -Force -Path (Join-Path $CodeHome $f) -Value 'principal' | Out-Null }
+    Sync-CodeShared $CodeHome $acc3
+    Check 'historique separe par defaut' (-not (Test-Junction (Join-Path $acc3 'projects')))
+    [void](Get-Setting 'shareHistory' $false); $script:State.settings.shareHistory = $true
+    Sync-CodeShared $CodeHome $acc3
+    Check 'historique commun : jonction' ((Test-Junction (Join-Path $acc3 'projects')) -and (Test-Junction (Join-Path $acc3 'todos')))
+    Check 'conversations des deux comptes reunies' ((Test-Path (Join-Path $acc3 'projects\p1\s0.jsonl')) -and (Test-Path (Join-Path $CodeHome 'projects\p1\s1.jsonl')) -and (Test-Path (Join-Path $CodeHome 'todos\t1.json')))
+    Check 'fichier deja present jamais ecrase' ((Get-Content (Join-Path $CodeHome 'projects\p1\memory\MEMORY.md') -Raw).Trim() -eq 'principal')
+    Check 'ancien historique du compte garde' (@(Get-ChildItem $BackupRoot -Directory -Filter 'code-projects-code-acc3-*').Count -eq 1)
+    $C = Add-Account 'Carol' '' '' $false
+    $C.codeDir = $acc3; Save-State
+    Set-ShareHistory $false
+    Check 'historique de nouveau separe' ((Test-Path (Join-Path $acc3 'projects')) -and -not (Test-Junction (Join-Path $acc3 'projects')) -and @(Get-ChildItem (Join-Path $acc3 'projects')).Count -eq 0)
+    Check 'historique commun intact' (Test-Path (Join-Path $CodeHome 'projects\p1\s1.jsonl'))
+    Set-ShareHistory $true
+    Check 'reactive : le compte rejoint l''historique commun' (Test-Junction (Join-Path $acc3 'projects'))
+    Remove-Account (Get-Acc $C.id)
+    Check 'connexion Claude Code du compte retire rangee' (-not (Test-Path $acc3) -and @(Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*').Count -eq 1)
+    Check 'dossiers communs intacts apres le retrait' ((Test-Path (Join-Path $CodeHome 'projects\p1\s0.jsonl')) -and (Test-Path (Join-Path $CodeHome 'skills\commun')))
+    Check 'aucune jonction dans la sauvegarde' (@(Get-ChildItem (Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*')[0].FullName -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -eq 0)
+    $script:State.settings.shareHistory = $false; Save-State
 
     Write-Host 'Menage des sauvegardes'
     $bk = Join-Path $tmp 'menage'
@@ -217,6 +288,7 @@ try {
 } finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:\CLAUDESWITCH_ROOT -ErrorAction SilentlyContinue
+    Remove-Item Env:\CLAUDESWITCH_LANG -ErrorAction SilentlyContinue
 }
 
 Write-Host ''

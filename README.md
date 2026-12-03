@@ -5,7 +5,7 @@
 <p align="center">Plusieurs comptes Claude sur le même PC Windows, sans jamais se déconnecter.<br>
 Un clic sur un compte : l'app Claude (et Claude Code) passent dessus.</p>
 
-<p align="center"><a href="https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip"><b>⬇️ Télécharger Claude Switch</b></a></p>
+<p align="center"><a href="https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip"><b>⬇️ Télécharger Claude Switch</b></a> · <a href="#english">English</a></p>
 
 ## Installation
 
@@ -19,19 +19,29 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 
 ## Utilisation
 
-- La première fois, l'app demande quel compte est connecté dans Claude : donne-lui un nom.
+- Au premier lancement, un guide explique le fonctionnement, te laisse choisir ta langue, puis te demande quel compte est connecté dans Claude. Le lien **Guide** en bas de la fenêtre le réaffiche.
 - Ajoute tes autres comptes avec **Ajouter un compte**.
 - Pour basculer : clique sur un compte dans la fenêtre (ou appuie sur sa touche, 1 à 9), ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
 - Après la bascule, l'app vérifie que Claude s'est bien rouvert sur ce compte et te prévient sinon.
 - La première fois sur un nouveau compte, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
 - Si Claude est ouvert, l'app demande confirmation avant de le fermer (désactivable).
-- **Raccourci clavier** (facultatif) : dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton choix. Elle passe au compte suivant depuis n'importe où.
+- **Plus de réglages** : historique Claude Code commun, raccourci clavier, langue, vérification des mises à jour.
 
-## Mises à jour
+Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Pour en ajouter une, il suffit d'ajouter un bloc dans `ClaudeSwitch.lang.json`.
 
-L'app vérifie toute seule à chaque ouverture. Quand une nouvelle version existe, un bandeau **Mise à jour disponible** apparaît : un clic et c'est fait.
+## Confidentialité
 
-Une version n'est proposée que si ses tests automatiques sont passés. Elle est vérifiée avant d'être installée, et si elle ne démarre pas, l'ancienne version revient toute seule.
+- **Tout reste sur ton PC.** Les sessions de chaque compte sont rangées dans ton dossier Windows (`%LOCALAPPDATA%\ClaudeSwitch`), protégées comme les données de Claude lui-même. L'app ne voit jamais ton mot de passe : tu te connectes dans Claude, pas dans Claude Switch.
+- **Aucune donnée envoyée.** Pas de statistiques, pas de compte, pas de serveur. La seule connexion à Internet est la vérification des mises à jour : l'app demande à GitHub la dernière version de ce dépôt. Elle se coupe dans **Plus de réglages → Vérifier les mises à jour**.
+- **Mises à jour.** Elles ne s'installent que si tu cliques sur **Mettre à jour**, et seulement si les tests automatiques du dépôt sont passés.
+- **Historique de Claude Code.** Par défaut, chaque compte a son propre historique (conversations, mémoire). L'option **Historique Claude Code commun** le partage entre tous les comptes : pratique avec plusieurs comptes perso, à éviter si tu as un compte pro et un compte perso, pour qu'une conversation pro ne soit jamais reprise avec le compte perso.
+- **Retirer un compte** range sa session dans `%LOCALAPPDATA%\ClaudeSwitch\backups`, supprimée automatiquement au bout de 30 jours. Pour tout effacer tout de suite, supprime ce dossier.
+
+### En entreprise
+
+- L'app est un script PowerShell non signé, lancé avec `-ExecutionPolicy Bypass`. Les PC où les scripts sont bloqués (AppLocker, mode de langage restreint) ne pourront pas la lancer.
+- Les mises à jour viennent de ce dépôt GitHub. Pour figer une version, coupe **Vérifier les mises à jour**.
+- Chaque compte se connecte normalement dans Claude, avec ses propres identifiants.
 
 ## À savoir
 
@@ -40,4 +50,18 @@ Une version n'est proposée que si ses tests automatiques sont passés. Elle est
 - En cas de souci, les sessions mises de côté sont dans `%LOCALAPPDATA%\ClaudeSwitch\backups` (gardées 30 jours).
 - **Désinstaller.cmd** retire les raccourcis et l'icône.
 
-Projet perso, non officiel, sans lien avec Anthropic.
+---
+
+## English
+
+Several Claude accounts on the same Windows PC, without ever signing out. Click an account: the Claude app (and Claude Code) switch to it.
+
+**Install:** [download the zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip), extract it, double-click **Installer.cmd**. A first-run guide lets you pick your language (English, French, Spanish, German, Portuguese, Italian, Dutch) and explains everything.
+
+**Privacy:** everything stays on your PC (`%LOCALAPPDATA%\ClaudeSwitch`). No telemetry, no server, no account. The only network call checks GitHub for a new version, and you can turn it off. Updates install only when you click **Update**. Claude Code history is per account by default; sharing it across accounts is optional. Avoid it if you mix personal and work accounts. Removed accounts go to a backup folder that is cleared after 30 days.
+
+**In a company:** it is an unsigned PowerShell script run with `-ExecutionPolicy Bypass`, and updates come from this GitHub repository (they can be turned off).
+
+---
+
+Projet perso, non officiel, sans lien avec Anthropic. · Personal project, unofficial, not affiliated with Anthropic.

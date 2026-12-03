@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Claude Switch" Width="460" Height="730" MinHeight="560"
+        Title="Claude Switch" Width="470" Height="740" MinHeight="560"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
@@ -233,8 +233,8 @@
           </StackPanel>
         </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-          <Button x:Name="BtnMin" Style="{StaticResource IconBtn}" Content="&#xE921;" ToolTip="Réduire"/>
-          <Button x:Name="BtnClose" Style="{StaticResource CloseBtn}" Content="&#xE8BB;" ToolTip="Fermer"/>
+          <Button x:Name="BtnMin" Style="{StaticResource IconBtn}" Content="&#xE921;" ToolTip="@@app.minimize@@"/>
+          <Button x:Name="BtnClose" Style="{StaticResource CloseBtn}" Content="&#xE8BB;" ToolTip="@@app.close@@"/>
         </StackPanel>
       </Grid>
 
@@ -254,25 +254,25 @@
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="UpdateText" Text="Mise à jour disponible" Foreground="{StaticResource Text}" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock x:Name="UpdateText" Text="@@update.available@@" Foreground="{StaticResource Text}" FontSize="13" FontWeight="SemiBold"/>
                 <TextBlock x:Name="UpdateNotes" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"/>
               </StackPanel>
-              <Button x:Name="BtnUpdate" Grid.Column="1" Style="{StaticResource PrimaryBtn}" Content="Mettre à jour" Padding="12,6" Margin="10,0,0,0" VerticalAlignment="Center"/>
+              <Button x:Name="BtnUpdate" Grid.Column="1" Style="{StaticResource PrimaryBtn}" Content="@@update.install@@" Padding="12,6" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </Grid>
           </Border>
-          <TextBlock x:Name="Subtitle" Text="Clique sur un compte pour basculer" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,0,0,14" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="Subtitle" Text="@@subtitle.default@@" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,0,0,14" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <StackPanel x:Name="AccountList"/>
-            <Button x:Name="BtnAdd" Cursor="Hand" Margin="0,2,0,0">
+            <Button x:Name="BtnAdd" Cursor="Hand" Margin="0,2,0,0" Content="@@add.account@@">
               <Button.Template>
                 <ControlTemplate TargetType="Button">
                   <Border x:Name="b" CornerRadius="14" BorderBrush="#4A4160" BorderThickness="1.5" Padding="14" Background="Transparent">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                       <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                      <TextBlock Text="Ajouter un compte" Foreground="{StaticResource Muted}" FontSize="13"/>
+                      <TextBlock Text="{TemplateBinding Content}" Foreground="{StaticResource Muted}" FontSize="13"/>
                     </StackPanel>
                   </Border>
                   <ControlTemplate.Triggers>
@@ -292,71 +292,161 @@
           <StackPanel>
             <CheckBox x:Name="ToggleCode" Style="{StaticResource Switch}">
               <StackPanel>
-                <TextBlock Text="Basculer aussi Claude Code" Foreground="#F2EEF8"/>
-                <TextBlock Text="Terminaux et VS Code ouverts après la bascule" Foreground="#9C93AE" FontSize="11"/>
+                <TextBlock Text="@@set.code@@" Foreground="#F2EEF8"/>
+                <TextBlock Text="@@set.code.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
               </StackPanel>
             </CheckBox>
             <CheckBox x:Name="ToggleTray" Style="{StaticResource Switch}" Margin="0,10,0,0">
               <StackPanel>
-                <TextBlock Text="Icône près de l'horloge" Foreground="#F2EEF8"/>
-                <TextBlock Text="Changer de compte en 2 clics, lancée avec Windows" Foreground="#9C93AE" FontSize="11"/>
+                <TextBlock Text="@@set.tray@@" Foreground="#F2EEF8"/>
+                <TextBlock Text="@@set.tray.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
               </StackPanel>
             </CheckBox>
             <CheckBox x:Name="ToggleConfirm" Style="{StaticResource Switch}" Margin="0,10,0,0">
               <StackPanel>
-                <TextBlock Text="Demander avant de fermer Claude" Foreground="#F2EEF8"/>
-                <TextBlock Text="Une réponse en cours serait coupée par la bascule" Foreground="#9C93AE" FontSize="11"/>
+                <TextBlock Text="@@set.confirm@@" Foreground="#F2EEF8"/>
+                <TextBlock Text="@@set.confirm.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
               </StackPanel>
             </CheckBox>
-            <CheckBox x:Name="ToggleClose" Style="{StaticResource Switch}" Margin="0,10,0,0" Content="Fermer cette fenêtre après la bascule"/>
-            <!-- Raccourci clavier global : clic puis appui sur la combinaison -->
-            <Grid Margin="0,10,0,0">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Raccourci clavier" Foreground="#F2EEF8" FontSize="13"/>
-                <TextBlock x:Name="HotkeyHint" Text="Passe au compte suivant, de n'importe où" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
-              </StackPanel>
-              <Button x:Name="BtnHotkey" Grid.Column="1" Style="{StaticResource GhostBtn}" Content="Aucun" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
-            </Grid>
+            <!-- Reglages moins utilises, replies par defaut -->
+            <StackPanel x:Name="MoreSettings" Visibility="Collapsed">
+              <CheckBox x:Name="ToggleHistory" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                <StackPanel>
+                  <TextBlock Text="@@set.history@@" Foreground="#F2EEF8"/>
+                  <TextBlock Text="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="ToggleClose" Style="{StaticResource Switch}" Margin="0,10,0,0" Content="@@set.closeafter@@"/>
+              <CheckBox x:Name="ToggleUpdates" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                <StackPanel>
+                  <TextBlock Text="@@set.updates@@" Foreground="#F2EEF8"/>
+                  <TextBlock Text="@@set.updates.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </CheckBox>
+              <!-- Raccourci clavier global : clic puis appui sur la combinaison -->
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="@@set.hotkey@@" Foreground="#F2EEF8" FontSize="13"/>
+                  <TextBlock x:Name="HotkeyHint" Text="@@set.hotkey.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button x:Name="BtnHotkey" Grid.Column="1" Style="{StaticResource GhostBtn}" Content="@@set.hotkey.none@@" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+              <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="@@set.language@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
+                <Button x:Name="BtnLang" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-              <Button x:Name="BtnLog" Style="{StaticResource LinkBtn}" Content="Journal"/>
+              <Button x:Name="BtnMore" Style="{StaticResource LinkBtn}" Content="@@set.more@@"/>
               <TextBlock Text="  -  " Foreground="#5C5470" FontSize="12"/>
-              <Button x:Name="BtnFolder" Style="{StaticResource LinkBtn}" Content="Dossier des sessions"/>
-              <TextBlock x:Name="VersionText" Foreground="#5C5470" FontSize="12" Margin="14,0,0,0"/>
+              <Button x:Name="BtnLog" Style="{StaticResource LinkBtn}" Content="@@link.log@@"/>
+              <TextBlock Text="  -  " Foreground="#5C5470" FontSize="12"/>
+              <Button x:Name="BtnFolder" Style="{StaticResource LinkBtn}" Content="@@link.folder@@"/>
+              <TextBlock Text="  -  " Foreground="#5C5470" FontSize="12"/>
+              <Button x:Name="BtnGuide" Style="{StaticResource LinkBtn}" Content="@@link.guide@@"/>
+              <TextBlock x:Name="VersionText" Foreground="#5C5470" FontSize="12" Margin="12,0,0,0"/>
             </StackPanel>
           </StackPanel>
         </Border>
       </Grid>
 
-      <!-- Vue : premier lancement -->
-      <StackPanel x:Name="ViewOnboard" Grid.Row="1" Margin="26,20,26,20" Visibility="Collapsed">
-        <TextBlock Text="Bienvenue !" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
-        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,8,0,22" LineHeight="20">
-          Claude Switch garde une session par compte et passe de l'une à l'autre en un clic, sans te déconnecter.
-          <LineBreak/><LineBreak/>
-          Pour commencer : quel compte est connecté dans Claude en ce moment ?
-        </TextBlock>
-        <TextBlock Text="Nom affiché" Style="{StaticResource Label}"/>
-        <TextBox x:Name="OnbName" Style="{StaticResource Field}"/>
-        <TextBlock Text="Email (facultatif)" Style="{StaticResource Label}"/>
-        <TextBox x:Name="OnbEmail" Style="{StaticResource Field}"/>
-        <Button x:Name="OnbGo" Style="{StaticResource PrimaryBtn}" Content="Continuer" HorizontalAlignment="Left" Margin="0,6,0,0"/>
-      </StackPanel>
+      <!-- Vue : guide de premiere utilisation (aussi accessible depuis "Guide") -->
+      <Grid x:Name="ViewOnboard" Grid.Row="1" Margin="26,14,26,20" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Grid>
+            <!-- 1. Bienvenue + langue -->
+            <StackPanel x:Name="GuideStep1">
+              <TextBlock Text="@@guide.welcome.title@@" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+              <TextBlock Text="@@guide.welcome.text@@" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,8,0,22"/>
+              <TextBlock Text="@@guide.welcome.lang@@" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+              <WrapPanel x:Name="GuideLangs"/>
+            </StackPanel>
+            <!-- 2. Fonctionnement -->
+            <StackPanel x:Name="GuideStep2" Visibility="Collapsed">
+              <TextBlock Text="@@guide.how.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
+              <StackPanel x:Name="GuideHowList"/>
+            </StackPanel>
+            <!-- 3. Confidentialite + Claude Code -->
+            <StackPanel x:Name="GuideStep3" Visibility="Collapsed">
+              <TextBlock Text="@@guide.privacy.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
+              <StackPanel x:Name="GuidePrivacyList"/>
+              <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="14,12" Margin="0,8,0,0">
+                <StackPanel>
+                  <CheckBox x:Name="GuideCode" Style="{StaticResource Switch}">
+                    <StackPanel>
+                      <TextBlock Text="@@set.code@@" Foreground="#F2EEF8"/>
+                      <TextBlock Text="@@set.code.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </CheckBox>
+                  <CheckBox x:Name="GuideHistory" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                    <StackPanel>
+                      <TextBlock Text="@@set.history@@" Foreground="#F2EEF8"/>
+                      <TextBlock Text="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </CheckBox>
+                  <CheckBox x:Name="GuideUpdates" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                    <StackPanel>
+                      <TextBlock Text="@@set.updates@@" Foreground="#F2EEF8"/>
+                      <TextBlock Text="@@set.updates.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </CheckBox>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <!-- 4. Compte actuel (premier lancement seulement) -->
+            <StackPanel x:Name="GuideStep4" Visibility="Collapsed">
+              <TextBlock Text="@@guide.account.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+              <TextBlock Text="@@guide.account.text@@" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,8,0,18"/>
+              <Border x:Name="GuideNoClaude" Visibility="Collapsed" Background="#3A2530" BorderBrush="#FF7A8A" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,0,0,16">
+                <TextBlock Text="@@guide.noclaude@@" TextWrapping="Wrap" Foreground="{StaticResource Text}" FontSize="12"/>
+              </Border>
+              <TextBlock Text="@@dlg.name@@" Style="{StaticResource Label}"/>
+              <TextBox x:Name="OnbName" Style="{StaticResource Field}"/>
+              <TextBlock Text="@@guide.account.email@@" Style="{StaticResource Label}"/>
+              <TextBox x:Name="OnbEmail" Style="{StaticResource Field}"/>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+        <!-- Navigation -->
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center">
+            <StackPanel x:Name="GuideDots" Orientation="Horizontal" Margin="0,0,0,4"/>
+            <TextBlock x:Name="GuideStepText" Foreground="#5C5470" FontSize="11"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <Button x:Name="GuideBack" Style="{StaticResource GhostBtn}" Content="@@guide.back@@" Margin="0,0,10,0"/>
+            <Button x:Name="GuideNext" Style="{StaticResource PrimaryBtn}" Content="@@guide.next@@"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
 
       <!-- Dialogue ajout / modification -->
       <Grid x:Name="Dialog" Grid.RowSpan="2" Visibility="Collapsed">
         <Border Background="#C0100D15" CornerRadius="18"/>
         <Border Background="{StaticResource Surface}" CornerRadius="16" Padding="22" Margin="26" VerticalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1">
           <StackPanel>
-            <TextBlock x:Name="DlgTitle" Text="Ajouter un compte" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,16"/>
-            <TextBlock Text="Nom affiché" Style="{StaticResource Label}"/>
+            <TextBlock x:Name="DlgTitle" Text="@@dlg.add.title@@" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,16"/>
+            <TextBlock Text="@@dlg.name@@" Style="{StaticResource Label}"/>
             <TextBox x:Name="DlgName" Style="{StaticResource Field}"/>
-            <TextBlock Text="Email (facultatif, pour t'en souvenir)" Style="{StaticResource Label}"/>
+            <TextBlock Text="@@dlg.email@@" Style="{StaticResource Label}"/>
             <TextBox x:Name="DlgEmail" Style="{StaticResource Field}"/>
-            <TextBlock Text="Avatar" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+            <TextBlock Text="@@dlg.avatar@@" Style="{StaticResource Label}" Margin="0,0,0,8"/>
             <Grid Margin="0,0,0,16">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -381,7 +471,7 @@
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <WrapPanel x:Name="Swatches" Margin="0,0,0,10"/>
                 <StackPanel x:Name="CropTools" Visibility="Collapsed" Margin="0,0,0,12">
-                  <TextBlock Text="Glisse l'image pour la placer" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                  <TextBlock Text="@@dlg.drag@@" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                   <Grid>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto"/>
@@ -394,17 +484,17 @@
                   </Grid>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
-                  <Button x:Name="DlgPickImg" Style="{StaticResource LinkBtn}" Content="Choisir une image…"/>
+                  <Button x:Name="DlgPickImg" Style="{StaticResource LinkBtn}" Content="@@dlg.pick@@"/>
                   <TextBlock Text="   ·   " Foreground="#5C5470" FontSize="12"/>
-                  <Button x:Name="DlgClearImg" Style="{StaticResource LinkBtn}" Content="Retirer l'image"/>
+                  <Button x:Name="DlgClearImg" Style="{StaticResource LinkBtn}" Content="@@dlg.clear@@"/>
                 </StackPanel>
               </StackPanel>
             </Grid>
             <TextBlock x:Name="DlgHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,16"
-                       Text="Au premier clic sur ce compte, Claude s'ouvrira sur une session vierge : connecte-toi une fois, c'est tout."/>
+                       Text="@@dlg.hint@@"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="DlgCancel" Style="{StaticResource GhostBtn}" Content="Annuler" Margin="0,0,10,0"/>
-              <Button x:Name="DlgOk" Style="{StaticResource PrimaryBtn}" Content="Ajouter"/>
+              <Button x:Name="DlgCancel" Style="{StaticResource GhostBtn}" Content="@@dlg.cancel@@" Margin="0,0,10,0"/>
+              <Button x:Name="DlgOk" Style="{StaticResource PrimaryBtn}" Content="@@dlg.add@@"/>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -415,12 +505,12 @@
         <Border Background="#C0100D15" CornerRadius="18"/>
         <Border Background="{StaticResource Surface}" CornerRadius="16" Padding="22" Margin="26" VerticalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1">
           <StackPanel>
-            <TextBlock x:Name="ConfirmTitle" Text="Fermer Claude ?" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,10"/>
+            <TextBlock x:Name="ConfirmTitle" Text="" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,10"/>
             <TextBlock x:Name="ConfirmText" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="19" Margin="0,0,0,16"/>
-            <CheckBox x:Name="ConfirmNever" Style="{StaticResource Switch}" Content="Ne plus demander" FontSize="12" Margin="0,0,0,18"/>
+            <CheckBox x:Name="ConfirmNever" Style="{StaticResource Switch}" Content="@@confirm.never@@" FontSize="12" Margin="0,0,0,18"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <Button x:Name="ConfirmCancel" Style="{StaticResource GhostBtn}" Content="Annuler" Margin="0,0,10,0"/>
-              <Button x:Name="ConfirmOk" Style="{StaticResource PrimaryBtn}" Content="Basculer"/>
+              <Button x:Name="ConfirmCancel" Style="{StaticResource GhostBtn}" Content="@@dlg.cancel@@" Margin="0,0,10,0"/>
+              <Button x:Name="ConfirmOk" Style="{StaticResource PrimaryBtn}" Content="@@confirm.ok@@"/>
             </StackPanel>
           </StackPanel>
         </Border>

@@ -10,11 +10,23 @@ $shell = New-Object -ComObject WScript.Shell
 $desk  = [Environment]::GetFolderPath('Desktop')
 $menu  = [Environment]::GetFolderPath('Programs')
 $links = @(
-    @{ Path = (Join-Path $desk 'Claude Switch.lnk');                    Args = '';      Desc = 'Basculer de compte Claude' },
-    @{ Path = (Join-Path $menu 'Claude Switch.lnk');                    Args = '';      Desc = 'Basculer de compte Claude' },
-    @{ Path = (Join-Path $menu 'Claude Switch - compte suivant.lnk');   Args = ' -Next'; Desc = 'Passer directement au compte suivant' }
+    @{ Path = (Join-Path $desk 'Claude Switch.lnk');                    Args = '';      Desc = 'inst.desc' },
+    @{ Path = (Join-Path $menu 'Claude Switch.lnk');                    Args = '';      Desc = 'inst.desc' },
+    @{ Path = (Join-Path $menu 'Claude Switch - compte suivant.lnk');   Args = ' -Next'; Desc = 'inst.next.desc' }
 )
 $trayLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
+
+# Textes dans la langue de l'app (reglage enregistre, sinon langue de Windows, sinon anglais)
+$L = $null
+try {
+    $all = [IO.File]::ReadAllText((Join-Path $src 'ClaudeSwitch.lang.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    $code = ''
+    try { $code = [string]([IO.File]::ReadAllText((Join-Path $env:LOCALAPPDATA 'ClaudeSwitch\state.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).settings.language } catch {}
+    if (-not $code) { $code = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName }
+    $L = $all.$code
+    if (-not $L) { $L = $all.en }
+} catch {}
+function Tx([string]$key, [string]$fallback) { if ($L -and $L.$key) { [string]$L.$key } else { $fallback } }
 
 # Ferme l'icone pres de l'horloge et attend qu'elle soit partie
 function Stop-TrayIcon {
@@ -36,7 +48,8 @@ if ($Uninstall) {
     if ((Test-Path $dir) -and -not (Test-Path (Join-Path $dir '.git'))) {
         Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden
     }
-    $shell.Popup("Claude Switch est désinstallé.`n`nTes sessions sont toujours dans :`n$env:LOCALAPPDATA\ClaudeSwitch`n(supprime ce dossier si tu n'en as plus besoin).", 0, 'Claude Switch', 64) | Out-Null
+    $msg = (Tx 'inst.uninstalled' "Claude Switch est désinstallé.`n`nTes sessions sont toujours dans :`n{0}`n(supprime ce dossier si tu n'en as plus besoin).") -f (Join-Path $env:LOCALAPPDATA 'ClaudeSwitch')
+    $shell.Popup($msg, 0, 'Claude Switch', 64) | Out-Null
     exit
 }
 
@@ -58,7 +71,7 @@ foreach ($l in $links) {
     $lnk.Arguments        = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ps1`"$($l.Args)"
     $lnk.WorkingDirectory = $dir
     $lnk.IconLocation     = "$ico,0"
-    $lnk.Description      = $l.Desc
+    $lnk.Description      = Tx $l.Desc 'Claude Switch'
     $lnk.WindowStyle      = 7
     $lnk.Save()
 }

@@ -1,0 +1,44 @@
+﻿# Enregistre chaque ecran de Claude Switch en PNG, dans chaque langue, pour verifier la mise en page.
+# Tout se passe dans un dossier jetable : les vraies sessions et reglages ne sont jamais touches.
+#   powershell -ExecutionPolicy Bypass -File outils\Snapshot.ps1 [-Out <dossier>] [-Lang fr,en]
+param([string]$Out = (Join-Path $env:TEMP 'claudeswitch-snapshots'), [string[]]$Lang)
+$ErrorActionPreference = 'Stop'
+$app = Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1'
+$langs = $(if ($Lang) { @($Lang -join ',' -split ',' | Where-Object { $_ }) } else { @(([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\ClaudeSwitch.lang.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).PSObject.Properties.Name) })
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$utf8 = New-Object Text.UTF8Encoding($false)
+
+function New-FakeRoot([object[]]$accounts) {
+    $root = Join-Path $env:TEMP ('cs-snap-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $state = [pscustomobject]@{
+        accounts = $accounts; desktopActive = $(if ($accounts) { $accounts[0].id } else { '' }); codeActive = $(if ($accounts) { $accounts[0].id } else { '' }); dataDir = ''
+        settings = [pscustomobject]@{ switchCode = $true; closeAfter = $false; tray = $false; updateCheck = $false; lastSeenVersion = '99.0.0' }
+    }
+    [IO.File]::WriteAllText((Join-Path $root 'state.json'), (ConvertTo-Json $state -Depth 6), $utf8)
+    foreach ($a in $accounts | Select-Object -Skip 1 -First 1) { New-Item -ItemType Directory -Force -Path (Join-Path $root "desktop\$($a.id)") | Out-Null }
+    return $root
+}
+
+$accs = @(
+    [pscustomobject]@{ id = 'a1'; name = 'Perso'; email = 'perso@example.com'; color = '#FF8CC8'; uuid = ''; codeDir = '' },
+    [pscustomobject]@{ id = 'a2'; name = 'Travail'; email = 'prenom.nom@entreprise.example'; color = '#8CEBD7'; uuid = ''; codeDir = '' },
+    [pscustomobject]@{ id = 'a3'; name = 'Test'; email = ''; color = '#B79CFF'; uuid = ''; codeDir = '' }
+)
+$psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+foreach ($l in $langs) {
+    foreach ($scenario in 'premier', 'comptes') {
+        $root = New-FakeRoot $(if ($scenario -eq 'comptes') { $accs } else { @() })
+        $env:CLAUDESWITCH_ROOT = $root; $env:CLAUDESWITCH_LANG = $l; $env:CLAUDESWITCH_SNAPSHOT = $Out
+        try {
+            $p = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$app`""
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Warning "$l/$scenario : pas de reponse" }
+        } finally {
+            Remove-Item Env:\CLAUDESWITCH_ROOT, Env:\CLAUDESWITCH_LANG, Env:\CLAUDESWITCH_SNAPSHOT -ErrorAction SilentlyContinue
+        }
+        $log = Join-Path $root 'switch.log'
+        if (Test-Path $log) { Get-Content $log | Where-Object { $_ -match 'Snapshot|ERREUR' } | ForEach-Object { Write-Warning "$l/$scenario : $_" } }
+        Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+Get-ChildItem $Out -Filter '*.png' | Sort-Object Name | ForEach-Object Name

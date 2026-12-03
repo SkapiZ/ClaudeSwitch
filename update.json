@@ -1,9 +1,10 @@
 {
-    "version": "1.5.0",
-    "notes": "Mises à jour plus sûres (vérifiées avant d'être installées, retour automatique à l'ancienne version si la nouvelle ne démarre pas), copie de secours de tes réglages, vérification après chaque bascule, réglages de Claude Code communs à tous les comptes, touches 1 à 9 pour basculer, ménage des vieilles sauvegardes.",
+    "version": "1.6.0",
+    "notes": "7 langues avec leur drapeau : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Guide de première utilisation (lien « Guide » pour le revoir). Corrige l'onglet Code de Claude Desktop qui restait sur le compte précédent après une bascule. Historique de Claude Code commun à tous les comptes, en option. Retirer un compte range aussi sa connexion Claude Code. Vérification des mises à jour désactivable.",
     "files": [
         "ClaudeSwitch.ps1",
         "ClaudeSwitch.xaml",
+        "ClaudeSwitch.lang.json",
         "ClaudeSwitch.ico",
         "ClaudeSwitch.png",
         "Install.ps1",
@@ -12,5 +13,14 @@
         "Désinstaller.cmd",
         "LISEZMOI.txt",
         "update.json"
-    ]
+    ],
+    "notesI18n": {
+        "fr": "7 langues avec leur drapeau : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Guide de première utilisation (lien « Guide » pour le revoir). Corrige l'onglet Code de Claude Desktop qui restait sur le compte précédent après une bascule. Historique de Claude Code commun à tous les comptes, en option. Retirer un compte range aussi sa connexion Claude Code. Vérification des mises à jour désactivable.",
+        "en": "7 languages with their flag: French, English, Spanish, German, Portuguese, Italian, Dutch. First-run guide (the \"Guide\" link shows it again). Fixes the Code tab of Claude Desktop staying on the previous account after a switch. Optional Claude Code history shared by all accounts. Removing an account also puts away its Claude Code sign-in. Update checks can be turned off.",
+        "es": "7 idiomas con su bandera: francés, inglés, español, alemán, portugués, italiano, neerlandés. Guía de primer uso (el enlace «Guía» la vuelve a mostrar). Corrige la pestaña Code de Claude Desktop, que se quedaba en la cuenta anterior tras un cambio. Historial de Claude Code compartido entre cuentas, opcional. Quitar una cuenta también guarda su sesión de Claude Code. La búsqueda de actualizaciones se puede desactivar.",
+        "de": "7 Sprachen mit Flagge: Französisch, Englisch, Spanisch, Deutsch, Portugiesisch, Italienisch, Niederländisch. Anleitung beim ersten Start (über den Link „Anleitung“ erneut aufrufbar). Behebt, dass der Code-Tab von Claude Desktop nach einem Wechsel beim vorherigen Konto blieb. Optional gemeinsamer Claude-Code-Verlauf für alle Konten. Beim Entfernen eines Kontos wird auch seine Claude-Code-Anmeldung weggeräumt. Update-Prüfung abschaltbar.",
+        "pt": "7 idiomas com a respetiva bandeira: francês, inglês, espanhol, alemão, português, italiano, neerlandês. Guia de primeira utilização (o link «Guia» volta a mostrá-lo). Corrige o separador Code do Claude Desktop, que ficava na conta anterior depois de uma mudança. Histórico do Claude Code partilhado entre contas, opcional. Retirar uma conta também arruma a sessão do Claude Code. A procura de atualizações pode ser desativada.",
+        "it": "7 lingue con la loro bandiera: francese, inglese, spagnolo, tedesco, portoghese, italiano, olandese. Guida al primo avvio (il link «Guida» la mostra di nuovo). Corregge la scheda Code di Claude Desktop, che restava sull'account precedente dopo un cambio. Cronologia di Claude Code condivisa tra gli account, facoltativa. Rimuovere un account mette da parte anche il suo accesso a Claude Code. La ricerca degli aggiornamenti si può disattivare.",
+        "nl": "7 talen met hun vlag: Frans, Engels, Spaans, Duits, Portugees, Italiaans, Nederlands. Uitleg bij de eerste start (de link „Uitleg” toont hem opnieuw). Herstelt het Code-tabblad van Claude Desktop, dat na een wissel op het vorige account bleef. Optioneel gedeelde Claude Code-geschiedenis voor alle accounts. Een account verwijderen ruimt ook de Claude Code-aanmelding op. Controleren op updates kan worden uitgezet."
+    }
 }

@@ -12,7 +12,10 @@ Dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton
 (avec Ctrl, Alt ou Win). Elle passe au compte suivant, de n'importe où.
 
 PREMIÈRE UTILISATION
-1. L'app te demande quel compte est connecté dans Claude en ce moment : donne-lui un nom.
+1. Un guide te présente l'app et te laisse choisir ta langue (français, anglais, espagnol, allemand,
+   portugais, italien, néerlandais),
+   puis te demande quel compte est connecté dans Claude en ce moment : donne-lui un nom.
+   Le lien « Guide » en bas de la fenêtre le réaffiche quand tu veux.
 2. Ajoute tes autres comptes avec « Ajouter un compte ».
 3. Clique sur un compte (ou appuie sur sa touche, 1 à 9) : Claude se ferme, puis se rouvre sur ce compte.
    La première fois, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
@@ -36,6 +39,15 @@ MISES À JOUR
 Si oui, un bandeau « Mise à jour disponible » apparaît : un clic et c'est fait.
 La nouvelle version est vérifiée avant d'être installée. Si elle ne démarre pas,
 l'ancienne version revient toute seule.
+
+CONFIDENTIALITÉ
+- Tout reste sur ce PC, dans ton dossier Windows. L'app ne voit jamais ton mot de passe
+  (tu te connectes dans Claude) et n'envoie rien : ni statistiques, ni compte, ni serveur.
+- Seule connexion à Internet : demander à GitHub s'il existe une nouvelle version.
+  Désactivable dans « Plus de réglages ».
+- Historique de Claude Code : propre à chaque compte par défaut. L'option « Historique Claude Code
+  commun » le partage entre les comptes ; évite-la si tu as un compte pro et un compte perso.
+- Retirer un compte range sa session dans les sauvegardes, supprimées au bout de 30 jours.
 
 À SAVOIR
 - Ça marche avec l'app Claude pour Windows (version Microsoft Store ou installeur classique).
