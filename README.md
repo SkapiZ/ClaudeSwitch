@@ -19,13 +19,14 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 
 ## Utilisation
 
-- Au premier lancement, un guide explique le fonctionnement, te laisse choisir ta langue, puis te demande quel compte est connecté dans Claude. Le lien **Guide** en bas de la fenêtre le réaffiche.
+- Au premier lancement, un guide explique le fonctionnement, te laisse choisir ta langue, puis te demande quel compte est connecté dans Claude. L'onglet **Guide** de la barre du bas le réaffiche.
 - Ajoute tes autres comptes avec **Ajouter un compte**.
 - Pour basculer : clique sur un compte dans la fenêtre (ou appuie sur sa touche, 1 à 9), ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
 - Après la bascule, l'app vérifie que Claude s'est bien rouvert sur ce compte et te prévient sinon.
 - La première fois sur un nouveau compte, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
 - Si Claude est ouvert, l'app demande confirmation avant de le fermer (désactivable).
-- **Plus de réglages** : historique Claude Code commun, raccourci clavier, langue, vérification des mises à jour.
+- La barre du bas donne accès aux onglets : **Comptes**, **Réglages** (engrenage : Claude Code, confirmation, historique, icône, raccourci clavier, langue, mises à jour), **Nouveautés** (notes de patch), **Guide**, **Journal** et **Dossier** des sessions.
+- **Claude Code suit le compte choisi** : activé, Claude Code (terminal, VS Code, onglet Code) change de compte en même temps que l'app Claude. Désactivé, il reste toujours connecté au même compte.
 
 Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais du Portugal et du Brésil, italien, néerlandais. L'app prend la langue de Windows.
 
@@ -34,7 +35,7 @@ Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais 
 ## Confidentialité
 
 - **Tout reste sur ton PC.** Les sessions de chaque compte sont rangées dans ton dossier Windows (`%LOCALAPPDATA%\ClaudeSwitch`), protégées comme les données de Claude lui-même. L'app ne voit jamais ton mot de passe : tu te connectes dans Claude, pas dans Claude Switch.
-- **Aucune donnée envoyée.** Pas de statistiques, pas de compte, pas de serveur. La seule connexion à Internet est la vérification des mises à jour : l'app demande à GitHub la dernière version de ce dépôt. Elle se coupe dans **Plus de réglages → Vérifier les mises à jour**.
+- **Aucune donnée envoyée.** Pas de statistiques, pas de compte, pas de serveur. La seule connexion à Internet est la vérification des mises à jour : l'app demande à GitHub la dernière version de ce dépôt. Elle se coupe dans **Réglages → Vérifier les mises à jour**.
 - **Mises à jour signées.** Elles ne s'installent que si tu cliques sur **Mettre à jour**, si les tests automatiques du dépôt sont passés, et si la version est **signée par l'auteur** : `update.json` porte une signature (`update.sig`) et l'empreinte de chaque fichier. La clé qui signe reste sur le PC de l'auteur, jamais sur GitHub : même un compte GitHub piraté ne peut pas faire installer autre chose. Un fichier modifié en route est refusé avant d'être lancé.
 - **Historique de Claude Code.** Par défaut, chaque compte a son propre historique (conversations, mémoire). Dans **··· → Modifier**, tu choisis avec quels comptes le partager ; l'option **Historique Claude Code commun** le partage entre tous. À éviter entre un compte pro et un compte perso, pour qu'une conversation pro ne soit jamais reprise avec le compte perso.
 - **Retirer un compte** range sa session dans `%LOCALAPPDATA%\ClaudeSwitch\backups`, supprimée automatiquement au bout de 30 jours. Pour tout effacer tout de suite, supprime ce dossier.

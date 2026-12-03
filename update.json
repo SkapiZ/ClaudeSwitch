@@ -1,11 +1,11 @@
 {
-    "version": "1.8.1",
+    "version": "1.9.0",
     "importance": "normal",
-    "notes": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
+    "notes": "Nouvelle barre d'onglets en bas : Comptes, Réglages (engrenage), Nouveautés, Guide, Journal et Dossier. Tous les réglages sont rangés par thème sur leur propre page. Transitions et interrupteurs animés. « Basculer aussi Claude Code » devient « Claude Code suit le compte choisi », expliqué plus simplement.",
     "sha256": {
-        "ClaudeSwitch.ps1": "1510B6B813FB8CAB606E7FC6B43F2CC859C77DF5ACD982BB6CE2FA97EFBB7D4E",
-        "ClaudeSwitch.xaml": "C9E97CC27D92F743C44A04AEFFB48055BDA84B6ABD52785B35D19D35F021738B",
-        "ClaudeSwitch.lang.json": "1DC24399BB5EEB9BBFB1C54227CA9AE41701D2188DF96F5164A149AF5E519498",
+        "ClaudeSwitch.ps1": "7BFF3EE902287AA6F2EB2D581ED109F505B5779B1382D43D4F4C0C673A400215",
+        "ClaudeSwitch.xaml": "F4483EE7018005B46A806D2956869CDAF559590AD5AE9AD677A6D3CA8F80A738",
+        "ClaudeSwitch.lang.json": "31626292965DB26A8C7D43F37C54DD4B62D8CE4AB6FBA858DB9EF89F302A41D4",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
-        "en": "Each update now shows how important it is: normal, recommended (orange) or urgent (red). If you skipped an urgent version, the next one is still flagged as urgent.",
-        "es": "Cada actualización indica su importancia: normal, recomendada (naranja) o urgente (rojo). Si te saltaste una versión urgente, la siguiente sigue marcada como urgente.",
-        "de": "Jedes Update zeigt jetzt seine Wichtigkeit: normal, empfohlen (orange) oder dringend (rot). Wurde eine dringende Version übersprungen, bleibt die nächste als dringend markiert.",
-        "pt": "Cada atualização indica a sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se saltaste uma versão urgente, a seguinte continua marcada como urgente.",
-        "pt-BR": "Cada atualização mostra sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se você pulou uma versão urgente, a próxima continua marcada como urgente.",
-        "it": "Ogni aggiornamento indica la sua importanza: normale, consigliato (arancione) o urgente (rosso). Se hai saltato una versione urgente, la successiva resta segnalata come urgente.",
-        "nl": "Elke update toont nu hoe belangrijk hij is: normaal, aanbevolen (oranje) of dringend (rood). Heb je een dringende versie overgeslagen, dan blijft de volgende als dringend gemarkeerd."
+        "fr": "Nouvelle barre d'onglets en bas : Comptes, Réglages (engrenage), Nouveautés, Guide, Journal et Dossier. Tous les réglages sont rangés par thème sur leur propre page. Transitions et interrupteurs animés. « Basculer aussi Claude Code » devient « Claude Code suit le compte choisi », expliqué plus simplement.",
+        "en": "New tab bar at the bottom: Accounts, Settings (gear), What's new, Guide, Log and Folder. All settings now live on their own page, grouped by topic. Animated transitions and switches. \"Switch Claude Code too\" is now \"Claude Code follows the chosen account\", explained more simply.",
+        "es": "Nueva barra de pestañas abajo: Cuentas, Ajustes (engranaje), Novedades, Guía, Registro y Carpeta. Todos los ajustes están en su propia página, agrupados por tema. Transiciones e interruptores animados. «Cambiar también Claude Code» pasa a ser «Claude Code sigue la cuenta elegida», explicado de forma más sencilla.",
+        "de": "Neue Tab-Leiste unten: Konten, Einstellungen (Zahnrad), Neuigkeiten, Anleitung, Protokoll und Ordner. Alle Einstellungen stehen jetzt auf einer eigenen Seite, nach Themen geordnet. Animierte Übergänge und Schalter. „Claude Code ebenfalls wechseln“ heißt jetzt „Claude Code folgt dem gewählten Konto“ und ist einfacher erklärt.",
+        "pt": "Nova barra de separadores em baixo: Contas, Definições (roda dentada), Novidades, Guia, Registo e Pasta. Todas as definições estão na sua própria página, agrupadas por tema. Transições e interruptores animados. «Mudar também o Claude Code» passa a «O Claude Code segue a conta escolhida», explicado de forma mais simples.",
+        "pt-BR": "Nova barra de abas embaixo: Contas, Ajustes (engrenagem), Novidades, Guia, Registro e Pasta. Todos os ajustes ficam numa página própria, agrupados por tema. Transições e interruptores animados. \"Trocar também o Claude Code\" agora é \"O Claude Code segue a conta escolhida\", explicado de forma mais simples.",
+        "it": "Nuova barra delle schede in basso: Account, Impostazioni (ingranaggio), Novità, Guida, Registro e Cartella. Tutte le impostazioni sono su una pagina dedicata, divise per argomento. Transizioni e interruttori animati. «Cambia anche Claude Code» diventa «Claude Code segue l'account scelto», spiegato in modo più semplice.",
+        "nl": "Nieuwe tabbalk onderaan: Accounts, Instellingen (tandwiel), Nieuw, Uitleg, Logboek en Map. Alle instellingen staan nu op een eigen pagina, per onderwerp. Geanimeerde overgangen en schakelaars. \"Claude Code ook wisselen\" heet nu \"Claude Code volgt het gekozen account\" en is eenvoudiger uitgelegd."
     },
     "history": [
+        {
+            "version": "1.9.0",
+            "date": "2026-12-03",
+            "importance": "normal",
+            "notes": {
+                "fr": "Nouvelle barre d'onglets en bas : Comptes, Réglages (engrenage), Nouveautés, Guide, Journal et Dossier. Tous les réglages sont rangés par thème sur leur propre page. Transitions et interrupteurs animés. « Basculer aussi Claude Code » devient « Claude Code suit le compte choisi », expliqué plus simplement.",
+                "en": "New tab bar at the bottom: Accounts, Settings (gear), What's new, Guide, Log and Folder. All settings now live on their own page, grouped by topic. Animated transitions and switches. \"Switch Claude Code too\" is now \"Claude Code follows the chosen account\", explained more simply.",
+                "es": "Nueva barra de pestañas abajo: Cuentas, Ajustes (engranaje), Novedades, Guía, Registro y Carpeta. Todos los ajustes están en su propia página, agrupados por tema. Transiciones e interruptores animados. «Cambiar también Claude Code» pasa a ser «Claude Code sigue la cuenta elegida», explicado de forma más sencilla.",
+                "de": "Neue Tab-Leiste unten: Konten, Einstellungen (Zahnrad), Neuigkeiten, Anleitung, Protokoll und Ordner. Alle Einstellungen stehen jetzt auf einer eigenen Seite, nach Themen geordnet. Animierte Übergänge und Schalter. „Claude Code ebenfalls wechseln“ heißt jetzt „Claude Code folgt dem gewählten Konto“ und ist einfacher erklärt.",
+                "pt": "Nova barra de separadores em baixo: Contas, Definições (roda dentada), Novidades, Guia, Registo e Pasta. Todas as definições estão na sua própria página, agrupadas por tema. Transições e interruptores animados. «Mudar também o Claude Code» passa a «O Claude Code segue a conta escolhida», explicado de forma mais simples.",
+                "pt-BR": "Nova barra de abas embaixo: Contas, Ajustes (engrenagem), Novidades, Guia, Registro e Pasta. Todos os ajustes ficam numa página própria, agrupados por tema. Transições e interruptores animados. \"Trocar também o Claude Code\" agora é \"O Claude Code segue a conta escolhida\", explicado de forma mais simples.",
+                "it": "Nuova barra delle schede in basso: Account, Impostazioni (ingranaggio), Novità, Guida, Registro e Cartella. Tutte le impostazioni sono su una pagina dedicata, divise per argomento. Transizioni e interruttori animati. «Cambia anche Claude Code» diventa «Claude Code segue l'account scelto», spiegato in modo più semplice.",
+                "nl": "Nieuwe tabbalk onderaan: Accounts, Instellingen (tandwiel), Nieuw, Uitleg, Logboek en Map. Alle instellingen staan nu op een eigen pagina, per onderwerp. Geanimeerde overgangen en schakelaars. \"Claude Code ook wisselen\" heet nu \"Claude Code volgt het gekozen account\" en is eenvoudiger uitgelegd."
+            }
+        },
         {
             "version": "1.8.1",
             "date": "2026-12-03",

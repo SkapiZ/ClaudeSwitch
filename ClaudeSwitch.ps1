@@ -1737,9 +1737,56 @@ function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
     return (Brush $color)
 }
 
+# --- Animations : courtes, lancees apres l'affichage, jamais pendant une bascule (rien n'attend leur fin) ---
+$script:NoAnim = [bool]$env:CLAUDESWITCH_SNAPSHOT
+function Start-Anim($el, $prop, [double]$from, [double]$to, [int]$ms) {
+    $a = New-Object Windows.Media.Animation.DoubleAnimation
+    if (-not [double]::IsNaN($from)) { $a.From = $from }
+    $a.To = $to
+    $a.Duration = New-Object Windows.Duration([TimeSpan]::FromMilliseconds($ms))
+    $ease = New-Object Windows.Media.Animation.CubicEase; $ease.EasingMode = 'EaseOut'; $a.EasingFunction = $ease
+    $el.BeginAnimation($prop, $a)
+}
+
+# Fenetre interne (ajout, confirmation) : fondu + leger zoom
+function Show-Layer($g) {
+    $g.Visibility = 'Visible'
+    if ($script:NoAnim) { return }
+    Start-Anim $g ([Windows.UIElement]::OpacityProperty) 0 1 140
+    $card = $g.Children[1]
+    if ($card.RenderTransform -isnot [Windows.Media.ScaleTransform]) { $card.RenderTransformOrigin = '0.5,0.5'; $card.RenderTransform = New-Object Windows.Media.ScaleTransform }
+    foreach ($sp in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Start-Anim $card.RenderTransform $sp 0.96 1 180 }
+}
+
+# Onglets : ordre de la barre du bas (Journal et Dossier ouvrent un fichier / l'explorateur, pas une page)
+$script:NavViews = [ordered]@{ ViewAccounts = 0; ViewSettings = 1; ViewNotes = 2; ViewOnboard = 3 }
+$script:NavIndex = 0
+function Update-NavPill([bool]$animate) {
+    $w = $ui.NavTabs.ActualWidth
+    if ($w -le 0) { return }
+    $cell = $w / $ui.NavTabs.Children.Count
+    $ui.NavPill.Width = [Math]::Max(0, $cell - 2)
+    $tr = $ui.NavPill.RenderTransform
+    $x = $cell * $script:NavIndex
+    if ($animate -and -not $script:NoAnim) { Start-Anim $tr ([Windows.Media.TranslateTransform]::XProperty) ([double]::NaN) $x 260 }
+    else { $tr.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $null); $tr.X = $x }
+}
+
 function Set-View([string]$view) {
-    foreach ($v in 'ViewAccounts', 'ViewOnboard', 'ViewNotes') { $ui[$v].Visibility = 'Collapsed' }
-    $ui[$view].Visibility = 'Visible'
+    $el = $ui[$view]
+    $was = $el.Visibility -eq 'Visible'
+    foreach ($v in $script:NavViews.Keys) { if ($v -ne $view) { $ui[$v].Visibility = 'Collapsed' } }
+    $el.Visibility = 'Visible'
+    # Premier lancement : le guide occupe toute la fenetre, sans onglets
+    $ui.NavBar.Visibility = $(if ($view -eq 'ViewOnboard' -and $script:GuideFirstRun) { 'Collapsed' } else { 'Visible' })
+    $script:NavIndex = $script:NavViews[$view]
+    $n = 0
+    foreach ($b in $ui.NavTabs.Children) { $b.Foreground = Brush $(if ($n -eq $script:NavIndex) { '#F2EEF8' } else { '#9C93AE' }); $n++ }
+    Update-NavPill (-not $was)
+    if ($was -or $script:NoAnim) { return }
+    if ($el.RenderTransform -isnot [Windows.Media.TranslateTransform]) { $el.RenderTransform = New-Object Windows.Media.TranslateTransform }
+    Start-Anim $el ([Windows.UIElement]::OpacityProperty) 0 1 180
+    Start-Anim $el.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) 10 0 220
 }
 
 function Show-Busy([string]$msg) {
@@ -1893,7 +1940,7 @@ function Open-Dialog($acc) {
     }
     Build-HistoryPeers $acc
     Build-Swatches
-    $ui.Dialog.Visibility = 'Visible'
+    Show-Layer $ui.Dialog
     $ui.DlgName.Focus() | Out-Null
 }
 
@@ -2126,7 +2173,7 @@ function Start-SwitchUi($acc) {
         $ui.ConfirmTitle.Text = T 'confirm.title' $acc.name
         $ui.ConfirmText.Text = T 'confirm.text'
         $ui.ConfirmNever.IsChecked = $false
-        $ui.Confirm.Visibility = 'Visible'
+        Show-Layer $ui.Confirm
         return
     }
     Invoke-SwitchUi $acc $kind
@@ -2338,7 +2385,7 @@ function Set-Language([string]$code) {
     Update-I18n
     if ($ui.ViewOnboard.Visibility -eq 'Visible') { Build-Guide; Set-GuideStep $script:GuideStep }
     if ($script:State.accounts.Count) { Render-Accounts }
-    Update-MoreLink
+    Update-NavPill $false
     Write-Log "Langue : $code"
 }
 
@@ -2358,17 +2405,14 @@ $ui.GuideNext.Add_Click({
     if (Get-TraySetting) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
     Open-Dialog $null
 })
-$ui.BtnGuide.Add_Click({ Show-Guide $false })
+# Barre d'onglets
+$ui.NavAccounts.Add_Click({ Set-View 'ViewAccounts'; Render-Accounts })
+$ui.NavSettings.Add_Click({ Set-View 'ViewSettings' })
+$ui.NavNotes.Add_Click({ Show-Notes })
+$ui.NavGuide.Add_Click({ if ($ui.ViewOnboard.Visibility -ne 'Visible') { Show-Guide $false } })
+$ui.NavTabs.Add_SizeChanged({ Update-NavPill $false })
 $ui.BtnVersion.Add_Click({ Show-Notes })
 $ui.BtnAllNotes.Add_Click({ Show-Notes })
-$ui.NotesBack.Add_Click({ Set-View 'ViewAccounts'; Render-Accounts })
-
-# Reglages moins utilises : replies par defaut
-function Update-MoreLink { $ui.BtnMore.Content = $(if ($ui.MoreSettings.Visibility -eq 'Visible') { T 'set.less' } else { T 'set.more' }) }
-$ui.BtnMore.Add_Click({
-    $ui.MoreSettings.Visibility = $(if ($ui.MoreSettings.Visibility -eq 'Visible') { 'Collapsed' } else { 'Visible' })
-    Update-MoreLink
-})
 
 # Choix de la langue : menu sous le bouton
 $ui.BtnLang.Add_Click({ param($s, $e)
@@ -2410,6 +2454,7 @@ $Window.Add_KeyDown({ param($s, $e)
     if ($e.Key -eq 'Escape') {
         if ($ui.Confirm.Visibility -eq 'Visible') { $ui.Confirm.Visibility = 'Collapsed' }
         elseif ($ui.Dialog.Visibility -eq 'Visible') { $ui.Dialog.Visibility = 'Collapsed' }
+        elseif ($ui.ViewAccounts.Visibility -ne 'Visible' -and $ui.NavBar.Visibility -eq 'Visible') { Set-View 'ViewAccounts'; Render-Accounts }
         else { $Window.Close() }
     }
     if ($e.Key -eq 'Return' -and $ui.Dialog.Visibility -eq 'Visible') { $ui.DlgOk.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
@@ -2509,7 +2554,6 @@ function Start-BackupCleanup {
 }
 
 if ($script:State.accounts.Count -eq 0) { Show-Guide $true } else { Set-View 'ViewAccounts'; Render-Accounts }
-Update-MoreLink
 Start-UpdateCheck
 Start-BackupCleanup
 $stateTimer.Start()
@@ -2545,7 +2589,10 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
     $Window.WindowStartupLocation = 'Manual'; $Window.Left = -30000; $Window.Top = -30000; $Window.ShowInTaskbar = $false
     $Window.Add_ContentRendered({
         function Save-Snap([string]$name) {
-            [System.Windows.Forms.Application]::DoEvents(); $Window.UpdateLayout()
+            # laisse finir les animations du XAML (interrupteurs) avant la capture
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            while ($sw.ElapsedMilliseconds -lt 300) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
+            $Window.UpdateLayout()
             $c = $Window.Content
             $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$c.ActualWidth, [int]$c.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
             $bmp.Render($c)
@@ -2557,7 +2604,8 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
         try {
             if ($script:State.accounts.Count) {
                 Save-Snap 'comptes'
-                $ui.MoreSettings.Visibility = 'Visible'; Update-MoreLink; Save-Snap 'reglages'
+                Set-View 'ViewSettings'; Save-Snap 'reglages'
+                $ui.ViewSettings.Children[1].ScrollToEnd(); Save-Snap 'reglages2'; Set-View 'ViewAccounts'
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
                 Open-Dialog @($script:State.accounts)[1]; Save-Snap 'modifier'; $ui.Dialog.Visibility = 'Collapsed'
