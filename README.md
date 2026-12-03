@@ -35,8 +35,8 @@ Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais 
 
 - **Tout reste sur ton PC.** Les sessions de chaque compte sont rangées dans ton dossier Windows (`%LOCALAPPDATA%\ClaudeSwitch`), protégées comme les données de Claude lui-même. L'app ne voit jamais ton mot de passe : tu te connectes dans Claude, pas dans Claude Switch.
 - **Aucune donnée envoyée.** Pas de statistiques, pas de compte, pas de serveur. La seule connexion à Internet est la vérification des mises à jour : l'app demande à GitHub la dernière version de ce dépôt. Elle se coupe dans **Plus de réglages → Vérifier les mises à jour**.
-- **Mises à jour.** Elles ne s'installent que si tu cliques sur **Mettre à jour**, et seulement si les tests automatiques du dépôt sont passés.
-- **Historique de Claude Code.** Par défaut, chaque compte a son propre historique (conversations, mémoire). L'option **Historique Claude Code commun** le partage entre tous les comptes : pratique avec plusieurs comptes perso, à éviter si tu as un compte pro et un compte perso, pour qu'une conversation pro ne soit jamais reprise avec le compte perso.
+- **Mises à jour signées.** Elles ne s'installent que si tu cliques sur **Mettre à jour**, si les tests automatiques du dépôt sont passés, et si la version est **signée par l'auteur** : `update.json` porte une signature (`update.sig`) et l'empreinte de chaque fichier. La clé qui signe reste sur le PC de l'auteur, jamais sur GitHub : même un compte GitHub piraté ne peut pas faire installer autre chose. Un fichier modifié en route est refusé avant d'être lancé.
+- **Historique de Claude Code.** Par défaut, chaque compte a son propre historique (conversations, mémoire). Dans **··· → Modifier**, tu choisis avec quels comptes le partager ; l'option **Historique Claude Code commun** le partage entre tous. À éviter entre un compte pro et un compte perso, pour qu'une conversation pro ne soit jamais reprise avec le compte perso.
 - **Retirer un compte** range sa session dans `%LOCALAPPDATA%\ClaudeSwitch\backups`, supprimée automatiquement au bout de 30 jours. Pour tout effacer tout de suite, supprime ce dossier.
 
 ### En entreprise
@@ -51,6 +51,14 @@ Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais 
 - Chaque compte garde sa connexion et ses conversations locales. Les réglages de Claude Code (settings.json, CLAUDE.md, commandes, agents, skills) sont communs à tous les comptes.
 - En cas de souci, les sessions mises de côté sont dans `%LOCALAPPDATA%\ClaudeSwitch\backups` (gardées 30 jours).
 - **Désinstaller.cmd** retire les raccourcis et l'icône.
+
+### Publier une version (auteur)
+
+1. Monter `version`, `notes` et ajouter l'entrée dans `history` de `update.json` (toutes les langues).
+2. `powershell -ExecutionPolicy Bypass -File outils\Sign-Release.ps1` : remplit les empreintes et écrit `update.sig`. À refaire après toute modification d'un fichier de l'app.
+3. `tests\Test-ClaudeSwitch.ps1` doit passer (il vérifie la signature), puis commit et push.
+
+Les clés sont dans `%USERPROFILE%\.claudeswitch-cles` (création : `-NewKeys`). La clé principale est chiffrée par Windows et ne marche que sur ce PC. La clé de secours (`secours.xml`) se garde hors du PC ; si la principale est perdue : `Sign-Release.ps1 -Secours -SecoursFile <chemin>`.
 
 ---
 

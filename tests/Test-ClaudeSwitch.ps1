@@ -286,6 +286,37 @@ try {
     Check 'aucune jonction dans la sauvegarde' (@(Get-ChildItem (Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*')[0].FullName -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -eq 0)
     Set-ShareHistory $false
 
+    Write-Host 'Signature des mises a jour'
+    $kTest = New-Object Security.Cryptography.RSACryptoServiceProvider(2048); $kOther = New-Object Security.Cryptography.RSACryptoServiceProvider(2048)
+    $pubTest = @($kTest.ToXmlString($false))
+    $json = [Text.Encoding]::UTF8.GetBytes('{ "version": "9.9.9", "files": [] }')
+    $sigOk = [Convert]::ToBase64String($kTest.SignData($json, 'SHA256'))
+    Check 'signature valide acceptee' (Test-UpdateSignature $json $sigOk $pubTest)
+    $evil = [byte[]]$json.Clone(); $evil[5] = $evil[5] -bxor 1
+    Check 'update.json modifie : refuse' (-not (Test-UpdateSignature $evil $sigOk $pubTest))
+    Check 'signee avec une autre cle : refuse' (-not (Test-UpdateSignature $json ([Convert]::ToBase64String($kOther.SignData($json, 'SHA256'))) $pubTest))
+    Check 'pas de signature : refuse' (-not (Test-UpdateSignature $json '' $pubTest) -and -not (Test-UpdateSignature $json 'pas du base64 !' $pubTest))
+    Check 'cle de secours acceptee aussi' (Test-UpdateSignature $json $sigOk @($kOther.ToXmlString($false), $pubTest[0]))
+    $kTest.Dispose(); $kOther.Dispose()
+    $repoDir = Join-Path $PSScriptRoot '..'
+    $realJson = [IO.File]::ReadAllBytes((Join-Path $repoDir 'update.json'))
+    $realSig = $(if (Test-Path (Join-Path $repoDir 'update.sig')) { [IO.File]::ReadAllText((Join-Path $repoDir 'update.sig')) } else { '' })
+    Check 'cette version est signee (outils\Sign-Release.ps1)' (Test-UpdateSignature $realJson $realSig)
+    $realManifest = ConvertFrom-ManifestBytes $realJson
+    Check 'fichiers identiques a la version signee' ((Throws { Test-UpdateHashes $repoDir $realManifest }) -eq '')
+    Check 'update.sig n''est pas installe avec l''app' (@($realManifest.files) -notcontains 'update.sig')
+    $pkg = Join-Path $tmp 'paquet'; New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+    foreach ($f in @($realManifest.files)) { Copy-Item (Join-Path $repoDir $f) $pkg }
+    Add-Content (Join-Path $pkg 'ClaudeSwitch.ps1') '# ajout pirate'
+    Check 'fichier modifie : refuse' ((Throws { Test-UpdateHashes $pkg $realManifest }) -like '*ClaudeSwitch.ps1*signée*')
+    Copy-Item (Join-Path $repoDir 'ClaudeSwitch.ps1') $pkg -Force
+    $noHash = ConvertFrom-ManifestBytes $realJson; $noHash.files = @($noHash.files) + 'Nouveau.ps1'
+    Set-Content (Join-Path $pkg 'Nouveau.ps1') 'x'
+    Check 'fichier sans empreinte : refuse' ((Throws { Test-UpdateHashes $pkg $noHash }) -like '*Nouveau.ps1*pas signé*')
+    $src = Get-Content (Join-Path $repoDir 'ClaudeSwitch.ps1') -Raw
+    $inst = $src.Substring($src.IndexOf('function Install-Update'))
+    Check 'empreintes verifiees avant d''executer la nouvelle version' ($inst.IndexOf('Test-UpdateHashes $tmp') -gt 0 -and $inst.IndexOf('Test-UpdateHashes $tmp') -lt $inst.IndexOf('Test-UpdateFiles $tmp'))
+
     Write-Host 'Notes de patch'
     $localManifest = [pscustomobject]@{ history = @(
         [pscustomobject]@{ version = '1.10.0'; date = '2026-12-05'; notes = [pscustomobject]@{ fr = 'dix'; en = 'ten' } },

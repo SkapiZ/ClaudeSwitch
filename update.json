@@ -1,6 +1,18 @@
 {
-    "version": "1.7.0",
-    "notes": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
+    "version": "1.8.0",
+    "notes": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
+    "sha256": {
+        "ClaudeSwitch.ps1": "C8C4C4FDE2BD8C725801D92E8770718D78C81F014C0EA6972BE11196656803E0",
+        "ClaudeSwitch.xaml": "C9E97CC27D92F743C44A04AEFFB48055BDA84B6ABD52785B35D19D35F021738B",
+        "ClaudeSwitch.lang.json": "31392D074DC02C1FDC6F5FBE3EEE4FA85E5F130CCFA50B3630BC95EEED76A585",
+        "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
+        "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
+        "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
+        "Rollback.ps1": "431348117A739FF852178808D9E8CDE01CAB36BF1B01EA8B45EBFD20D5029E87",
+        "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
+        "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
+        "LISEZMOI.txt": "C657183F77E75FB225BA32C268A79904CCDBDA4DCF287A05BA2104E5933B11E3"
+    },
     "files": [
         "ClaudeSwitch.ps1",
         "ClaudeSwitch.xaml",
@@ -15,16 +27,30 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
-        "en": "Claude Code history shared only between the accounts you choose (\"···\" then Edit). \"Patch notes\" tab (click the version number), with a summary of every version you missed. Faster startup and account switching. Clearer guide about shortcuts.",
-        "es": "Historial de Claude Code compartido solo entre las cuentas que elijas («···» y luego Modificar). Pestaña «Notas de versión» (clic en el número de versión), con un resumen de todas las versiones que te perdiste. Apertura y cambio de cuenta más rápidos. Guía más clara sobre los atajos.",
-        "de": "Claude-Code-Verlauf nur zwischen den gewählten Konten geteilt („···“, dann Bearbeiten). Tab „Versionshinweise“ (Klick auf die Versionsnummer) mit einer Zusammenfassung aller verpassten Versionen. Schnellerer Start und Kontowechsel. Klarere Anleitung zu den Tastenkürzeln.",
-        "pt": "Histórico do Claude Code partilhado só entre as contas que escolheres («···» e depois Editar). Separador «Notas de versão» (clique no número da versão), com um resumo de todas as versões que perdeste. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
-        "pt-BR": "Histórico do Claude Code compartilhado só entre as contas que você escolher (\"···\" e depois Editar). Aba \"Notas de versão\" (clique no número da versão), com um resumo de todas as versões que você perdeu. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
-        "it": "Cronologia di Claude Code condivisa solo tra gli account scelti («···» poi Modifica). Scheda «Note di rilascio» (clic sul numero di versione), con un riepilogo di tutte le versioni perse. Avvio e cambio account più rapidi. Guida più chiara sulle scorciatoie.",
-        "nl": "Claude Code-geschiedenis alleen gedeeld tussen de accounts die je kiest (\"···\" en dan Bewerken). Tabblad \"Release-opmerkingen\" (klik op het versienummer), met een samenvatting van alle gemiste versies. Sneller opstarten en wisselen van account. Duidelijkere uitleg over sneltoetsen."
+        "fr": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
+        "en": "Signed updates: the app now only installs a version signed by its author, and checks every file before using it. Even with the GitHub account hacked, nobody can get anything else installed.",
+        "es": "Actualizaciones firmadas: la app solo instala una versión firmada por su autor y comprueba cada archivo antes de usarlo. Aunque pirateen la cuenta de GitHub, nadie puede hacer instalar otra cosa.",
+        "de": "Signierte Updates: Die App installiert nur noch eine vom Autor signierte Version und prüft jede Datei vor der Verwendung. Selbst mit gehacktem GitHub-Konto kann niemand etwas anderes installieren lassen.",
+        "pt": "Atualizações assinadas: a app só instala uma versão assinada pelo autor e verifica cada ficheiro antes de o usar. Mesmo com a conta do GitHub pirateada, ninguém consegue instalar outra coisa.",
+        "pt-BR": "Atualizações assinadas: o app só instala uma versão assinada pelo autor e verifica cada arquivo antes de usá-lo. Mesmo com a conta do GitHub invadida, ninguém consegue instalar outra coisa.",
+        "it": "Aggiornamenti firmati: l'app installa solo una versione firmata dal suo autore e verifica ogni file prima di usarlo. Anche con l'account GitHub violato, nessuno può far installare altro.",
+        "nl": "Ondertekende updates: de app installeert alleen nog een versie die door de maker is ondertekend en controleert elk bestand vóór gebruik. Zelfs met een gehackt GitHub-account kan niemand iets anders laten installeren."
     },
     "history": [
+        {
+            "version": "1.8.0",
+            "date": "2026-12-03",
+            "notes": {
+                "fr": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
+                "en": "Signed updates: the app now only installs a version signed by its author, and checks every file before using it. Even with the GitHub account hacked, nobody can get anything else installed.",
+                "es": "Actualizaciones firmadas: la app solo instala una versión firmada por su autor y comprueba cada archivo antes de usarlo. Aunque pirateen la cuenta de GitHub, nadie puede hacer instalar otra cosa.",
+                "de": "Signierte Updates: Die App installiert nur noch eine vom Autor signierte Version und prüft jede Datei vor der Verwendung. Selbst mit gehacktem GitHub-Konto kann niemand etwas anderes installieren lassen.",
+                "pt": "Atualizações assinadas: a app só instala uma versão assinada pelo autor e verifica cada ficheiro antes de o usar. Mesmo com a conta do GitHub pirateada, ninguém consegue instalar outra coisa.",
+                "pt-BR": "Atualizações assinadas: o app só instala uma versão assinada pelo autor e verifica cada arquivo antes de usá-lo. Mesmo com a conta do GitHub invadida, ninguém consegue instalar outra coisa.",
+                "it": "Aggiornamenti firmati: l'app installa solo una versione firmata dal suo autore e verifica ogni file prima di usarlo. Anche con l'account GitHub violato, nessuno può far installare altro.",
+                "nl": "Ondertekende updates: de app installeert alleen nog een versie die door de maker is ondertekend en controleert elk bestand vóór gebruik. Zelfs met een gehackt GitHub-account kan niemand iets anders laten installeren."
+            }
+        },
         {
             "version": "1.7.0",
             "date": "2026-12-03",

@@ -947,6 +947,47 @@ function Format-NoteDate([string]$d) {
     try { return ([datetime]::ParseExact($d, 'yyyy-MM-dd', $null)).ToString('d MMMM yyyy', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) } catch { return $d }
 }
 
+# ---------------------------------------------------------------------
+#  Signature des mises a jour
+# ---------------------------------------------------------------------
+# Une mise a jour n'est installee que si :
+#  1. update.json est signe (update.sig) par une de ces cles. Leur partie privee reste sur le PC de
+#     l'auteur (outils\Sign-Release.ps1), jamais sur GitHub : un compte GitHub pirate ne suffit pas.
+#  2. chaque fichier telecharge a exactement l'empreinte SHA-256 notee dans ce update.json signe.
+# Ces verifications passent AVANT que le moindre fichier telecharge soit execute.
+# Cles : principale (chiffree par Windows sur le PC de l'auteur), secours (gardee hors du PC).
+$UpdateKeys = @(
+    '<RSAKeyValue><Modulus>4cVw/lw0uYHnyI3XP1rD7gOOUXCmZIf2g6JtzFlyIQGMyZ3rdJAp2Ye/nczUK8hybM3aUbD16q2gZza5lhoivoR1wKE45/2bBr0a+R1czssLomWqSHqBkaYVfXxMAxx6uy2EVD/yJOQBj+0TBK74IuYjwR+TERDzooxmiBDQc+5DZO3yvxxoLV13xG0D5qm+R/PITZ8UBZMbWfP/zfIHABM5gVReSav/+3mVjOMi5m2QfFC3T5OOOpR+QVJRdPbH+mMJ3fvXcLxltnpsY9iILs/Am0siXwe5qZ0fODpTOhRL/GdtO+tPrmzLiAVNhuWyoH/7eMLdHGLrUgzSRAzxL8EiuCxdNhT0v3+v3aN+1ZZ0AlY4bA58OgnPphTxPKmMzNCpATA5M1GtKzM0riXJ6Kq4bqvfuAW0hw0cvbrpCZ4oWpOhKW+BmgocvLw/fi2hHOeXJfu7Bn7HHjUXNRYE6FYRnUjock7kpHlcEU5k+oAzE7nDTXQMAJw83gg9HYM9</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>',
+    '<RSAKeyValue><Modulus>zrrBEPxGKX446v1nMISWPVI+5sU1F4YRdKhpY/MMsD+7Fbqf6AI/fCe1bGJ7DAI29sHX2inKVOozLMYG69OyYr5/aSkL0TkbvTrmfy9TB3h2z3Ag2a8xh7e2741vIutfNXE+4i5TXeaDZpmDQMSH+NtHhyS4yaPjQfO2s9PpGWO1DmOhyKa/QxOX1lYeZMJVaheAQlUaqU29cEA0Nf68pOeQrHQwCRn+ilnu+Z6kEp95ZNJJA5B3Hku/AI2UVirsteZW3xdH0edZTCWNAD5U7J9rPv4pu+u0bxBcVRpwBrobjvWupA7LYU5cNM6A1MK9JRJe3LS68qh4pxgBW88jj+4AK1l3578A2j5Nsf6nOrWYSSJjtW7ZiUTW14PiwStDhkMKLUuJC/1A3fo7Keuy33vhout+CoqnTGcB3l8IlhDqwp1k+rVDHG/b6xlVX8aW6wN8C4X3+bXVgydJofDdzNz/kl5ENukskUKD9e6h0KmGNXRoyTn/S0B/F9OvU1Pt</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
+)
+
+function Test-UpdateSignature([byte[]]$data, [string]$sigText, [string[]]$keys = $UpdateKeys) {
+    if (-not $data -or -not $sigText) { return $false }
+    try { $sig = [Convert]::FromBase64String($sigText.Trim()) } catch { return $false }
+    foreach ($k in $keys) {
+        $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
+        try { $rsa.FromXmlString($k); if ($rsa.VerifyData($data, 'SHA256', $sig)) { return $true } } catch {} finally { $rsa.Dispose() }
+    }
+    return $false
+}
+
+# update.json telecharge (octets bruts) -> objet ; le BOM eventuel est ignore
+function ConvertFrom-ManifestBytes([byte[]]$data) {
+    $skip = $(if ($data.Length -ge 3 -and $data[0] -eq 0xEF -and $data[1] -eq 0xBB -and $data[2] -eq 0xBF) { 3 } else { 0 })
+    return ([Text.Encoding]::UTF8.GetString($data, $skip, $data.Length - $skip) | ConvertFrom-Json)
+}
+
+# Chaque fichier de $dir doit avoir l'empreinte notee dans le update.json signe
+function Test-UpdateHashes([string]$dir, $manifest) {
+    foreach ($f in @($manifest.files)) {
+        if ($f -eq 'update.json') { continue }
+        $want = $(if ($manifest.sha256) { [string]$manifest.sha256.$f } else { '' })
+        if (-not $want) { throw (T 'update.unsigned' $f) }
+        $p = Join-Path $dir $f
+        if (-not (Test-Path $p) -or (Get-FileHash $p -Algorithm SHA256).Hash -ne $want.ToUpperInvariant()) { throw (T 'update.tampered' $f) }
+    }
+}
+
 if ($LoadOnly) { return }
 
 # ---------------------------------------------------------------------
@@ -1484,7 +1525,7 @@ function Start-UpdateCheck {
                 }
             }
             # Si l'API ne repond pas (hors ligne, limite atteinte), on se rabat sur la branche
-            try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
+            try { $script:UpdTask = $script:Http.GetByteArrayAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
             return
         }
         if ($script:UpdStep -eq 'checks') {
@@ -1497,16 +1538,28 @@ function Start-UpdateCheck {
                 } catch {}
             }
             $script:UpdStep = 'json'
-            try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
+            try { $script:UpdTask = $script:Http.GetByteArrayAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
+            return
+        }
+        if ($script:UpdStep -eq 'json') {
+            if ($script:UpdTask.Status -ne 'RanToCompletion') { $s.Stop(); Write-Log "Verification de mise a jour impossible (hors ligne ?)"; return }
+            $script:UpdJson = [byte[]]$script:UpdTask.Result
+            $script:UpdStep = 'sig'
+            try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.sig')) } catch { $s.Stop() }
             return
         }
         $s.Stop()
-        if ($script:UpdTask.Status -ne 'RanToCompletion') { Write-Log "Verification de mise a jour impossible (hors ligne ?)"; return }
         try {
-            $r = $script:UpdTask.Result | ConvertFrom-Json
+            $r = ConvertFrom-ManifestBytes $script:UpdJson
+            if ([version]$r.version -le [version]$AppVersion) { return }
+            # Signature absente ou fausse : la version n'est meme pas proposee
+            $sigText = $(if ($script:UpdTask.Status -eq 'RanToCompletion') { [string]$script:UpdTask.Result } else { '' })
+            if (-not (Test-UpdateSignature $script:UpdJson $sigText)) { Write-Log "Mise a jour v$($r.version) ignoree : signature absente ou invalide"; return }
+            $script:RemoteSig = $sigText
             if ([string]$r.version -eq (Get-SkippedVersion)) { return }
             if ([version]$r.version -gt [version]$AppVersion) {
                 $script:Remote = $r
+                $script:RemoteJson = $script:UpdJson
                 $script:WhatsNew = $false
                 $ui.BtnUpdate.Content = T 'update.install'
                 $ui.UpdateText.Text = T 'update.available.v' $r.version
@@ -1530,12 +1583,17 @@ function Install-Update {
         $files = @($r.files)
         foreach ($f in $files) {
             if ($f -match '[\\/:]' -or $f -like '*..*') { throw (T 'update.badname' $f) }
+            # update.json : exactement celui dont la signature a ete verifiee
+            if ($f -eq 'update.json') { [IO.File]::WriteAllBytes((Join-Path $tmp $f), $script:RemoteJson); continue }
             $t = $script:Http.GetByteArrayAsync((Get-UpdateUrl $f))
             while (-not $t.IsCompleted) { Wait-Pump 100 }
             if ($t.Status -ne 'RanToCompletion') { throw (T 'update.dlfail' $f) }
             [IO.File]::WriteAllBytes((Join-Path $tmp $f), $t.Result)
         }
         Show-Busy (T 'update.checking')
+        # Empreintes d'abord : aucun fichier n'est lance (Test-UpdateFiles le fait) avant d'etre verifie
+        if (-not (Test-UpdateSignature $script:RemoteJson ([string]$script:RemoteSig))) { throw (T 'update.unsigned' 'update.json') }
+        Test-UpdateHashes $tmp $r
         Test-UpdateFiles $tmp
 
         # Surveillant du premier demarrage : copie hors du dossier de l'app (celle de la version
