@@ -22,9 +22,8 @@ try {
     $all = [IO.File]::ReadAllText((Join-Path $src 'ClaudeSwitch.lang.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
     $code = ''
     try { $code = [string]([IO.File]::ReadAllText((Join-Path $env:LOCALAPPDATA 'ClaudeSwitch\state.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).settings.language } catch {}
-    if (-not $code) { $code = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName }
-    $L = $all.$code
-    if (-not $L) { $L = $all.en }
+    $cul = [Globalization.CultureInfo]::CurrentUICulture
+    foreach ($c in $code, $cul.Name, $cul.TwoLetterISOLanguageName, 'en') { if ($c -and $all.$c) { $L = $all.$c; break } }
 } catch {}
 function Tx([string]$key, [string]$fallback) { if ($L -and $L.$key) { [string]$L.$key } else { $fallback } }
 

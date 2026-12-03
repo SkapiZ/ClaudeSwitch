@@ -27,7 +27,9 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 - Si Claude est ouvert, l'app demande confirmation avant de le fermer (désactivable).
 - **Plus de réglages** : historique Claude Code commun, raccourci clavier, langue, vérification des mises à jour.
 
-Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Pour en ajouter une, il suffit d'ajouter un bloc dans `ClaudeSwitch.lang.json`.
+Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais du Portugal et du Brésil, italien, néerlandais. L'app prend la langue de Windows.
+
+**Une langue manque ?** Dépose un fichier `.json` dans `%LOCALAPPDATA%\ClaudeSwitch\langs`, au même format que `ClaudeSwitch.lang.json` (un bloc par langue, par exemple `"pl": { "lang.name": "Polski", ... }`). L'app le charge au démarrage, sans connexion. Les textes non traduits s'affichent en anglais. Le même fichier peut aussi corriger quelques textes d'une langue existante.
 
 ## Confidentialité
 
@@ -56,7 +58,7 @@ Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais,
 
 Several Claude accounts on the same Windows PC, without ever signing out. Click an account: the Claude app (and Claude Code) switch to it.
 
-**Install:** [download the zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip), extract it, double-click **Installer.cmd**. A first-run guide lets you pick your language (English, French, Spanish, German, Portuguese, Italian, Dutch) and explains everything.
+**Install:** [download the zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip), extract it, double-click **Installer.cmd**. A first-run guide lets you pick your language (English, French, Spanish, German, Portuguese from Portugal and Brazil, Italian, Dutch; a missing language can be added with a `.json` pack in `%LOCALAPPDATA%\ClaudeSwitch\langs`) and explains everything.
 
 **Privacy:** everything stays on your PC (`%LOCALAPPDATA%\ClaudeSwitch`). No telemetry, no server, no account. The only network call checks GitHub for a new version, and you can turn it off. Updates install only when you click **Update**. Claude Code history is per account by default; sharing it across accounts is optional. Avoid it if you mix personal and work accounts. Removed accounts go to a backup folder that is cleared after 30 days.
 

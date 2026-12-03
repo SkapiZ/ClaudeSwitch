@@ -52,7 +52,7 @@ try {
         Check "langue $l : memes cles que le francais" ($missing.Count -eq 0) ($missing -join ', ')
         $bad = @($frKeys | Where-Object { (([regex]::Matches($all.fr.$_, '\{\d\}') | ForEach-Object Value | Sort-Object -Unique) -join '') -ne (([regex]::Matches([string]$all.$l.$_, '\{\d\}') | ForEach-Object Value | Sort-Object -Unique) -join '') })
         Check "langue $l : memes {0} {1} que le francais" ($bad.Count -eq 0) ($bad -join ', ')
-        Check "langue $l : drapeau valide" ([string]$all.$l.'lang.flag' -match '^(uk|[vh]:#[0-9A-Fa-f]{6}(\*\d+)?(,#[0-9A-Fa-f]{6}(\*\d+)?)+)$')
+        Check "langue $l : drapeau valide" ([string]$all.$l.'lang.flag' -match '^(uk|br|[vh]:#[0-9A-Fa-f]{6}(\*\d+)?(,#[0-9A-Fa-f]{6}(\*\d+)?)+)$')
     }
     $xamlKeys = @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.xaml') -Raw -Encoding UTF8), '@@([\w.]+)@@') | ForEach-Object { $_.Groups[1].Value })
     $unknown = @($xamlKeys | Where-Object { $frKeys -notcontains $_ })
@@ -64,8 +64,20 @@ try {
     Check 'texte avec argument' ((T 'sw.done' 'Bob') -eq "C'est bon, tu es sur Bob")
     Check 'cle inconnue : la cle s''affiche' ((T 'pas.une.cle') -eq 'pas.une.cle')
     $env:CLAUDESWITCH_LANG = 'xx'; Set-Lang
-    Check 'langue inconnue : anglais' ($script:Lang -eq 'en' -and (T 'sw.done' 'Bob') -eq "Done, you're on Bob")
+    $cul = [Globalization.CultureInfo]::CurrentUICulture
+    $expected = @($cul.Name, $cul.TwoLetterISOLanguageName, 'en' | Where-Object { $script:Langs.Contains($_) })[0]
+    Check 'langue inconnue : langue de Windows, sinon anglais' ($script:Lang -eq $expected)
+    $env:CLAUDESWITCH_LANG = 'pt-BR'; Set-Lang
+    Check 'portugais du Bresil distinct du Portugal' ($script:Lang -eq 'pt-BR' -and (T 'sw.done' 'Bob') -ne ($script:Langs['pt']['sw.done'] -f 'Bob'))
+    New-Item -ItemType Directory -Force -Path $LangPacks | Out-Null
+    [IO.File]::WriteAllText((Join-Path $LangPacks 'eo.json'), '{ "eo": { "lang.name": "Esperanto", "sw.done": "Farite, vi estas ĉe {0}" }, "fr": { "card.active": "EN COURS" } }', (New-Object Text.UTF8Encoding($false)))
+    Import-Langs
+    $env:CLAUDESWITCH_LANG = 'eo'; Set-Lang
+    Check 'pack de langue : nouvelle langue' ($script:Lang -eq 'eo' -and (T 'sw.done' 'Bob') -eq 'Farite, vi estas ĉe Bob')
+    Check 'pack de langue : texte manquant en anglais' ((T 'sw.busy') -eq $script:Langs['en']['sw.busy'])
     $env:CLAUDESWITCH_LANG = 'fr'; Set-Lang
+    Check 'pack de langue : corrige un texte existant' ((T 'card.active') -eq 'EN COURS' -and (T 'card.edit') -like 'Modifier*')
+    Remove-Item (Join-Path $LangPacks 'eo.json'); Import-Langs; Set-Lang
 
     Write-Host 'Comptes et premiere bascule'
     New-Session $live 'uuid-A'

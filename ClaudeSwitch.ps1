@@ -161,26 +161,39 @@ $script:State = Read-State
 if (Test-Path $StateFile) { $script:StateStamp = (Get-Item $StateFile).LastWriteTimeUtc }
 
 # ---------------------------------------------------------------------
-#  Langues : ClaudeSwitch.lang.json = { "fr": { cle: texte }, "en": {...}, ... }
-#  Langue des reglages, sinon celle de Windows, sinon l'anglais.
+#  Langues : ClaudeSwitch.lang.json = { "fr": { cle: texte }, "pt-BR": {...}, ... }
+#  Langue des reglages, sinon celle de Windows (pt-BR, puis pt), sinon l'anglais.
 #  Ajouter une langue = ajouter un bloc dans ce fichier, rien d'autre.
+#  Packs de langue : tout fichier .json de %LOCALAPPDATA%\ClaudeSwitch\langs (meme format)
+#  ajoute une langue ou corrige des textes, sans mise a jour ni connexion. Un texte absent
+#  d'une langue s'affiche en anglais.
 # ---------------------------------------------------------------------
 $LangFile = Join-Path $AppDir 'ClaudeSwitch.lang.json'
-$script:Langs = [ordered]@{}
-try {
-    $j = [IO.File]::ReadAllText($LangFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
-    foreach ($p in $j.PSObject.Properties) {
-        $h = @{}
-        foreach ($q in $p.Value.PSObject.Properties) { $h[$q.Name] = [string]$q.Value }
-        $script:Langs[$p.Name] = $h
+$LangPacks = Join-Path $Root 'langs'
+function Import-Langs {
+    $script:Langs = [ordered]@{}
+    $files = @($LangFile) + @(Get-ChildItem $LangPacks -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object FullName)
+    foreach ($f in $files) {
+        try {
+            $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($p in $j.PSObject.Properties) {
+                if ($p.Name -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$') { continue }
+                if (-not $script:Langs.Contains($p.Name)) { $script:Langs[$p.Name] = @{} }
+                foreach ($q in $p.Value.PSObject.Properties) { $script:Langs[$p.Name][$q.Name] = [string]$q.Value }
+            }
+        } catch { Write-Log "Fichier de langue illisible : $f : $_" }
     }
-} catch { Write-Log "Fichier des langues illisible : $_" }
+    foreach ($code in @($script:Langs.Keys)) { if (-not $script:Langs[$code]['lang.name']) { $script:Langs[$code]['lang.name'] = $code } }
+}
+Import-Langs
 
 function Get-LangCode {
     $want = [string]$env:CLAUDESWITCH_LANG
     if (-not $want) { $want = [string](Get-Setting 'language' '') }
-    if (-not $want) { $want = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName }
-    if ($script:Langs.Contains($want)) { return $want }
+    $cul = [Globalization.CultureInfo]::CurrentUICulture
+    foreach ($c in $want, $cul.Name, $cul.TwoLetterISOLanguageName) {
+        if ($c -and $script:Langs.Contains($c)) { return $c }
+    }
     if ($script:Langs.Contains('en')) { return 'en' }
     return 'fr'
 }
@@ -1098,7 +1111,7 @@ function Brush([string]$hex) { [Windows.Media.BrushConverter]::new().ConvertFrom
 
 # Petit drapeau dessine (Windows n'affiche pas les emojis de drapeaux), decrit par "lang.flag" :
 #   v:#coul1,#coul2*2,...  bandes verticales (*poids facultatif)   h:...  bandes horizontales
-#   uk                     drapeau du Royaume-Uni
+#   uk, br                 drapeaux du Royaume-Uni et du Bresil
 function New-Flag([string]$spec) {
     $w = 20.0; $h = 14.0
     $box = New-Object Windows.Controls.Border
@@ -1124,6 +1137,17 @@ function New-Flag([string]$spec) {
                 [void]$c.Children.Add($r)
             }
         }
+        $box.Child = $c
+    } elseif ($spec -eq 'br') {
+        $c = New-Object Windows.Controls.Canvas
+        $c.Background = Brush '#009C3B'
+        $dia = New-Object Windows.Shapes.Polygon
+        $dia.Points = [Windows.Media.PointCollection]::Parse('10,1.6 18.4,7 10,12.4 1.6,7')
+        $dia.Fill = Brush '#FFDF00'
+        $disc = New-Object Windows.Shapes.Ellipse
+        $disc.Width = 7; $disc.Height = 7; $disc.Fill = Brush '#002776'
+        [Windows.Controls.Canvas]::SetLeft($disc, 6.5); [Windows.Controls.Canvas]::SetTop($disc, 3.5)
+        [void]$c.Children.Add($dia); [void]$c.Children.Add($disc)
         $box.Child = $c
     } elseif ($spec -match '^([vh]):(.+)$') {
         $vertical = ($Matches[1] -eq 'v'); $parts = $Matches[2].Split(',')
