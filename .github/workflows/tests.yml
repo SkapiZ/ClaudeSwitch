@@ -1,0 +1,14 @@
+# Tests automatiques a chaque envoi. L'app ne propose une mise a jour
+# que si les tests de ce commit sont passes.
+name: Tests
+on:
+  push:
+  pull_request:
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests Claude Switch
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-ClaudeSwitch.ps1

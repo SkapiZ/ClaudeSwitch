@@ -14,12 +14,16 @@ Dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton
 PREMIÈRE UTILISATION
 1. L'app te demande quel compte est connecté dans Claude en ce moment : donne-lui un nom.
 2. Ajoute tes autres comptes avec « Ajouter un compte ».
-3. Clique sur un compte : Claude se ferme, puis se rouvre sur ce compte.
+3. Clique sur un compte (ou appuie sur sa touche, 1 à 9) : Claude se ferme, puis se rouvre sur ce compte.
    La première fois, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
+   Après la bascule, l'app vérifie que Claude s'est bien rouvert sur ce compte et te prévient sinon.
 
 CLAUDE CODE
 Si l'option « Basculer aussi Claude Code » est activée, Claude Code (terminal, VS Code)
-suit le même compte. Ferme et rouvre tes terminaux / VS Code après une bascule.
+suit le même compte. Ferme et rouvre tes terminaux / VS Code après une bascule
+(l'app te le rappelle si VS Code est ouvert).
+Tes réglages Claude Code (settings.json, CLAUDE.md, commandes, agents, skills) sont communs
+à tous les comptes : seule la connexion change.
 
 ICÔNE PRÈS DE L'HORLOGE
 Claude Switch met une icône dans la zone de notification (la petite flèche ^ en bas à droite).
@@ -30,11 +34,13 @@ Elle se lance avec Windows ; tu peux la retirer avec l'interrupteur « Icône pr
 MISES À JOUR
 À chaque ouverture, l'app regarde s'il existe une nouvelle version.
 Si oui, un bandeau « Mise à jour disponible » apparaît : un clic et c'est fait.
-L'ancienne version est gardée dans %LOCALAPPDATA%\ClaudeSwitch\backups.
+La nouvelle version est vérifiée avant d'être installée. Si elle ne démarre pas,
+l'ancienne version revient toute seule.
 
 À SAVOIR
 - Ça marche avec l'app Claude pour Windows (version Microsoft Store ou installeur classique).
 - Chaque compte garde sa connexion, ses conversations locales et ses réglages MCP.
-- Rien n'est jamais supprimé : en cas de souci, les sessions vont dans
-  %LOCALAPPDATA%\ClaudeSwitch\backups
+- En cas de souci, les sessions vont dans %LOCALAPPDATA%\ClaudeSwitch\backups
+  (gardées 30 jours, puis supprimées automatiquement).
+- Tes réglages ont une copie de secours (state.json.bak), reprise toute seule si besoin.
 - « Désinstaller.cmd » retire les raccourcis (tes sessions restent sur le disque).

@@ -21,7 +21,8 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 
 - La première fois, l'app demande quel compte est connecté dans Claude : donne-lui un nom.
 - Ajoute tes autres comptes avec **Ajouter un compte**.
-- Pour basculer : clique sur un compte dans la fenêtre, ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
+- Pour basculer : clique sur un compte dans la fenêtre (ou appuie sur sa touche, 1 à 9), ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
+- Après la bascule, l'app vérifie que Claude s'est bien rouvert sur ce compte et te prévient sinon.
 - La première fois sur un nouveau compte, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
 - Si Claude est ouvert, l'app demande confirmation avant de le fermer (désactivable).
 - **Raccourci clavier** (facultatif) : dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton choix. Elle passe au compte suivant depuis n'importe où.
@@ -30,10 +31,13 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 
 L'app vérifie toute seule à chaque ouverture. Quand une nouvelle version existe, un bandeau **Mise à jour disponible** apparaît : un clic et c'est fait.
 
+Une version n'est proposée que si ses tests automatiques sont passés. Elle est vérifiée avant d'être installée, et si elle ne démarre pas, l'ancienne version revient toute seule.
+
 ## À savoir
 
 - Fonctionne avec l'app Claude pour Windows (Microsoft Store ou installeur classique). Windows 10/11, rien d'autre à installer.
-- Chaque compte garde sa connexion, ses conversations locales et ses réglages. Rien n'est jamais supprimé : en cas de souci, tout est dans `%LOCALAPPDATA%\ClaudeSwitch\backups`.
+- Chaque compte garde sa connexion et ses conversations locales. Les réglages de Claude Code (settings.json, CLAUDE.md, commandes, agents, skills) sont communs à tous les comptes.
+- En cas de souci, les sessions mises de côté sont dans `%LOCALAPPDATA%\ClaudeSwitch\backups` (gardées 30 jours).
 - **Désinstaller.cmd** retire les raccourcis et l'icône.
 
 Projet perso, non officiel, sans lien avec Anthropic.

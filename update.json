@@ -1,15 +1,16 @@
 {
-    "version":  "1.4.0",
-    "notes":  "Confirmation avant de fermer Claude, raccourci clavier au choix, compte actif visible sur l\u0027icône, menu sombre, app installée dans AppData (plus dans Téléchargements), bascules plus sûres.",
-    "files":  [
-                  "ClaudeSwitch.ps1",
-                  "ClaudeSwitch.xaml",
-                  "ClaudeSwitch.ico",
-                  "ClaudeSwitch.png",
-                  "Install.ps1",
-                  "Installer.cmd",
-                  "Désinstaller.cmd",
-                  "LISEZMOI.txt",
-                  "update.json"
-              ]
+    "version": "1.5.0",
+    "notes": "Mises à jour plus sûres (vérifiées avant d'être installées, retour automatique à l'ancienne version si la nouvelle ne démarre pas), copie de secours de tes réglages, vérification après chaque bascule, réglages de Claude Code communs à tous les comptes, touches 1 à 9 pour basculer, ménage des vieilles sauvegardes.",
+    "files": [
+        "ClaudeSwitch.ps1",
+        "ClaudeSwitch.xaml",
+        "ClaudeSwitch.ico",
+        "ClaudeSwitch.png",
+        "Install.ps1",
+        "Rollback.ps1",
+        "Installer.cmd",
+        "Désinstaller.cmd",
+        "LISEZMOI.txt",
+        "update.json"
+    ]
 }

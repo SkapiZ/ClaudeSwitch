@@ -37,10 +37,41 @@ $CodeRoot   = Join-Path $Root 'code'
 $BackupRoot = Join-Path $Root 'backups'
 $AvatarRoot = Join-Path $Root 'avatars'
 $LogFile    = Join-Path $Root 'switch.log'
+$PendingFile = Join-Path $Root 'update-pending.json'   # mise a jour pas encore confirmee (voir Rollback.ps1)
+$SkipFile    = Join-Path $Root 'update-skip.txt'       # version qui n'a pas demarre : plus proposee
 $CodeHome   = Join-Path $env:USERPROFILE '.claude'
+$PsExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $Palette    = @('#FF8CC8', '#8CEBD7', '#B79CFF', '#FFB38A', '#8CC8FF', '#F5E08A')
 
 foreach ($d in $Root, $DeskStash, $CodeRoot, $BackupRoot, $AvatarRoot) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+
+# Menage des sauvegardes : tout ce qui a plus de $Days jours (date lue dans le nom), sauf les
+# 2 dernieres versions de l'app. Les dossiers update-* abandonnes sont retires apres un jour.
+# Renvoie la place encore occupee (octets). Tourne en arriere-plan depuis la fenetre.
+$CleanupScript = {
+    param([string]$backupRoot, [string]$root, [int]$days)
+    function Get-NameDate([string]$n) {
+        if ($n -match '(\d{8}-\d{6})(\.\w+)?$') { return [datetime]::ParseExact($Matches[1], 'yyyyMMdd-HHmmss', $null) }
+        return $null
+    }
+    function Remove-Safe([string]$p) {
+        # rmdir ne suit pas les jonctions : seul le contenu de la sauvegarde est supprime
+        if (Test-Path $p -PathType Container) { cmd.exe /c rmdir /s /q "`"$p`"" 2>$null | Out-Null } else { Remove-Item $p -Force -ErrorAction SilentlyContinue }
+    }
+    $limit = (Get-Date).AddDays(-$days)
+    $items = @(Get-ChildItem $backupRoot -Force -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ Item = $_; Date = (Get-NameDate $_.Name) } } | Where-Object { $_.Date })
+    $keep = @($items | Where-Object { $_.Item.Name -like 'app-v*' } | Sort-Object Date -Descending | Select-Object -First 2 | ForEach-Object { $_.Item.FullName })
+    $removed = 0
+    foreach ($i in $items) {
+        if ($i.Date -lt $limit -and $keep -notcontains $i.Item.FullName) { Remove-Safe $i.Item.FullName; $removed++ }
+    }
+    foreach ($u in @(Get-ChildItem $root -Directory -Filter 'update-*' -ErrorAction SilentlyContinue)) {
+        $d = Get-NameDate $u.Name
+        if ($d -and $d -lt (Get-Date).AddDays(-1)) { Remove-Safe $u.FullName }
+    }
+    $size = (Get-ChildItem $backupRoot -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    return [pscustomobject]@{ Removed = $removed; Size = [long]$size }
+}
 
 function Write-Log([string]$m) {
     try { Add-Content -Path $LogFile -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {}
@@ -56,20 +87,52 @@ function New-State {
     }
 }
 
+function Stamp { Get-Date -Format 'yyyyMMdd-HHmmss' }
+$StateBak = "$StateFile.bak"
+
+function Read-StateFile([string]$path) {
+    $s = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8) | ConvertFrom-Json
+    if (-not $s -or -not ($s.PSObject.Properties.Name -contains 'accounts') -or -not $s.settings) { throw 'contenu incomplet' }
+    $s.accounts = @($s.accounts | Where-Object { $_ })
+    return $s
+}
+
+# state.json abime (coupure de courant pendant l'ecriture...) : on reprend la copie de secours
+# au lieu de tout oublier, et le fichier abime est garde dans les sauvegardes.
 function Read-State {
-    if (Test-Path $StateFile) {
+    if (-not (Test-Path $StateFile)) {
+        if (Test-Path $StateBak) { try { $s = Read-StateFile $StateBak; Copy-Item $StateBak $StateFile -Force; Write-Log 'state.json absent : copie de secours reprise'; return $s } catch {} }
+        return New-State
+    }
+    try { return Read-StateFile $StateFile } catch { Write-Log "state.json illisible : $_" }
+    # Une autre fenetre est peut-etre en train de l'ecrire : on reessaie une fois
+    Start-Sleep -Milliseconds 300
+    try { return Read-StateFile $StateFile } catch {}
+    try { Copy-Item $StateFile (Join-Path $BackupRoot ('state-illisible-' + (Stamp) + '.json')) -Force } catch {}
+    if (Test-Path $StateBak) {
         try {
-            $s = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
-            $s.accounts = @($s.accounts | Where-Object { $_ })
+            $s = Read-StateFile $StateBak
+            Copy-Item $StateBak $StateFile -Force
+            Write-Log 'state.json illisible : copie de secours reprise'
             return $s
-        } catch { Write-Log "state.json illisible : $_" }
+        } catch { Write-Log "Copie de secours illisible aussi : $_" }
     }
     return New-State
 }
 
+# Ecriture sure : fichier temporaire puis remplacement d'un coup (jamais de fichier a moitie ecrit).
+# L'ancienne version devient la copie de secours state.json.bak.
 function Save-State {
     $json = ConvertTo-Json -InputObject $script:State -Depth 6
-    [IO.File]::WriteAllText($StateFile, $json, (New-Object Text.UTF8Encoding($false)))
+    $tmp = "$StateFile.tmp"
+    [IO.File]::WriteAllText($tmp, $json, (New-Object Text.UTF8Encoding($false)))
+    $done = $false
+    if (Test-Path $StateFile) {
+        for ($i = 0; $i -lt 10 -and -not $done; $i++) {
+            try { [IO.File]::Replace($tmp, $StateFile, $StateBak, $true); $done = $true } catch { Start-Sleep -Milliseconds 50 }
+        }
+    }
+    if (-not $done) { [IO.File]::Copy($tmp, $StateFile, $true); Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
     $script:StateStamp = (Get-Item $StateFile).LastWriteTimeUtc
 }
 
@@ -99,7 +162,6 @@ if (Test-Path $StateFile) { $script:StateStamp = (Get-Item $StateFile).LastWrite
 
 function Get-Acc([string]$id) { $script:State.accounts | Where-Object { $_.id -eq $id } | Select-Object -First 1 }
 function New-Id { 'a' + ([guid]::NewGuid().ToString('N').Substring(0, 8)) }
-function Stamp { Get-Date -Format 'yyyyMMdd-HHmmss' }
 
 # Pompe les messages de la fenetre pendant les attentes (l'UI reste fluide)
 function Wait-Pump([int]$ms) {
@@ -259,22 +321,98 @@ function Switch-Desktop($target, [scriptblock]$Progress) {
     Write-Log "Desktop : $(if ($cur) { $cur.name } else { '?' }) -> $($target.name)"
 
     & $Progress 'Ouverture de Claude…'
+    $since = Get-Date
     Start-Claude $inst
+    & $Progress 'Vérification…'
+    $script:SwitchWarning = Test-SwitchResult $inst $live $target $since
+    if ($script:SwitchWarning) { Write-Log "ATTENTION : $($script:SwitchWarning)" }
+}
+
+# Apres la bascule : Claude s'est-il rouvert, et sur la session qu'on vient de mettre en place ?
+# L'app repose sur le fonctionnement interne de Claude (emplacement des donnees, config.json) :
+# si une mise a jour de Claude le change, on le dit clairement au lieu d'echouer en silence.
+function Test-SwitchResult($inst, [string]$live, $target, [datetime]$since) {
+    $procs = @()
+    for ($i = 0; $i -lt 60; $i++) {   # jusqu'a 15 s
+        $procs = @(Get-ClaudeProcs $inst $live)
+        if ($procs.Count) { break }
+        Wait-Pump 250
+    }
+    if (-not $procs.Count) { return "Claude ne s'est pas rouvert tout seul : ouvre-le à la main." }
+    foreach ($p in $procs) {
+        if ($p.CommandLine -and $p.CommandLine -match '--user-data-dir="?([^"]+?)"?(\s|$)' -and $Matches[1].TrimEnd('\') -ne $live.TrimEnd('\')) {
+            return "Claude utilise un autre dossier de données que prévu : la bascule n'a peut-être pas marché (une mise à jour de Claude a pu changer son fonctionnement)."
+        }
+    }
+    foreach ($c in @($inst.Candidates)) {
+        $ls = Join-Path $c 'Local State'
+        if ($c.TrimEnd('\') -ne $live.TrimEnd('\') -and (Test-Path $ls) -and (Get-Item $ls).LastWriteTime -gt $since) {
+            return "Claude s'est ouvert avec un autre dossier de données que prévu : la bascule n'a peut-être pas marché (une mise à jour de Claude a pu changer son fonctionnement)."
+        }
+    }
+    $u = Get-SessionUuid $live
+    if ($target.uuid -and $u -and $u -ne $target.uuid) { return "Claude s'est ouvert sur un autre compte que $($target.name)." }
+    return $null
 }
 
 # ---------------------------------------------------------------------
 #  Bascule Claude Code (CLAUDE_CONFIG_DIR par compte)
 # ---------------------------------------------------------------------
-function Switch-Code($target) {
-    if ($target.codeDir) {
-        if (-not (Test-Path $target.codeDir)) {
-            New-Item -ItemType Directory -Force -Path $target.codeDir | Out-Null
-            # On reprend tes reglages (pas la connexion) du dossier Claude Code principal
-            foreach ($item in 'settings.json', 'CLAUDE.md', 'commands', 'agents', 'skills') {
-                $src = Join-Path $CodeHome $item
-                if (Test-Path $src) { Copy-Item $src (Join-Path $target.codeDir $item) -Recurse -Force }
+# Reglages de Claude Code communs a tous les comptes (la connexion, elle, reste propre a chaque compte).
+# Dossiers : un seul exemplaire, celui de ~\.claude ; les autres comptes y pointent (jonction).
+# Fichiers : recopies a chaque bascule depuis le compte qu'on quitte, s'ils y sont plus recents.
+$SharedCodeDirs  = @('commands', 'agents', 'skills', 'output-styles')
+$SharedCodeFiles = @('settings.json', 'CLAUDE.md', 'keybindings.json')
+
+function Get-CodeDir($acc) { if ($acc -and $acc.codeDir) { [string]$acc.codeDir } else { $CodeHome } }
+
+function Test-Junction([string]$path) {
+    $i = Get-Item $path -Force -ErrorAction SilentlyContinue
+    return [bool]($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+
+function Sync-CodeShared([string]$fromDir, [string]$toDir) {
+    New-Item -ItemType Directory -Force -Path $toDir | Out-Null
+    foreach ($f in $SharedCodeFiles) {
+        $src = Join-Path $fromDir $f; $dst = Join-Path $toDir $f
+        if (-not (Test-Path $src) -or $src -eq $dst) { continue }
+        if ((Test-Path $dst) -and ((Get-Item $dst).LastWriteTimeUtc -ge (Get-Item $src).LastWriteTimeUtc)) { continue }
+        Copy-Item $src $dst -Force
+    }
+    if ($toDir.TrimEnd('\') -eq $CodeHome.TrimEnd('\')) { return }
+    foreach ($d in $SharedCodeDirs) {
+        $master = Join-Path $CodeHome $d
+        $link = Join-Path $toDir $d
+        if (Test-Junction $link) { continue }
+        New-Item -ItemType Directory -Force -Path $master | Out-Null
+        if (Test-Path $link) {
+            # Ancienne copie propre a ce compte : ce qui manque dans le dossier commun y est ajoute,
+            # puis la copie est rangee dans les sauvegardes (rien n'est perdu)
+            foreach ($c in Get-ChildItem $link -Force) {
+                $t = Join-Path $master $c.Name
+                if (-not (Test-Path $t)) { Copy-Item $c.FullName $t -Recurse -Force }
             }
+            Move-ToBackup $link ("code-$d-" + (Split-Path $toDir -Leaf))
         }
+        New-Item -ItemType Junction -Path $link -Target $master | Out-Null
+    }
+}
+
+function Switch-Code($target) {
+    $dir = Get-CodeDir $target
+    if ((Get-Setting 'shareCode' $true) -and $script:State.codeActive -ne $target.id) {
+        try { Sync-CodeShared (Get-CodeDir (Get-Acc $script:State.codeActive)) $dir }
+        catch { Write-Log "Reglages Claude Code partages : $_" }
+    } elseif ($target.codeDir -and -not (Test-Path $target.codeDir)) {
+        # Reglages non partages : copie unique a la creation du compte
+        New-Item -ItemType Directory -Force -Path $target.codeDir | Out-Null
+        foreach ($item in $SharedCodeFiles + $SharedCodeDirs) {
+            $src = Join-Path $CodeHome $item
+            if (Test-Path $src) { Copy-Item $src (Join-Path $target.codeDir $item) -Recurse -Force }
+        }
+    }
+    if ($target.codeDir) {
+        New-Item -ItemType Directory -Force -Path $target.codeDir | Out-Null
         [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $target.codeDir, 'User')
     } else {
         [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User')
@@ -287,6 +425,8 @@ function Switch-Code($target) {
 # Une seule bascule a la fois, tous processus confondus (fenetre, icone, raccourcis) :
 # deux bascules simultanees deplaceraient les memes dossiers de session.
 $script:Switching = $false
+$script:SwitchWarning = $null   # probleme constate apres la bascule (Claude pas rouvert...)
+$script:SwitchNote = ''         # rappel (redemarrer VS Code...)
 function Invoke-Switch($target, [scriptblock]$Progress) {
     if ($script:Switching) { throw "Une bascule est déjà en cours, attends qu'elle se termine." }
     $lock = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchSwitching')
@@ -295,11 +435,16 @@ function Invoke-Switch($target, [scriptblock]$Progress) {
         try { $got = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }
         if (-not $got) { throw "Une bascule est déjà en cours, attends qu'elle se termine." }
         $script:Switching = $true
+        $script:SwitchWarning = $null
+        $script:SwitchNote = ''
         [void](Sync-State)
         $target = Get-Acc $target.id
         if (-not $target) { throw "Ce compte n'existe plus." }
         Switch-Desktop $target $Progress
-        if ($script:State.settings.switchCode) { Switch-Code $target }
+        if ($script:State.settings.switchCode) {
+            if ($script:State.codeActive -ne $target.id) { $script:SwitchNote = Get-EditorHint }
+            Switch-Code $target
+        }
         Save-State
     } finally {
         $script:Switching = $false
@@ -329,12 +474,22 @@ function Start-ClaudeIfClosed {
     if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
 }
 
+# Claude Code dans un editeur deja ouvert garde l'ancien compte jusqu'a son redemarrage
+function Get-EditorHint {
+    $names = @(Get-Process -Name 'Code', 'Cursor', 'Windsurf' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ProcessName -Unique)
+    if (-not $names.Count) { return '' }
+    $label = (($names | ForEach-Object { if ($_ -eq 'Code') { 'VS Code' } else { $_ } }) -join ' et ')
+    return "Redémarre $label pour que Claude Code suive."
+}
+
 function Get-SwitchMessage($acc, [string]$kind) {
-    switch ($kind) {
+    $msg = switch ($kind) {
         'already' { "Tu es déjà sur $($acc.name)" }
         'first'   { "Claude s'ouvre sur une session vierge :`nconnecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" }
         default   { "C'est bon, tu es sur $($acc.name)" }
     }
+    if ($kind -ne 'already' -and $script:SwitchNote) { $msg += "`n$($script:SwitchNote)" }
+    return $msg
 }
 
 # ---------------------------------------------------------------------
@@ -418,6 +573,28 @@ function Import-Legacy {
 
 if (-not $env:CLAUDESWITCH_ROOT) { try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" } }
 
+# Avant d'installer : le script doit etre du PowerShell valide, la fenetre (XAML) doit se charger,
+# et le nouveau code doit se charger jusqu'au bout dans un dossier d'essai (sans toucher a rien).
+function Test-UpdateFiles([string]$dir) {
+    $errs = $null
+    [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $dir 'ClaudeSwitch.ps1'), [ref]$null, [ref]$errs)
+    if (@($errs).Count -gt 0) { throw "Le fichier téléchargé est abîmé, rien n'a été changé." }
+    try {
+        [xml]$x = Get-Content (Join-Path $dir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
+        [void][Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+    } catch { throw "La nouvelle fenêtre ne se charge pas, rien n'a été changé." }
+    $old = $env:CLAUDESWITCH_ROOT
+    $env:CLAUDESWITCH_ROOT = Join-Path $dir '_essai'
+    try {
+        $p = Start-Process -FilePath $PsExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dir 'ClaudeSwitch.ps1')`" -LoadOnly"
+    } finally { $env:CLAUDESWITCH_ROOT = $old }
+    [void]$p.Handle   # sans ca, PowerShell 5.1 ne recupere pas le code de sortie
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 60) { Wait-Pump 200 }
+    if (-not $p.HasExited) { try { $p.Kill() } catch {}; throw "La nouvelle version ne répond pas, rien n'a été changé." }
+    if ($p.ExitCode -ne 0) { throw "La nouvelle version ne démarre pas, rien n'a été changé." }
+}
+
 if ($LoadOnly) { return }
 
 # ---------------------------------------------------------------------
@@ -437,7 +614,11 @@ if ($Next -or $Account) {
         $ids = @($accs | ForEach-Object { $_.id })
         $t = $accs[([array]::IndexOf($ids, $script:State.desktopActive) + 1) % $accs.Count]
     }
-    try { Invoke-Switch $t { param($m) }; Show-Toast "Claude : $($t.name)" }
+    try {
+        Invoke-Switch $t { param($m) }
+        if ($script:SwitchWarning) { Show-Toast "Claude : $($t.name)`n`nAttention : $($script:SwitchWarning)" 10 }
+        else { Show-Toast ("Claude : $($t.name)" + $(if ($script:SwitchNote) { "`n$($script:SwitchNote)" } else { '' })) $(if ($script:SwitchNote) { 4 } else { 2 }) }
+    }
     catch { Write-Log "ERREUR : $_"; Show-Toast "Échec : $_" 8 }
     exit
 }
@@ -446,7 +627,6 @@ if ($Next -or $Account) {
 #  Icone pres de l'horloge (zone de notification)
 #  Un processus "-Tray" lance a l'ouverture de session (dossier Demarrage).
 # ---------------------------------------------------------------------
-$PsExe        = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $TrayLink     = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
 $TrayQuitName = 'Local\ClaudeSwitchTrayQuit'
 
@@ -661,7 +841,8 @@ namespace ClaudeSwitchUi {
         }
         try {
             Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m" }
-            $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info')
+            if ($script:SwitchWarning) { $ni.ShowBalloonTip(8000, 'Claude Switch', "Attention : $($script:SwitchWarning)", 'Warning') }
+            else { $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info') }
         } catch {
             Write-Log "ERREUR : $_"
             $ni.ShowBalloonTip(6000, 'Claude Switch', "Échec : $($_.Exception.Message)", 'Error')
@@ -791,25 +972,54 @@ try {
 # donc pas de vieille copie en cache ni de melange entre deux versions.
 function Get-UpdateUrl([string]$name) { "https://raw.githubusercontent.com/$UpdateRepo/$($script:UpdRef)/$([Uri]::EscapeDataString($name))" }
 
+function New-GitHubRequest([string]$path, [string]$accept) {
+    $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/$path")
+    $req.Headers.Accept.ParseAdd($accept)
+    return $script:Http.SendAsync($req)
+}
+
+# Version qui n'a pas demarre chez toi (retour automatique) : on ne la repropose pas
+function Get-SkippedVersion {
+    if (Test-Path $SkipFile) { try { return ([IO.File]::ReadAllLines($SkipFile) | Select-Object -First 1).Trim() } catch {} }
+    return ''
+}
+
 function Start-UpdateCheck {
     if (-not $script:Http) { return }
-    # 1) identifiant du dernier commit (API GitHub, pas de cache)  2) update.json de ce commit
-    try {
-        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/main")
-        $req.Headers.Accept.ParseAdd('application/vnd.github.sha')
-        $script:UpdTask = $script:Http.SendAsync($req)
-    } catch { return }
+    # Canal : 'main' pour tout le monde ; 'dev' pour tester une version avant de la publier
+    $script:UpdBranch = [string](Get-Setting 'updateBranch' 'main')
+    if ($script:UpdBranch -notmatch '^[\w.-]+$') { $script:UpdBranch = 'main' }
+    $script:UpdRef = $script:UpdBranch
+    # 1) dernier commit (API GitHub, pas de cache)  2) ses tests automatiques  3) update.json de ce commit
+    try { $script:UpdTask = New-GitHubRequest "commits/$($script:UpdBranch)" 'application/vnd.github.sha' } catch { return }
     $script:UpdStep = 'sha'
     $timer = New-Object Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(300)
     $timer.Add_Tick({ param($s, $e)
         if (-not $script:UpdTask.IsCompleted) { return }
         if ($script:UpdStep -eq 'sha') {
+            $script:UpdStep = 'json'
             if ($script:UpdTask.Status -eq 'RanToCompletion' -and $script:UpdTask.Result.IsSuccessStatusCode) {
                 $sha = $script:UpdTask.Result.Content.ReadAsStringAsync().Result.Trim()
-                if ($sha -match '^[0-9a-f]{40}$') { $script:UpdRef = $sha }
+                if ($sha -match '^[0-9a-f]{40}$') {
+                    $script:UpdRef = $sha
+                    $script:UpdStep = 'checks'
+                    try { $script:UpdTask = New-GitHubRequest "commits/$sha/check-runs" 'application/vnd.github+json'; return } catch { $script:UpdStep = 'json' }
+                }
             }
-            # Si l'API ne repond pas (hors ligne, limite atteinte), on se rabat sur 'main'
+            # Si l'API ne repond pas (hors ligne, limite atteinte), on se rabat sur la branche
+            try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
+            return
+        }
+        if ($script:UpdStep -eq 'checks') {
+            # Tests automatiques en echec ou pas encore finis : cette version n'est pas proposee
+            if ($script:UpdTask.Status -eq 'RanToCompletion' -and $script:UpdTask.Result.IsSuccessStatusCode) {
+                try {
+                    $runs = @(($script:UpdTask.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json).check_runs)
+                    if (@($runs | Where-Object { $_.status -ne 'completed' }).Count -gt 0) { $s.Stop(); Write-Log 'Mise a jour : tests encore en cours, on attend'; return }
+                    if (@($runs | Where-Object { $_.conclusion -notin 'success', 'neutral', 'skipped' }).Count -gt 0) { $s.Stop(); Write-Log 'Mise a jour ignoree : tests en echec'; return }
+                } catch {}
+            }
             $script:UpdStep = 'json'
             try { $script:UpdTask = $script:Http.GetStringAsync((Get-UpdateUrl 'update.json')) } catch { $s.Stop() }
             return
@@ -818,6 +1028,7 @@ function Start-UpdateCheck {
         if ($script:UpdTask.Status -ne 'RanToCompletion') { Write-Log "Verification de mise a jour impossible (hors ligne ?)"; return }
         try {
             $r = $script:UpdTask.Result | ConvertFrom-Json
+            if ([string]$r.version -eq (Get-SkippedVersion)) { return }
             if ([version]$r.version -gt [version]$AppVersion) {
                 $script:Remote = $r
                 $script:WhatsNew = $false
@@ -847,23 +1058,28 @@ function Install-Update {
             if ($t.Status -ne 'RanToCompletion') { throw "Téléchargement impossible : $f" }
             [IO.File]::WriteAllBytes((Join-Path $tmp $f), $t.Result)
         }
-        # On n'installe rien si le script telecharge n'est pas du PowerShell valide
-        $errs = $null
-        [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $tmp 'ClaudeSwitch.ps1'), [ref]$null, [ref]$errs)
-        if (@($errs).Count -gt 0) { throw "Le fichier téléchargé est abîmé, rien n'a été changé." }
+        Show-Busy 'Vérification…'
+        Test-UpdateFiles $tmp
+
+        # Surveillant du premier demarrage : copie hors du dossier de l'app (celle de la version
+        # actuelle, deja eprouvee ; sinon celle de la nouvelle version)
+        $script:Watcher = $null
+        foreach ($w in (Join-Path $AppDir 'Rollback.ps1'), (Join-Path $tmp 'Rollback.ps1')) {
+            if (Test-Path $w) { $script:Watcher = Join-Path $Root 'rollback.ps1'; Copy-Item $w $script:Watcher -Force; break }
+        }
 
         Show-Busy 'Installation…'
         $bak = Join-Path $BackupRoot ("app-v$AppVersion-" + (Stamp))
         New-Item -ItemType Directory -Force -Path $bak | Out-Null
         # update.json en dernier : tant qu'il n'est pas copie, l'app se croit dans l'ancienne version
         $files = @($files | Where-Object { $_ -ne 'update.json' }) + @($files | Where-Object { $_ -eq 'update.json' })
-        $done = @()
+        $done = @(); $added = @()
         try {
             foreach ($f in $files) {
                 $cur = Join-Path $AppDir $f
                 $new = Join-Path $tmp $f
                 if ((Test-Path $cur) -and ((Get-FileHash $cur).Hash -eq (Get-FileHash $new).Hash)) { continue }
-                if (Test-Path $cur) { Copy-Item $cur $bak -Force }
+                if (Test-Path $cur) { Copy-Item $cur $bak -Force } else { $added += $f }
                 Copy-Item $new $cur -Force
                 $done += $f
             }
@@ -886,8 +1102,17 @@ function Install-Update {
         Stop-Tray
         for ($i = 0; $i -lt 20 -and (Test-TrayRunning); $i++) { Wait-Pump 200 }
         Wait-Pump 600
-        $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        Start-Process -FilePath $ps -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`"" -WindowStyle Hidden
+        # Filet de securite : si la nouvelle fenetre ne s'ouvre pas, l'ancienne version revient toute seule.
+        # Le marqueur est ecrit avant le lancement (la nouvelle version l'efface des que sa fenetre s'affiche).
+        $pending = [pscustomobject]@{ pid = 0; appDir = $AppDir; backup = $bak; changed = @($done | Where-Object { $added -notcontains $_ }); added = @($added); from = $AppVersion; to = [string]$r.version }
+        $utf8 = New-Object Text.UTF8Encoding($false)
+        if ($script:Watcher) { [IO.File]::WriteAllText($PendingFile, (ConvertTo-Json $pending -Depth 3), $utf8) }
+        $newApp = Start-Process -FilePath $PsExe -PassThru -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`"" -WindowStyle Hidden
+        if ($script:Watcher -and (Test-Path $PendingFile)) {
+            $pending.pid = $newApp.Id
+            [IO.File]::WriteAllText($PendingFile, (ConvertTo-Json $pending -Depth 3), $utf8)
+            Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$($script:Watcher)`" -Root `"$Root`""
+        }
         $Window.Close()
     } catch {
         Write-Log "ERREUR mise a jour : $_"
@@ -1248,7 +1473,13 @@ function Confirm-Remove($acc) {
 
 function Render-Accounts {
     $ui.AccountList.Children.Clear()
-    foreach ($a in @($script:State.accounts)) { [void]$ui.AccountList.Children.Add((New-Card $a)) }
+    $n = 0
+    foreach ($a in @($script:State.accounts)) {
+        $n++
+        $c = New-Card $a
+        if ($n -le 9) { $c.ToolTip = "Clic ou touche $n pour basculer" }
+        [void]$ui.AccountList.Children.Add($c)
+    }
     $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
     $ui.ToggleTray.IsChecked = Get-TraySetting
@@ -1286,8 +1517,9 @@ function Invoke-SwitchUi($acc, [string]$kind) {
         Invoke-Switch $acc { param($m) Show-Busy $m }
         [void](Sync-State)
         Render-Accounts
+        if ($script:SwitchWarning) { Show-Result "Bascule faite, mais attention :`n$($script:SwitchWarning)" $false; return }
         Show-Result (Get-SwitchMessage $acc $kind) $true
-        Wait-Pump $(if ($kind -eq 'first') { 3500 } else { 1200 })
+        Wait-Pump $(if ($kind -eq 'first') { 3500 } elseif ($script:SwitchNote) { 3000 } else { 1200 })
         if ($script:State.settings.closeAfter) { $Window.Close() } else { $ui.Overlay.Visibility = 'Collapsed' }
     } catch {
         Write-Log "ERREUR : $_"
@@ -1418,6 +1650,15 @@ $Window.Add_KeyDown({ param($s, $e)
         else { $Window.Close() }
     }
     if ($e.Key -eq 'Return' -and $ui.Dialog.Visibility -eq 'Visible') { $ui.DlgOk.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+    # Touches 1 a 9 : bascule sur le compte de cette position dans la liste
+    if ($script:CapturingHotkey -or $ui.ViewAccounts.Visibility -ne 'Visible') { return }
+    if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
+    if ([Windows.Input.Keyboard]::Modifiers -ne 'None') { return }
+    if ("$($e.Key)" -match '^(D|NumPad)([1-9])$') {
+        $accs = @($script:State.accounts)
+        $n = [int]$Matches[2]
+        if ($n -le $accs.Count) { $e.Handled = $true; Start-SwitchUi $accs[$n - 1] }
+    }
 })
 
 # Rafraichit la fenetre si l'icone (ou un raccourci) a change l'etat pendant qu'elle est ouverte
@@ -1444,8 +1685,54 @@ if ($lastSeen -ne $AppVersion) {
     [void](Sync-State); [void](Get-Setting 'lastSeenVersion' ''); $script:State.settings.lastSeenVersion = $AppVersion; Save-State
 }
 
+# Une mise a jour n'a pas demarre et l'ancienne version a ete remise : on le dit une fois
+if (Test-Path $SkipFile) {
+    try {
+        $lines = @([IO.File]::ReadAllLines($SkipFile))
+        if ($lines.Count -eq 1 -and $lines[0].Trim()) {
+            $script:WhatsNew = $true
+            $ui.UpdateText.Text = "La version $($lines[0].Trim()) n'a pas pu démarrer"
+            $ui.UpdateNotes.Text = "Ta version précédente a été remise automatiquement, tout fonctionne comme avant. La prochaine version corrigée te sera proposée."
+            $ui.UpdateNotes.Visibility = 'Visible'
+            $ui.BtnUpdate.Content = 'OK'
+            $ui.UpdateBar.Visibility = 'Visible'
+            [IO.File]::AppendAllText($SkipFile, "`r`nvu")
+        }
+    } catch {}
+}
+
+# Nouvelle version qui vient d'etre installee : sa fenetre s'affiche, la mise a jour est confirmee
+$Window.Add_ContentRendered({
+    if (Test-Path $PendingFile) { Remove-Item $PendingFile -Force -ErrorAction SilentlyContinue; Write-Log "Version $AppVersion demarree correctement" }
+})
+
+# Menage des sauvegardes en arriere-plan ; la place occupee s'affiche sur « Dossier des sessions »
+function Start-BackupCleanup {
+    try {
+        $ps = [PowerShell]::Create()
+        [void]$ps.AddScript($CleanupScript.ToString()).AddArgument($BackupRoot).AddArgument($Root).AddArgument(30)
+        $script:Cleanup = @{ Ps = $ps; Handle = $ps.BeginInvoke() }
+    } catch { Write-Log "Menage des sauvegardes : $_"; return }
+    $t = New-Object Windows.Threading.DispatcherTimer
+    $t.Interval = [TimeSpan]::FromMilliseconds(500)
+    $t.Add_Tick({ param($s, $e)
+        if (-not $script:Cleanup.Handle.IsCompleted) { return }
+        $s.Stop()
+        try {
+            $r = @($script:Cleanup.Ps.EndInvoke($script:Cleanup.Handle))[0]
+            if ($r.Removed) { Write-Log "Menage : $($r.Removed) sauvegarde(s) de plus de 30 jours supprimee(s)" }
+            $mb = $r.Size / 1MB
+            $txt = $(if ($mb -ge 1024) { '{0:0.0} Go' -f ($mb / 1024) } else { '{0:0} Mo' -f $mb })
+            $ui.BtnFolder.ToolTip = "Sauvegardes : $txt (supprimées après 30 jours)"
+        } catch { Write-Log "Menage des sauvegardes : $_" }
+        $script:Cleanup.Ps.Dispose()
+    })
+    $t.Start()
+}
+
 if ($script:State.accounts.Count -eq 0) { Set-View 'ViewOnboard' } else { Set-View 'ViewAccounts'; Render-Accounts }
 Start-UpdateCheck
+Start-BackupCleanup
 $stateTimer.Start()
 # Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente
 if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
