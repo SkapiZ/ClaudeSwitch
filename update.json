@@ -1,6 +1,6 @@
 {
-    "version":  "1.3.2",
-    "notes":  "Corrige l\u0027erreur « processus introuvable » pendant une bascule.",
+    "version":  "1.4.0",
+    "notes":  "Confirmation avant de fermer Claude, raccourci clavier au choix, compte actif visible sur l\u0027icône, menu sombre, app installée dans AppData (plus dans Téléchargements), bascules plus sûres.",
     "files":  [
                   "ClaudeSwitch.ps1",
                   "ClaudeSwitch.xaml",

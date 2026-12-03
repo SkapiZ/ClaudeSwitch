@@ -2,9 +2,14 @@
 Plusieurs comptes Claude sur le même PC, sans jamais se déconnecter.
 
 INSTALLATION
-1. Dézippe le dossier où tu veux le garder (il ne faut plus le déplacer ensuite).
+1. Dézippe le dossier.
 2. Double-clique sur « Installer.cmd ».
+   -> l'app s'installe dans %LOCALAPPDATA%\Programs\ClaudeSwitch (tu peux supprimer le zip ensuite)
    -> un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer.
+
+RACCOURCI CLAVIER (facultatif)
+Dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton choix
+(avec Ctrl, Alt ou Win). Elle passe au compte suivant, de n'importe où.
 
 PREMIÈRE UTILISATION
 1. L'app te demande quel compte est connecté dans Claude en ce moment : donne-lui un nom.

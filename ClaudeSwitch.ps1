@@ -6,26 +6,31 @@
 #  ClaudeSwitch.ps1 -Next           -> bascule direct sur le compte suivant
 #  ClaudeSwitch.ps1 -Account "Nom"  -> bascule direct sur ce compte
 #  ClaudeSwitch.ps1 -Tray           -> icone pres de l'horloge (menu des comptes)
+#  . ClaudeSwitch.ps1 -LoadOnly     -> charge les fonctions sans rien lancer (tests)
 # =====================================================================
-param([switch]$Next, [string]$Account, [switch]$Tray)
+param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
 # Cache la console si on a ete lance depuis un .bat / raccourci
-try {
-    Add-Type -Name Win -Namespace CS -MemberDefinition @'
+if (-not $LoadOnly) {
+    try {
+        Add-Type -Name Win -Namespace CS -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
 '@
-    [CS.Win]::ShowWindow([CS.Win]::GetConsoleWindow(), 0) | Out-Null
-} catch {}
+        [CS.Win]::ShowWindow([CS.Win]::GetConsoleWindow(), 0) | Out-Null
+    } catch {}
+}
 
 # ---------------------------------------------------------------------
 #  Chemins & etat
+#  CLAUDESWITCH_ROOT permet aux tests de travailler dans un dossier jetable.
 # ---------------------------------------------------------------------
 $AppDir     = $PSScriptRoot
-$Root       = Join-Path $env:LOCALAPPDATA 'ClaudeSwitch'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\ClaudeSwitch'
+$Root       = $(if ($env:CLAUDESWITCH_ROOT) { $env:CLAUDESWITCH_ROOT } else { Join-Path $env:LOCALAPPDATA 'ClaudeSwitch' })
 $StateFile  = Join-Path $Root 'state.json'
 $DeskStash  = Join-Path $Root 'desktop'
 $CodeRoot   = Join-Path $Root 'code'
@@ -65,9 +70,32 @@ function Read-State {
 function Save-State {
     $json = ConvertTo-Json -InputObject $script:State -Depth 6
     [IO.File]::WriteAllText($StateFile, $json, (New-Object Text.UTF8Encoding($false)))
+    $script:StateStamp = (Get-Item $StateFile).LastWriteTimeUtc
 }
 
+# La fenetre, l'icone et les raccourcis tournent dans des processus differents :
+# avant chaque action, on relit l'etat sur le disque pour ne jamais ecraser
+# ce qu'un autre processus vient d'enregistrer. Renvoie $true si l'etat a change.
+function Sync-State {
+    if (-not (Test-Path $StateFile)) { return $false }
+    $stamp = (Get-Item $StateFile).LastWriteTimeUtc
+    if ($stamp -eq $script:StateStamp) { return $false }
+    $script:State = Read-State
+    $script:StateStamp = $stamp
+    return $true
+}
+
+# Reglage avec valeur par defaut (les anciens state.json n'ont pas les nouveaux reglages)
+function Get-Setting([string]$name, $default) {
+    if (-not ($script:State.settings.PSObject.Properties.Name -contains $name)) {
+        $script:State.settings | Add-Member -NotePropertyName $name -NotePropertyValue $default
+    }
+    return $script:State.settings.$name
+}
+
+$script:StateStamp = $null
 $script:State = Read-State
+if (Test-Path $StateFile) { $script:StateStamp = (Get-Item $StateFile).LastWriteTimeUtc }
 
 function Get-Acc([string]$id) { $script:State.accounts | Where-Object { $_.id -eq $id } | Select-Object -First 1 }
 function New-Id { 'a' + ([guid]::NewGuid().ToString('N').Substring(0, 8)) }
@@ -256,16 +284,64 @@ function Switch-Code($target) {
     Write-Log "Code : -> $($target.name)"
 }
 
+# Une seule bascule a la fois, tous processus confondus (fenetre, icone, raccourcis) :
+# deux bascules simultanees deplaceraient les memes dossiers de session.
+$script:Switching = $false
 function Invoke-Switch($target, [scriptblock]$Progress) {
-    Switch-Desktop $target $Progress
-    if ($script:State.settings.switchCode) { Switch-Code $target }
-    Save-State
+    if ($script:Switching) { throw "Une bascule est déjà en cours, attends qu'elle se termine." }
+    $lock = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchSwitching')
+    $got = $false
+    try {
+        try { $got = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }
+        if (-not $got) { throw "Une bascule est déjà en cours, attends qu'elle se termine." }
+        $script:Switching = $true
+        [void](Sync-State)
+        $target = Get-Acc $target.id
+        if (-not $target) { throw "Ce compte n'existe plus." }
+        Switch-Desktop $target $Progress
+        if ($script:State.settings.switchCode) { Switch-Code $target }
+        Save-State
+    } finally {
+        $script:Switching = $false
+        if ($got) { $lock.ReleaseMutex() }
+        $lock.Dispose()
+    }
+}
+
+# Ce qu'une bascule vers ce compte va faire :
+#   'already' rien a faire / 'first' session vierge a connecter / 'switch' bascule normale
+function Get-SwitchKind($acc) {
+    if ($acc.id -eq $script:State.desktopActive -and ($acc.id -eq $script:State.codeActive -or -not $script:State.settings.switchCode)) { return 'already' }
+    if ($acc.id -ne $script:State.desktopActive -and -not (Test-Path (Join-Path $DeskStash $acc.id))) { return 'first' }
+    return 'switch'
+}
+
+# Claude Desktop va-t-il etre ferme par cette bascule ?
+function Test-ClaudeWillClose($acc) {
+    if ($acc.id -eq $script:State.desktopActive) { return $false }
+    $inst = Get-ClaudeInstall
+    if (-not $inst) { return $false }
+    return @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -gt 0
+}
+
+function Start-ClaudeIfClosed {
+    $inst = Get-ClaudeInstall
+    if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
+}
+
+function Get-SwitchMessage($acc, [string]$kind) {
+    switch ($kind) {
+        'already' { "Tu es déjà sur $($acc.name)" }
+        'first'   { "Claude s'ouvre sur une session vierge :`nconnecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" }
+        default   { "C'est bon, tu es sur $($acc.name)" }
+    }
 }
 
 # ---------------------------------------------------------------------
 #  Comptes
 # ---------------------------------------------------------------------
 function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCurrent) {
+    [void](Sync-State)
     $id = New-Id
     $first = ($script:State.accounts.Count -eq 0)
     $acc = [pscustomobject]@{
@@ -293,6 +369,7 @@ function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCur
 }
 
 function Remove-Account($acc) {
+    [void](Sync-State)
     if ($acc.id -eq $script:State.desktopActive) { throw "C'est le compte actif. Bascule d'abord sur un autre compte." }
     $stash = Join-Path $DeskStash $acc.id
     if (Test-Path $stash) { Move-ToBackup $stash "supprime-$($acc.name -replace '[^\w@.-]','_')" }
@@ -339,7 +416,9 @@ function Import-Legacy {
     Write-Log "Import de l'ancienne version : $($names -join ', ')"
 }
 
-try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" }
+if (-not $env:CLAUDESWITCH_ROOT) { try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" } }
+
+if ($LoadOnly) { return }
 
 # ---------------------------------------------------------------------
 #  Mode sans fenetre (-Next / -Account)
@@ -371,12 +450,8 @@ $PsExe        = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\power
 $TrayLink     = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
 $TrayQuitName = 'Local\ClaudeSwitchTrayQuit'
 
-function Get-TraySetting {
-    if (-not ($script:State.settings.PSObject.Properties.Name -contains 'tray')) {
-        $script:State.settings | Add-Member -NotePropertyName tray -NotePropertyValue $true
-    }
-    return [bool]$script:State.settings.tray
-}
+function Get-TraySetting { [bool](Get-Setting 'tray' $true) }
+
 
 function Start-AppProcess([string]$extra) {
     Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" $extra"
@@ -446,47 +521,159 @@ if ($Tray) {
     $quitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $TrayQuitName)
     [void]$quitEv.Reset()
 
+    # Raccourci clavier global (RegisterHotKey) + menu sombre : petit bout de C#
+    Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+namespace ClaudeSwitchUi {
+    public class HotkeyWindow : NativeWindow {
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+        public event EventHandler Pressed;
+        bool registered;
+        public HotkeyWindow() { CreateHandle(new CreateParams()); }
+        public bool Set(uint mods, uint vk) {
+            Clear();
+            if (vk == 0) return true;
+            registered = RegisterHotKey(Handle, 1, mods | 0x4000, vk);   // 0x4000 = pas de repetition
+            return registered;
+        }
+        public void Clear() { if (registered) { UnregisterHotKey(Handle, 1); registered = false; } }
+        protected override void WndProc(ref Message m) {
+            if (m.Msg == 0x0312 && Pressed != null) Pressed(this, EventArgs.Empty);
+            base.WndProc(ref m);
+        }
+    }
+    public static class Native {
+        [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
+    }
+    public class DarkColors : ProfessionalColorTable {
+        static Color Bg = Color.FromArgb(33, 28, 43), Hover = Color.FromArgb(58, 51, 80), Line = Color.FromArgb(63, 55, 84);
+        public override Color ToolStripDropDownBackground { get { return Bg; } }
+        public override Color ImageMarginGradientBegin { get { return Bg; } }
+        public override Color ImageMarginGradientMiddle { get { return Bg; } }
+        public override Color ImageMarginGradientEnd { get { return Bg; } }
+        public override Color MenuBorder { get { return Line; } }
+        public override Color MenuItemBorder { get { return Hover; } }
+        public override Color MenuItemSelected { get { return Hover; } }
+        public override Color MenuItemSelectedGradientBegin { get { return Hover; } }
+        public override Color MenuItemSelectedGradientEnd { get { return Hover; } }
+        public override Color MenuItemPressedGradientBegin { get { return Hover; } }
+        public override Color MenuItemPressedGradientEnd { get { return Hover; } }
+        public override Color SeparatorDark { get { return Line; } }
+        public override Color SeparatorLight { get { return Bg; } }
+    }
+    public class DarkRenderer : ToolStripProfessionalRenderer {
+        public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
+        // Fond des lignes dessine ici : le rendu standard garde le bleu de Windows au survol
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+            Rectangle r = new Rectangle(2, 0, e.Item.Width - 4, e.Item.Height);
+            Color c = (e.Item.Selected && e.Item.Enabled) ? Color.FromArgb(58, 51, 80) : Color.FromArgb(33, 28, 43);
+            using (SolidBrush b = new SolidBrush(c)) { e.Graphics.FillRectangle(b, r); }
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
+            e.TextColor = e.Item.Enabled ? Color.FromArgb(242, 238, 248) : Color.FromArgb(120, 112, 140);
+            base.OnRenderItemText(e);
+        }
+    }
+}
+'@
+
     [Windows.Forms.Application]::EnableVisualStyles()
     $ni = New-Object Windows.Forms.NotifyIcon
     $icoFile = Join-Path $AppDir 'ClaudeSwitch.ico'
     # Taille exacte demandee par Windows (16, 20 ou 24 px selon la mise a l'echelle) : icone nette
-    $ni.Icon = $(if (Test-Path $icoFile) { New-Object Drawing.Icon((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($icoFile))), [Windows.Forms.SystemInformation]::SmallIconSize) } else { [Drawing.SystemIcons]::Application })
-    $ni.Text = 'Claude Switch'
+    $script:BaseIcon = $(if (Test-Path $icoFile) { New-Object Drawing.Icon((New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($icoFile))), [Windows.Forms.SystemInformation]::SmallIconSize) } else { [Drawing.SystemIcons]::Application })
+    $ni.Icon = $script:BaseIcon
     $menu = New-Object Windows.Forms.ContextMenuStrip
+    $menu.Renderer = New-Object ClaudeSwitchUi.DarkRenderer
+    $menu.BackColor = [Drawing.Color]::FromArgb(33, 28, 43)
     $menu.ImageScalingSize = New-Object Drawing.Size(22, 22)
     $menu.Font = New-Object Drawing.Font('Segoe UI', 10)
     $ni.ContextMenuStrip = $menu
-    $script:TrayBusy = $false
+    $script:TrayHIcon = [IntPtr]::Zero
+
+    # Icone + infobulle : pastille de la couleur du compte actif en bas a droite
+    function Update-TrayLook {
+        $acc = Get-Acc $script:State.desktopActive
+        $ni.Text = $(if ($acc) { ("Claude Switch : " + $acc.name) } else { 'Claude Switch' }) -replace '^(.{60}).+$', '$1…'
+        $bmp = $script:BaseIcon.ToBitmap()
+        if ($acc) {
+            $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'
+            $s = $bmp.Width; $d = [Math]::Round($s * 0.5)
+            $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(26, 22, 34))), ($s - $d - 0.5), ($s - $d - 0.5), $d + 0.5, $d + 0.5)
+            $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml($acc.color))), ($s - $d + 1), ($s - $d + 1), ($d - 2.5), ($d - 2.5))
+            $g.Dispose()
+        }
+        $h = $bmp.GetHicon(); $bmp.Dispose()
+        $ni.Icon = [Drawing.Icon]::FromHandle($h)
+        if ($script:TrayHIcon -ne [IntPtr]::Zero) { [void][ClaudeSwitchUi.Native]::DestroyIcon($script:TrayHIcon) }
+        $script:TrayHIcon = $h
+    }
+
+    # Raccourci clavier : passe au compte suivant
+    $hotkey = New-Object ClaudeSwitchUi.HotkeyWindow
+    $script:HotkeyLabel = ''
+    function Update-Hotkey {
+        $hk = Get-Setting 'hotkey' $null
+        $label = $(if ($hk) { [string]$hk.label } else { '' })
+        if ($label -eq $script:HotkeyLabel) { return }
+        $script:HotkeyLabel = $label
+        if (-not $hk) { $hotkey.Clear(); return }
+        if ($hotkey.Set([uint32]$hk.mods, [uint32]$hk.vk)) { Write-Log "Raccourci clavier : $label" }
+        else {
+            Write-Log "Raccourci clavier refuse (deja pris) : $label"
+            $ni.ShowBalloonTip(6000, 'Claude Switch', "Le raccourci $label est déjà utilisé par une autre app. Choisis-en un autre dans Claude Switch.", 'Warning')
+        }
+    }
+    $hotkey.add_Pressed({
+        [void](Sync-State)
+        $accs = @($script:State.accounts)
+        if ($accs.Count -lt 2) { return }
+        $ids = @($accs | ForEach-Object { $_.id })
+        Invoke-TraySwitch $accs[([array]::IndexOf($ids, $script:State.desktopActive) + 1) % $accs.Count].id
+    })
+
+    function Confirm-TrayClose($acc) {
+        $owner = New-Object Windows.Forms.Form
+        $owner.TopMost = $true; $owner.ShowInTaskbar = $false; $owner.Opacity = 0; $owner.StartPosition = 'CenterScreen'
+        $owner.Show()
+        $r = [Windows.Forms.MessageBox]::Show($owner, "Claude va se fermer pour passer sur $($acc.name).`nUne réponse ou une tâche en cours sera coupée.`n`nContinuer ?", 'Claude Switch', 'YesNo', 'Question')
+        $owner.Close()
+        return ($r -eq 'Yes')
+    }
 
     function Invoke-TraySwitch([string]$id) {
-        if ($script:TrayBusy) { return }
-        $script:State = Read-State
+        if ($script:Switching) { return }
+        [void](Sync-State)
         $acc = Get-Acc $id
         if (-not $acc) { return }
-        if ($acc.id -eq $script:State.desktopActive -and ($acc.id -eq $script:State.codeActive -or -not $script:State.settings.switchCode)) {
-            $inst = Get-ClaudeInstall
-            if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
-            $ni.ShowBalloonTip(2000, 'Claude Switch', "Tu es déjà sur $($acc.name)", 'Info')
+        $kind = Get-SwitchKind $acc
+        if ($kind -eq 'already') {
+            Start-ClaudeIfClosed
+            $ni.ShowBalloonTip(2000, 'Claude Switch', (Get-SwitchMessage $acc $kind), 'Info')
             return
         }
-        $firstTime = -not (Test-Path (Join-Path $DeskStash $acc.id)) -and $acc.id -ne $script:State.desktopActive
-        $script:TrayBusy = $true
+        if ((Get-Setting 'confirmClose' $true) -and (Test-ClaudeWillClose $acc)) {
+            if (-not (Confirm-TrayClose $acc)) { return }
+        }
         try {
             Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m" }
-            $msg = $(if ($firstTime) { "Session vierge : connecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" } else { "Tu es sur $($acc.name)" })
-            $ni.ShowBalloonTip(3000, 'Claude Switch', $msg, 'Info')
+            $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info')
         } catch {
             Write-Log "ERREUR : $_"
             $ni.ShowBalloonTip(6000, 'Claude Switch', "Échec : $($_.Exception.Message)", 'Error')
         } finally {
-            $ni.Text = 'Claude Switch'
-            $script:TrayBusy = $false
+            [void](Sync-State)
+            Update-TrayLook
         }
     }
 
     # Le menu est reconstruit a chaque ouverture : il suit les changements faits dans la fenetre
     $menu.Add_Opening({
-        $script:State = Read-State
+        [void](Sync-State)
         foreach ($old in @($menu.Items)) { if ($old.Image) { $old.Image.Dispose() } }
         $menu.Items.Clear()
         foreach ($a in @($script:State.accounts)) {
@@ -495,7 +682,7 @@ if ($Tray) {
             $item.Tag = $a.id
             if ($a.id -eq $script:State.desktopActive) { $item.Font = New-Object Drawing.Font($menu.Font, [Drawing.FontStyle]::Bold); $item.Text = "$($a.name)   ✓" }
             if ($a.email) { $item.ToolTipText = $a.email }
-            $item.Enabled = -not $script:TrayBusy
+            $item.Enabled = -not $script:Switching
             $item.Add_Click({ param($s, $e) Invoke-TraySwitch $s.Tag })
             [void]$menu.Items.Add($item)
         }
@@ -505,8 +692,8 @@ if ($Tray) {
         $open.Add_Click({ Start-AppProcess '' })
         $hide = $menu.Items.Add('Masquer cette icône')
         $hide.Add_Click({
-            $script:State = Read-State
-            [void](Get-TraySetting); $script:State.settings.tray = $false; Save-State
+            [void](Sync-State)
+            [void](Get-Setting 'tray' $true); $script:State.settings.tray = $false; Save-State
             if (Test-Path $TrayLink) { Remove-Item $TrayLink -Force }
             [void]$quitEv.Set()
         })
@@ -516,14 +703,20 @@ if ($Tray) {
     $showMenu = [Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance,NonPublic')
     $ni.Add_MouseUp({ param($s, $e) if ($e.Button -eq [Windows.Forms.MouseButtons]::Left) { [void]$showMenu.Invoke($ni, $null) } })
 
+    # Chaque seconde : demande de fermeture ? etat change par la fenetre (compte actif, raccourci) ?
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 1000
     $timer.Add_Tick({
         if ($quitEv.WaitOne(0)) {
-            $timer.Stop(); $ni.Visible = $false; $ni.Dispose()
+            $timer.Stop(); $hotkey.Clear(); $hotkey.DestroyHandle()
+            $ni.Visible = $false; $ni.Dispose()
             [Windows.Forms.Application]::Exit()
+            return
         }
+        if (-not $script:Switching -and (Sync-State)) { Update-TrayLook; Update-Hotkey }
     })
+    Update-TrayLook
+    Update-Hotkey
     $timer.Start()
     $ni.Visible = $true
     Write-Log "Icone pres de l'horloge lancee"
@@ -535,6 +728,22 @@ if ($Tray) {
 # ---------------------------------------------------------------------
 #  Interface
 # ---------------------------------------------------------------------
+# L'app vit dans %LOCALAPPDATA%\Programs\ClaudeSwitch. Lancee depuis ailleurs (Telechargements,
+# dossier dezippe...), elle s'y copie, refait ses raccourcis et se relance depuis la-bas.
+# Un dossier de developpement (.git) n'est jamais deplace.
+if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git'))) {
+    try {
+        $files = @((Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).files)
+        New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+        foreach ($f in $files) { Copy-Item (Join-Path $AppDir $f) (Join-Path $InstallDir $f) -Force }
+        Get-ChildItem $InstallDir -File | Unblock-File -ErrorAction SilentlyContinue
+        Stop-Tray
+        Write-Log "App installee dans $InstallDir (depuis $AppDir)"
+        Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $InstallDir 'Install.ps1')`""
+        exit
+    } catch { Write-Log "Installation dans $InstallDir impossible, l'app reste ici : $_" }
+}
+
 [xml]$Xaml = Get-Content (Join-Path $AppDir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
 $ui = @{}
@@ -561,7 +770,12 @@ function Brush([string]$hex) { [Windows.Media.BrushConverter]::new().ConvertFrom
 $UpdateRepo = 'SkapiZ/ClaudeSwitch'
 $script:UpdRef = 'main'
 $AppVersion = '0.0.0'
-try { $AppVersion = [string](Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch {}
+$script:LocalNotes = ''
+try {
+    $localManifest = Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $AppVersion = [string]$localManifest.version
+    $script:LocalNotes = [string]$localManifest.notes
+} catch {}
 $ui.VersionText.Text = "v$AppVersion"
 $script:Remote = $null
 $script:Http = $null
@@ -606,6 +820,8 @@ function Start-UpdateCheck {
             $r = $script:UpdTask.Result | ConvertFrom-Json
             if ([version]$r.version -gt [version]$AppVersion) {
                 $script:Remote = $r
+                $script:WhatsNew = $false
+                $ui.BtnUpdate.Content = 'Mettre à jour'
                 $ui.UpdateText.Text = "Mise à jour disponible : v$($r.version)"
                 $ui.UpdateNotes.Text = [string]$r.notes
                 $ui.UpdateNotes.Visibility = $(if ($r.notes) { 'Visible' } else { 'Collapsed' })
@@ -680,7 +896,10 @@ function Install-Update {
     }
 }
 
-$ui.BtnUpdate.Add_Click({ Install-Update })
+$ui.BtnUpdate.Add_Click({
+    if ($script:WhatsNew) { $script:WhatsNew = $false; $ui.UpdateBar.Visibility = 'Collapsed'; $ui.BtnUpdate.Content = 'Mettre à jour' }
+    else { Install-Update }
+})
 
 function Get-AvatarFill($acc, [string]$color, [string]$imgPath) {
     if ($imgPath -and (Test-Path $imgPath)) {
@@ -878,6 +1097,8 @@ $ui.CropZoom.Add_ValueChanged({ $script:CropZoom = $ui.CropZoom.Value; Update-Cr
 $ui.DlgOk.Add_Click({
     $name = $ui.DlgName.Text.Trim()
     if (-not $name) { $ui.DlgName.Focus() | Out-Null; return }
+    [void](Sync-State)
+    if ($script:EditAcc) { $script:EditAcc = Get-Acc $script:EditAcc.id; if (-not $script:EditAcc) { $ui.Dialog.Visibility = 'Collapsed'; Render-Accounts; return } }
     try {
         if ($script:EditAcc) {
             $script:EditAcc.name = $name; $script:EditAcc.email = $ui.DlgEmail.Text.Trim(); $script:EditAcc.color = $script:EditColor
@@ -982,11 +1203,11 @@ function New-Card($acc) {
     $more.ToolTip = 'Options'
     $menu = New-Object Windows.Controls.ContextMenu
     $mEdit = New-Object Windows.Controls.MenuItem; $mEdit.Header = 'Modifier (nom, email, avatar)'; $mEdit.Tag = $acc.id
-    $mEdit.Add_Click({ param($s, $e) Open-Dialog (Get-Acc $s.Tag) })
+    $mEdit.Add_Click({ param($s, $e) [void](Sync-State); $a = Get-Acc $s.Tag; if ($a) { Open-Dialog $a } else { Render-Accounts } })
     $mUp = New-Object Windows.Controls.MenuItem; $mUp.Header = 'Monter dans la liste'; $mUp.Tag = $acc.id
     $mUp.Add_Click({ param($s, $e) Move-AccountUp $s.Tag })
     $mDel = New-Object Windows.Controls.MenuItem; $mDel.Header = 'Retirer ce compte'; $mDel.Tag = $acc.id
-    $mDel.Add_Click({ param($s, $e) Confirm-Remove (Get-Acc $s.Tag) })
+    $mDel.Add_Click({ param($s, $e) [void](Sync-State); Confirm-Remove (Get-Acc $s.Tag) })
     $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
     foreach ($mi in $mEdit, $mUp, $mDel) { $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi) }
     $more.ContextMenu = $menu
@@ -1010,6 +1231,7 @@ function New-Badge([string]$text, [string]$bg, [string]$fg) {
 }
 
 function Move-AccountUp([string]$id) {
+    [void](Sync-State)
     $list = [Collections.ArrayList]@($script:State.accounts)
     $i = -1; for ($k = 0; $k -lt $list.Count; $k++) { if ($list[$k].id -eq $id) { $i = $k } }
     if ($i -gt 0) { $tmp = $list[$i - 1]; $list[$i - 1] = $list[$i]; $list[$i] = $tmp }
@@ -1018,6 +1240,7 @@ function Move-AccountUp([string]$id) {
 }
 
 function Confirm-Remove($acc) {
+    if (-not $acc) { return }
     $r = [Windows.MessageBox]::Show("Retirer '$($acc.name)' de Claude Switch ?`n`nSa session est gardée dans un dossier de sauvegarde, rien n'est supprimé sur ton compte Claude.", 'Claude Switch', 'YesNo', 'Question')
     if ($r -ne 'Yes') { return }
     try { Remove-Account $acc; Render-Accounts } catch { [Windows.MessageBox]::Show("$_", 'Claude Switch') | Out-Null }
@@ -1029,37 +1252,130 @@ function Render-Accounts {
     $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
     $ui.ToggleTray.IsChecked = Get-TraySetting
+    $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
+    Show-Hotkey
     $cur = Get-Acc $script:State.desktopActive
     $ui.Subtitle.Text = $(if ($cur) { "Connecté : $($cur.name)  ·  clique sur un compte pour basculer" } else { 'Clique sur un compte pour basculer' })
 }
 
 # --- Bascule depuis l'UI ---
 function Start-SwitchUi($acc) {
-    if (-not $acc) { return }
-    if ($acc.id -eq $script:State.desktopActive -and ($acc.id -eq $script:State.codeActive -or -not $script:State.settings.switchCode)) {
-        $inst = Get-ClaudeInstall
-        if ($inst -and @(Get-ClaudeProcs $inst (Get-LiveDataDir $inst)).Count -eq 0) { Start-Claude $inst }
-        Show-Result "Tu es déjà sur $($acc.name)" $true; Wait-Pump 900; $ui.Overlay.Visibility = 'Collapsed'
+    if (-not $acc -or $script:Switching) { return }
+    [void](Sync-State)
+    $acc = Get-Acc $acc.id
+    if (-not $acc) { Render-Accounts; return }
+    $kind = Get-SwitchKind $acc
+    if ($kind -eq 'already') {
+        Start-ClaudeIfClosed
+        Show-Result (Get-SwitchMessage $acc $kind) $true; Wait-Pump 900; $ui.Overlay.Visibility = 'Collapsed'
         return
     }
-    $firstTime = -not (Test-Path (Join-Path $DeskStash $acc.id)) -and $acc.id -ne $script:State.desktopActive
+    if ((Get-Setting 'confirmClose' $true) -and (Test-ClaudeWillClose $acc)) {
+        $script:PendingAcc = $acc.id
+        $ui.ConfirmTitle.Text = "Passer sur $($acc.name) ?"
+        $ui.ConfirmText.Text = "Claude est ouvert : il va se fermer, puis se rouvrir sur ce compte.`nUne réponse ou une tâche en cours serait coupée."
+        $ui.ConfirmNever.IsChecked = $false
+        $ui.Confirm.Visibility = 'Visible'
+        return
+    }
+    Invoke-SwitchUi $acc $kind
+}
+
+function Invoke-SwitchUi($acc, [string]$kind) {
     try {
         Invoke-Switch $acc { param($m) Show-Busy $m }
+        [void](Sync-State)
         Render-Accounts
-        if ($firstTime) {
-            Show-Result "Claude s'ouvre sur une session vierge :`nconnecte-toi avec $(if ($acc.email) { $acc.email } else { $acc.name })" $true
-            Wait-Pump 3500
-        } else {
-            Show-Result "C'est bon, tu es sur $($acc.name)" $true
-            Wait-Pump 1200
-        }
+        Show-Result (Get-SwitchMessage $acc $kind) $true
+        Wait-Pump $(if ($kind -eq 'first') { 3500 } else { 1200 })
         if ($script:State.settings.closeAfter) { $Window.Close() } else { $ui.Overlay.Visibility = 'Collapsed' }
     } catch {
         Write-Log "ERREUR : $_"
+        [void](Sync-State)
         Render-Accounts
         Show-Result "Oups : $($_.Exception.Message)" $false
     }
 }
+
+$ui.ConfirmCancel.Add_Click({ $ui.Confirm.Visibility = 'Collapsed' })
+$ui.ConfirmOk.Add_Click({
+    $ui.Confirm.Visibility = 'Collapsed'
+    [void](Sync-State)
+    if ($ui.ConfirmNever.IsChecked) { [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = $false; Save-State }
+    $acc = Get-Acc $script:PendingAcc
+    if ($acc) { Invoke-SwitchUi $acc (Get-SwitchKind $acc) }
+})
+
+# --- Raccourci clavier : capture de la combinaison ---
+# Verifie que la combinaison est libre (Windows ou une autre app peut deja l'utiliser)
+Add-Type -Name Hk -Namespace CS -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+[DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+'@
+$script:CapturingHotkey = $false
+
+function Show-Hotkey {
+    $hk = Get-Setting 'hotkey' $null
+    $ui.BtnHotkey.Content = $(if ($hk) { [string]$hk.label } else { 'Aucun' })
+    $ui.HotkeyHint.Text = $(if (-not (Get-TraySetting)) { "Nécessite l'icône près de l'horloge" } else { "Passe au compte suivant, de n'importe où" })
+}
+
+function Get-KeyLabel([Windows.Input.Key]$key) {
+    $n = $key.ToString()
+    if ($n -match '^D(\d)$') { return $Matches[1] }
+    if ($n -match '^NumPad(\d)$') { return "Pavé $($Matches[1])" }
+    switch ($n) { 'Space' { return 'Espace' } 'Return' { return 'Entrée' } 'Tab' { return 'Tab' } }
+    return $n
+}
+
+function Get-ModsLabel([int]$mods) {
+    $parts = @()
+    if ($mods -band 2) { $parts += 'Ctrl' }
+    if ($mods -band 1) { $parts += 'Alt' }
+    if ($mods -band 4) { $parts += 'Maj' }
+    if ($mods -band 8) { $parts += 'Win' }
+    return ($parts -join '+')
+}
+
+function Stop-HotkeyCapture { $script:CapturingHotkey = $false; Show-Hotkey }
+
+$ui.BtnHotkey.Add_Click({
+    $script:CapturingHotkey = $true
+    $ui.BtnHotkey.Content = 'Appuie sur les touches…'
+    $ui.HotkeyHint.Text = 'Échap : annuler  ·  Retour arrière : aucun raccourci'
+})
+$ui.BtnHotkey.Add_LostKeyboardFocus({ if ($script:CapturingHotkey) { Stop-HotkeyCapture } })
+
+$Window.Add_PreviewKeyDown({ param($s, $e)
+    if (-not $script:CapturingHotkey) { return }
+    $e.Handled = $true
+    $key = $(if ($e.Key -eq 'System') { $e.SystemKey } else { $e.Key })
+    if ($key -eq 'Escape') { Stop-HotkeyCapture; return }
+    if ($key -eq 'Back' -or $key -eq 'Delete') {
+        [void](Sync-State); [void](Get-Setting 'hotkey' $null); $script:State.settings.hotkey = $null; Save-State
+        Stop-HotkeyCapture; return
+    }
+    $mods = [int][Windows.Input.Keyboard]::Modifiers
+    if ($key -in 'LeftCtrl', 'RightCtrl', 'LeftAlt', 'RightAlt', 'LeftShift', 'RightShift', 'LWin', 'RWin') {
+        $ui.BtnHotkey.Content = (Get-ModsLabel $mods) + ' + …'; return
+    }
+    if (($mods -band 11) -eq 0) { $ui.HotkeyHint.Text = 'Ajoute Ctrl, Alt ou Win à la touche'; return }
+    $vk = [Windows.Input.KeyInterop]::VirtualKeyFromKey($key)
+    $label = (Get-ModsLabel $mods) + '+' + (Get-KeyLabel $key)
+    $cur = Get-Setting 'hotkey' $null
+    if (-not $cur -or $cur.label -ne $label) {
+        if (-not [CS.Hk]::RegisterHotKey([IntPtr]::Zero, 77, ($mods -bor 0x4000), $vk)) {
+            $ui.BtnHotkey.Content = $label
+            $ui.HotkeyHint.Text = "$label est déjà pris (Windows ou une autre app). Essaie une autre combinaison."
+            return
+        }
+        [void][CS.Hk]::UnregisterHotKey([IntPtr]::Zero, 77)
+    }
+    [void](Sync-State); [void](Get-Setting 'hotkey' $null)
+    $script:State.settings.hotkey = [pscustomobject]@{ mods = $mods; vk = $vk; label = $label }
+    Save-State
+    Stop-HotkeyCapture
+})
 
 # --- Onboarding ---
 $ui.OnbGo.Add_Click({
@@ -1080,24 +1396,57 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
 $ui.ToggleCode.Add_Click({
+    [void](Sync-State)
     $script:State.settings.switchCode = [bool]$ui.ToggleCode.IsChecked
     if (-not $script:State.settings.switchCode) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User'); $script:State.codeActive = '' }
     Save-State; Render-Accounts
 })
-$ui.ToggleClose.Add_Click({ $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
+$ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
+$ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
 $ui.ToggleTray.Add_Click({
+    [void](Sync-State)
     [void](Get-TraySetting)
     $script:State.settings.tray = [bool]$ui.ToggleTray.IsChecked
     Save-State
+    Show-Hotkey
     try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
 })
 $Window.Add_KeyDown({ param($s, $e)
-    if ($e.Key -eq 'Escape') { if ($ui.Dialog.Visibility -eq 'Visible') { $ui.Dialog.Visibility = 'Collapsed' } else { $Window.Close() } }
+    if ($e.Key -eq 'Escape') {
+        if ($ui.Confirm.Visibility -eq 'Visible') { $ui.Confirm.Visibility = 'Collapsed' }
+        elseif ($ui.Dialog.Visibility -eq 'Visible') { $ui.Dialog.Visibility = 'Collapsed' }
+        else { $Window.Close() }
+    }
     if ($e.Key -eq 'Return' -and $ui.Dialog.Visibility -eq 'Visible') { $ui.DlgOk.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
 })
 
+# Rafraichit la fenetre si l'icone (ou un raccourci) a change l'etat pendant qu'elle est ouverte
+$stateTimer = New-Object Windows.Threading.DispatcherTimer
+$stateTimer.Interval = [TimeSpan]::FromSeconds(1)
+$stateTimer.Add_Tick({
+    if ($script:Switching -or $script:CapturingHotkey) { return }
+    if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
+    if ($ui.ViewAccounts.Visibility -eq 'Visible' -and (Sync-State)) { Render-Accounts }
+})
+
+# --- Quoi de neuf : apres une mise a jour, on affiche une fois les nouveautes ---
+$script:WhatsNew = $false
+$lastSeen = [string](Get-Setting 'lastSeenVersion' '')
+if ($lastSeen -ne $AppVersion) {
+    if ($lastSeen -and $script:LocalNotes) {
+        $script:WhatsNew = $true
+        $ui.UpdateText.Text = "Nouveautés de la v$AppVersion"
+        $ui.UpdateNotes.Text = $script:LocalNotes
+        $ui.UpdateNotes.Visibility = 'Visible'
+        $ui.BtnUpdate.Content = 'OK'
+        $ui.UpdateBar.Visibility = 'Visible'
+    }
+    [void](Sync-State); [void](Get-Setting 'lastSeenVersion' ''); $script:State.settings.lastSeenVersion = $AppVersion; Save-State
+}
+
 if ($script:State.accounts.Count -eq 0) { Set-View 'ViewOnboard' } else { Set-View 'ViewAccounts'; Render-Accounts }
 Start-UpdateCheck
+$stateTimer.Start()
 # Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente
 if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
 

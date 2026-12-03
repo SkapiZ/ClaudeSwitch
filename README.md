@@ -10,10 +10,11 @@ Un clic sur un compte : l'app Claude (et Claude Code) passent dessus.</p>
 ## Installation
 
 1. [Télécharge le zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip).
-2. Clic droit sur le zip → **Extraire tout…**, dans un dossier où il restera (par exemple `Documents\ClaudeSwitch`). Ne le déplace plus ensuite.
+2. Clic droit sur le zip → **Extraire tout…**
 3. Dans le dossier extrait, double-clique sur **Installer.cmd**.
    Si Windows affiche un avertissement, clique sur **Exécuter** (ou **Informations complémentaires → Exécuter quand même**).
 
+L'app s'installe dans `%LOCALAPPDATA%\Programs\ClaudeSwitch` : tu peux ensuite supprimer le zip et le dossier extrait.
 Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer, et une icône près de l'horloge.
 
 ## Utilisation
@@ -22,6 +23,8 @@ Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarr
 - Ajoute tes autres comptes avec **Ajouter un compte**.
 - Pour basculer : clique sur un compte dans la fenêtre, ou sur l'icône près de l'horloge (petite flèche ^ en bas à droite).
 - La première fois sur un nouveau compte, Claude s'ouvre sur une session vierge : connecte-toi une fois, c'est tout.
+- Si Claude est ouvert, l'app demande confirmation avant de le fermer (désactivable).
+- **Raccourci clavier** (facultatif) : dans les réglages, clique sur « Aucun » puis appuie sur la combinaison de ton choix. Elle passe au compte suivant depuis n'importe où.
 
 ## Mises à jour
 
