@@ -1,6 +1,6 @@
 {
-    "version": "1.6.1",
-    "notes": "Portugais du Brésil ajouté (choisi tout seul sur un Windows en portugais du Brésil).",
+    "version": "1.6.2",
+    "notes": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
     "files": [
         "ClaudeSwitch.ps1",
         "ClaudeSwitch.xaml",
@@ -15,13 +15,13 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Portugais du Brésil ajouté (choisi tout seul sur un Windows en portugais du Brésil).",
-        "en": "Brazilian Portuguese added (picked automatically on a Windows set to Brazilian Portuguese).",
-        "es": "Se añade el portugués de Brasil (elegido automáticamente en un Windows en portugués de Brasil).",
-        "de": "Brasilianisches Portugiesisch hinzugefügt (wird bei einem Windows auf brasilianischem Portugiesisch automatisch gewählt).",
-        "pt": "Adicionado o português do Brasil (escolhido automaticamente num Windows em português do Brasil).",
-        "pt-BR": "Português do Brasil adicionado (escolhido automaticamente em um Windows em português do Brasil).",
-        "it": "Aggiunto il portoghese del Brasile (scelto automaticamente su un Windows in portoghese del Brasile).",
-        "nl": "Braziliaans Portugees toegevoegd (automatisch gekozen op een Windows in het Braziliaans Portugees)."
+        "fr": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
+        "en": "Fixes \"Session not found on disk\" in Claude Desktop's Code tab after switching accounts: each account's sessions are found again and their conversations put back in the right place.",
+        "es": "Corrige «Sesión no encontrada en el disco» en la pestaña Code de Claude Desktop tras cambiar de cuenta: las sesiones de cada cuenta se recuperan y sus conversaciones vuelven a su sitio.",
+        "de": "Behebt „Sitzung nicht auf der Festplatte gefunden“ im Code-Tab von Claude Desktop nach einem Kontowechsel: Die Sitzungen jedes Kontos werden wiedergefunden und ihre Unterhaltungen an den richtigen Ort zurückgelegt.",
+        "pt": "Corrige «Sessão não encontrada no disco» no separador Code do Claude Desktop após mudar de conta: as sessões de cada conta são recuperadas e as conversas voltam ao sítio certo.",
+        "pt-BR": "Corrige \"Sessão não encontrada no disco\" na aba Code do Claude Desktop depois de trocar de conta: as sessões de cada conta são recuperadas e as conversas voltam para o lugar certo.",
+        "it": "Corregge «Sessione non trovata sul disco» nella scheda Code di Claude Desktop dopo un cambio di account: le sessioni di ogni account vengono ritrovate e le conversazioni rimesse al posto giusto.",
+        "nl": "Lost \"Sessie niet gevonden op schijf\" op in het Code-tabblad van Claude Desktop na het wisselen van account: de sessies van elk account worden teruggevonden en hun gesprekken op de juiste plek teruggezet."
     }
 }

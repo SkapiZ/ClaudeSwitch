@@ -171,6 +171,37 @@ try {
     Check 'Claude ouvert, deja sur B : Claude Code bascule sans relance' ($script:Started -eq $n -and $script:State.codeActive -eq $B.id -and $script:FakeEnv -eq (Get-Acc $B.id).codeDir)
     $script:State.settings.switchCode = $false; Save-State
 
+    Write-Host 'Sessions de l''onglet Code retrouvees apres une bascule'
+    # Cas reel : fiche de A restee dans le dossier de donnees de B (anciennes versions), et
+    # conversation ecrite dans le dossier Claude Code de B (bug <= 1.5) : "session introuvable"
+    (Get-Acc $A.id).uuid = 'uuid-A'; (Get-Acc $B.id).uuid = 'uuid-B'; Save-State
+    $bCode = (Get-Acc $B.id).codeDir
+    $rec = Join-Path $live 'claude-code-sessions\uuid-A\org1\local_1.json'
+    New-Item -ItemType Directory -Force -Path (Split-Path $rec) | Out-Null
+    [IO.File]::WriteAllText($rec, '{ "sessionId": "local_1", "cliSessionId": "cli-a1" }')
+    New-Item -ItemType File -Force -Path (Join-Path $bCode 'projects\H--proj\cli-a1.jsonl') -Value 'conversation' | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $bCode 'projects\H--proj\cli-a1\subagents\x.jsonl') -Value 'sous-agent' | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $bCode 'file-history\cli-a1\f@v1') -Value 'v1' | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $bCode 'projects\H--proj\autre.jsonl') -Value 'session de B' | Out-Null
+    Invoke-Switch (Get-Acc $A.id) { param($m) }
+    Check 'fiche de A ramenee dans ses donnees' (Test-Path (Join-Path $live 'claude-code-sessions\uuid-A\org1\local_1.json'))
+    Check 'fiche retiree des donnees de B' (-not (Test-Path (Join-Path $DeskStash "$($B.id)\claude-code-sessions\uuid-A")))
+    Check 'conversation ramenee dans le dossier utilise' ((Test-Path (Join-Path $CodeHome 'projects\H--proj\cli-a1.jsonl')) -and -not (Test-Path (Join-Path $bCode 'projects\H--proj\cli-a1.jsonl')))
+    Check 'sous-agents et historique des fichiers suivent' ((Test-Path (Join-Path $CodeHome 'projects\H--proj\cli-a1\subagents\x.jsonl')) -and (Test-Path (Join-Path $CodeHome 'file-history\cli-a1\f@v1')))
+    Check 'les autres conversations ne bougent pas' (Test-Path (Join-Path $bCode 'projects\H--proj\autre.jsonl'))
+    # Claude Code bascule active : la conversation de B, plus recente dans ~\.claude, va chez B
+    $rec = Join-Path $DeskStash "$($B.id)\claude-code-sessions\uuid-B\org1\local_2.json"
+    New-Item -ItemType Directory -Force -Path (Split-Path $rec) | Out-Null
+    [IO.File]::WriteAllText($rec, '{ "cliSessionId": "cli-b1" }')
+    New-Item -ItemType File -Force -Path (Join-Path $bCode 'projects\H--proj\cli-b1.jsonl') -Value 'ancienne' | Out-Null
+    (Get-Item (Join-Path $bCode 'projects\H--proj\cli-b1.jsonl')).LastWriteTime = (Get-Date).AddHours(-1)
+    New-Item -ItemType File -Force -Path (Join-Path $CodeHome 'projects\H--proj\cli-b1.jsonl') -Value 'recente' | Out-Null
+    $script:State.settings.switchCode = $true; $script:State.codeActive = $A.id; Save-State
+    Invoke-Switch (Get-Acc $B.id) { param($m) }
+    Check 'copie la plus recente ramenee chez B' ((Get-Content (Join-Path $bCode 'projects\H--proj\cli-b1.jsonl') -Raw).Trim() -eq 'recente' -and -not (Test-Path (Join-Path $CodeHome 'projects\H--proj\cli-b1.jsonl')))
+    Check 'conversation de A laissee dans ~\.claude' (Test-Path (Join-Path $CodeHome 'projects\H--proj\cli-a1.jsonl'))
+    $script:State.settings.switchCode = $false; Save-State
+
     Write-Host 'Copie de secours de state.json'
     Save-State
     Check 'copie de secours creee' (Test-Path $StateBak)

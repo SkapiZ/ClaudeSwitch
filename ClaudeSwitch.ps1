@@ -352,6 +352,7 @@ function Switch-Desktop($target, [scriptblock]$Progress, [scriptblock]$BeforeSta
         $script:State.desktopActive = $target.id
         if (-not $running) {
             if ($BeforeStart) { & $BeforeStart }
+            try { Repair-DesktopSessions $live $target } catch { Write-Log "Sessions Code : $_" }
             & $Progress (T 'sw.opening'); Start-Claude $inst
         }
         return
@@ -386,6 +387,7 @@ function Switch-Desktop($target, [scriptblock]$Progress, [scriptblock]$BeforeSta
     Write-Log "Desktop : $(if ($cur) { $cur.name } else { '?' }) -> $($target.name)"
 
     if ($BeforeStart) { & $BeforeStart }
+    try { Repair-DesktopSessions $live $target } catch { Write-Log "Sessions Code : $_" }
     & $Progress (T 'sw.opening')
     $since = Get-Date
     Start-Claude $inst
@@ -548,6 +550,83 @@ function Switch-Code($target) {
     $script:State.codeActive = $target.id
     Save-State
     Write-Log "Code : -> $($target.name)"
+}
+
+# Dossier Claude Code que l'onglet Code de Claude Desktop utilisera a sa prochaine ouverture
+function Get-ActiveCodeDir {
+    if ($script:State.settings.switchCode -and $script:State.codeActive) { return Get-CodeDir (Get-Acc $script:State.codeActive) }
+    return $CodeHome
+}
+
+function Get-RealPath([string]$path) {
+    $i = Get-Item $path -Force -ErrorAction SilentlyContinue
+    if (-not $i) { return $null }
+    if (($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $i.Target) { return ([string]@($i.Target)[0]).TrimEnd('\') }
+    return $i.FullName.TrimEnd('\')
+}
+
+# Sessions de l'onglet Code de Claude Desktop. Leur fiche (claude-code-sessions\<uuid du compte>)
+# est dans le dossier de donnees de Desktop, mais la conversation elle-meme est dans le dossier de
+# Claude Code (projects\<projet>\<id>.jsonl). Si ce dossier n'est plus le meme qu'a la creation de la
+# session (bascule, reglage Claude Code change, bug des versions <= 1.5), Desktop affiche
+# "Session introuvable sur le disque". Avant chaque ouverture de Claude, on remet donc :
+#  1. les fiches du compte restees dans le dossier de donnees d'un autre compte (anciennes versions
+#     qui ne changeaient pas ce dossier) ;
+#  2. les conversations de ces fiches dans le dossier Claude Code que Desktop va utiliser.
+function Repair-DesktopSessions([string]$live, $target) {
+    if (-not $target -or -not $target.uuid -or -not (Test-Path $live)) { return }
+    $mine = Join-Path $live "claude-code-sessions\$($target.uuid)"
+    foreach ($s in @(Get-ChildItem $DeskStash -Directory -ErrorAction SilentlyContinue)) {
+        $stray = Join-Path $s.FullName "claude-code-sessions\$($target.uuid)"
+        if (-not (Test-Path $stray) -or @(Get-ChildItem $stray -Recurse -Filter 'local_*.json').Count -eq 0) { continue }
+        Merge-Missing $stray $mine
+        Move-ToBackup $stray "fiches-code-$($target.uuid.Substring(0, [Math]::Min(8, $target.uuid.Length)))"
+        Write-Log "Sessions Code de $($target.name) recuperees depuis $($s.Name)"
+    }
+    if (-not (Test-Path $mine)) { return }
+
+    $ids = @{}
+    foreach ($f in @(Get-ChildItem $mine -Recurse -File -Filter 'local_*.json' -ErrorAction SilentlyContinue)) {
+        try { $id = ([IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json).cliSessionId } catch { continue }
+        if ($id -and $id -match '^[\w-]+$') { $ids[$id] = $true }
+    }
+    if (-not $ids.Count) { return }
+
+    $dest = Get-ActiveCodeDir
+    $destProj = Join-Path $dest 'projects'
+    $destReal = Get-RealPath $destProj
+    $seen = @{}
+    if ($destReal) { $seen[$destReal.ToLower()] = $true }
+    $sources = @($CodeHome) + @($script:State.accounts | Where-Object { $_.codeDir } | ForEach-Object { [string]$_.codeDir })
+    $moved = 0
+    foreach ($src in $sources) {
+        $proj = Join-Path $src 'projects'
+        $real = Get-RealPath $proj
+        if (-not $real -or $seen.ContainsKey($real.ToLower())) { continue }
+        $seen[$real.ToLower()] = $true
+        foreach ($p in @(Get-ChildItem $real -Directory -ErrorAction SilentlyContinue)) {
+            foreach ($id in @($ids.Keys)) {
+                $from = Join-Path $p.FullName "$id.jsonl"
+                if (-not (Test-Path $from)) { continue }
+                $toDir = Join-Path $destProj $p.Name
+                $to = Join-Path $toDir "$id.jsonl"
+                # Deja la, et au moins aussi recente : c'est celle-la que Desktop reprendra
+                if ((Test-Path $to) -and (Get-Item $to).LastWriteTimeUtc -ge (Get-Item $from).LastWriteTimeUtc) { continue }
+                try {
+                    New-Item -ItemType Directory -Force -Path $toDir | Out-Null
+                    Move-Item $from $to -Force
+                    # Sous-agents de la session, et historique des fichiers (retour en arriere)
+                    foreach ($pair in @(@((Join-Path $p.FullName $id), (Join-Path $toDir $id)), @((Join-Path $src "file-history\$id"), (Join-Path $dest "file-history\$id")))) {
+                        if (-not (Test-Path $pair[0])) { continue }
+                        if (Test-Path $pair[1]) { Merge-Missing $pair[0] $pair[1] }
+                        else { New-Item -ItemType Directory -Force -Path (Split-Path $pair[1]) | Out-Null; Move-Item $pair[0] $pair[1] }
+                    }
+                    $moved++
+                } catch { Write-Log "Session Code $id : $_" }
+            }
+        }
+    }
+    if ($moved) { Write-Log "Sessions Code de $($target.name) : $moved conversation(s) ramenee(s) dans $dest" }
 }
 
 # Une seule bascule a la fois, tous processus confondus (fenetre, icone, raccourcis) :
