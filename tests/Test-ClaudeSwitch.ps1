@@ -369,12 +369,13 @@ try {
     foreach ($hv in $refs) {
         $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
         if (-not $git) { break }
-        & git -C $repoRoot cat-file -e "$($hv.ref):update.json" 2>$null
+        # cmd : l'erreur de git (clone sans historique, comme sur GitHub) ne doit pas arreter les tests
+        cmd /c "git -C `"$repoRoot`" cat-file -e $($hv.ref):update.json 2>nul"
         if ($LASTEXITCODE -ne 0) { Write-Host "    (commit $($hv.ref.Substring(0,7)) absent de ce clone : non verifie)"; continue }
         $psi = New-Object Diagnostics.ProcessStartInfo('git', "-C `"$repoRoot`" cat-file blob $($hv.ref):update.json"); $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
         $pr = [Diagnostics.Process]::Start($psi); $ms = New-Object IO.MemoryStream; $pr.StandardOutput.BaseStream.CopyTo($ms); $pr.WaitForExit()
         $bytesJ = $ms.ToArray()
-        $sigJ = (& git -C $repoRoot show "$($hv.ref):update.sig" 2>$null) -join ''
+        $sigJ = (cmd /c "git -C `"$repoRoot`" show $($hv.ref):update.sig 2>nul") -join ''
         if (-not (Test-UpdateSignature $bytesJ $sigJ) -or [string](ConvertFrom-ManifestBytes $bytesJ).version -ne $hv.version) { $badRef += $hv.version }
     }
     Check 'update.json : chaque ancienne version est signee a son commit' ($badRef.Count -eq 0) ($badRef -join ', ')
