@@ -331,14 +331,15 @@
       </Grid.RowDefinitions>
 
       <!-- Barre de titre -->
-      <Grid x:Name="TitleBar" Background="Transparent" Margin="18,16,12,0">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <!-- Pas de marge sur la barre elle-meme : tout le haut de la fenetre sert a la deplacer -->
+      <Grid x:Name="TitleBar" Background="Transparent">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,16,0,0">
           <Image x:Name="LogoImg" Width="30" Height="30" Margin="0,0,10,0"/>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="Claude Switch" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
           </StackPanel>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,12,0">
           <Button x:Name="BtnMin" Style="{StaticResource IconBtn}" Content="&#xE921;" ToolTip="@@app.minimize@@"/>
           <Button x:Name="BtnClose" Style="{StaticResource CloseBtn}" Content="&#xE8BB;" ToolTip="@@app.close@@"/>
         </StackPanel>

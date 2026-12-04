@@ -1,11 +1,11 @@
 {
-    "version": "1.10.0",
+    "version": "1.11.0",
     "importance": "normal",
-    "notes": "Chaque compte affiche où en est Claude Code : « En cours », « Attend ta réponse » ou « Terminé », pour le terminal, VS Code et l'onglet Code de l'app. Clic sur ce badge : la fenêtre de la session revient devant. Notification Windows quand une session d'un terminal finit ou attend ta réponse (réglage « Suivi de Claude Code »). Rien à installer : Claude Switch lit l'état que Claude Code note lui-même.",
+    "notes": "• Notes de patch en liste, avec Nouveau, Amélioré ou Corrigé devant chaque changement\n• « Revenir à cette version » dans les notes de patch, si une mise à jour ne te plaît pas\n• Une seule fenêtre Claude Switch à la fois : la relancer ramène celle déjà ouverte\n• La fenêtre se déplace aussi en l'attrapant tout en haut\n• « terminal », « VS Code » ou « app Claude » n'est plus coupé sous les comptes",
     "sha256": {
-        "ClaudeSwitch.ps1": "10219CA4AA2331301BDC1966575061B030A30DE0283C374CF674EC4B5E3CEDA9",
-        "ClaudeSwitch.xaml": "1F8E8D8E145014041E8AE6B3D74D5E0800F11E0BB8F77474747DED4479FB070C",
-        "ClaudeSwitch.lang.json": "3DA322CEFAE405E2E89FC12AC46DDFCD37A5D3C3B87A50AB826A04DFFA9F0B98",
+        "ClaudeSwitch.ps1": "474A5ADA386EEAAA531E0FE35655128F3F7A714ACEB2D414CA20B207C68397EF",
+        "ClaudeSwitch.xaml": "F4BB760A1424216265761F128A6927D1711FFF19AC70F7769FFCE8AD424776B0",
+        "ClaudeSwitch.lang.json": "81E803BD8EFFF9766C1820E31E642B0398E158681BCC3524741A854D8D0E60E6",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
@@ -28,214 +28,233 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "Chaque compte affiche où en est Claude Code : « En cours », « Attend ta réponse » ou « Terminé », pour le terminal, VS Code et l'onglet Code de l'app. Clic sur ce badge : la fenêtre de la session revient devant. Notification Windows quand une session d'un terminal finit ou attend ta réponse (réglage « Suivi de Claude Code »). Rien à installer : Claude Switch lit l'état que Claude Code note lui-même.",
-        "en": "Each account now shows what Claude Code is doing: \"Working\", \"Needs you\" or \"Done\", for the terminal, VS Code and the app's Code tab. Click the badge to bring the session's window to the front. Windows notification when a terminal session finishes or needs you (\"Claude Code activity\" setting). Nothing to install: Claude Switch reads the status Claude Code records itself.",
-        "es": "Cada cuenta muestra qué hace Claude Code: «En curso», «Espera tu respuesta» o «Terminado», para el terminal, VS Code y la pestaña Code de la app. Clic en la etiqueta: la ventana de la sesión pasa al frente. Notificación de Windows cuando una sesión de un terminal termina o espera tu respuesta (ajuste «Seguimiento de Claude Code»). Nada que instalar: Claude Switch lee el estado que Claude Code anota él mismo.",
-        "de": "Jedes Konto zeigt, was Claude Code gerade macht: „Läuft“, „Wartet auf dich“ oder „Fertig“, für Terminal, VS Code und den Code-Tab der App. Klick auf das Abzeichen holt das Fenster der Sitzung nach vorne. Windows-Benachrichtigung, wenn eine Terminal-Sitzung fertig ist oder auf dich wartet (Einstellung „Claude-Code-Aktivität“). Nichts zu installieren: Claude Switch liest den Status, den Claude Code selbst festhält.",
-        "pt": "Cada conta mostra o que o Claude Code está a fazer: «Em curso», «Aguarda a tua resposta» ou «Terminado», para o terminal, o VS Code e o separador Code da app. Clique na etiqueta: a janela da sessão vem para a frente. Notificação do Windows quando uma sessão de um terminal termina ou aguarda a tua resposta (definição «Acompanhamento do Claude Code»). Nada a instalar: o Claude Switch lê o estado que o próprio Claude Code regista.",
-        "pt-BR": "Cada conta mostra o que o Claude Code está fazendo: \"Em andamento\", \"Aguarda sua resposta\" ou \"Concluído\", para o terminal, o VS Code e a aba Code do app. Clique na etiqueta: a janela da sessão vem para a frente. Notificação do Windows quando uma sessão de um terminal termina ou aguarda sua resposta (ajuste \"Acompanhamento do Claude Code\"). Nada para instalar: o Claude Switch lê o estado que o próprio Claude Code registra.",
-        "it": "Ogni account mostra cosa sta facendo Claude Code: «In corso», «Attende la tua risposta» o «Finito», per il terminale, VS Code e la scheda Code dell'app. Clic sull'etichetta: la finestra della sessione torna in primo piano. Notifica di Windows quando una sessione di un terminale finisce o attende la tua risposta (impostazione «Monitoraggio di Claude Code»). Niente da installare: Claude Switch legge lo stato che Claude Code annota da sé.",
-        "nl": "Elk account toont wat Claude Code doet: 'Bezig', 'Wacht op jou' of 'Klaar', voor de terminal, VS Code en het Code-tabblad van de app. Klik op het label: het venster van de sessie komt naar voren. Windows-melding als een terminalsessie klaar is of op jou wacht (instelling 'Claude Code-activiteit'). Niets te installeren: Claude Switch leest de status die Claude Code zelf bijhoudt."
+        "fr": "• Notes de patch en liste, avec Nouveau, Amélioré ou Corrigé devant chaque changement\n• « Revenir à cette version » dans les notes de patch, si une mise à jour ne te plaît pas\n• Une seule fenêtre Claude Switch à la fois : la relancer ramène celle déjà ouverte\n• La fenêtre se déplace aussi en l'attrapant tout en haut\n• « terminal », « VS Code » ou « app Claude » n'est plus coupé sous les comptes",
+        "en": "• Patch notes as a list, with New, Improved or Fixed in front of each change\n• \"Go back to this version\" in the patch notes, if you don't like an update\n• Only one Claude Switch window at a time: opening it again brings back the open one\n• The window can also be dragged from its very top\n• \"terminal\", \"VS Code\" or \"Claude app\" is no longer cut off under the accounts",
+        "es": "• Notas de versión en lista, con Nuevo, Mejorado o Corregido delante de cada cambio\n• «Volver a esta versión» en las notas de versión, si una actualización no te gusta\n• Una sola ventana de Claude Switch a la vez: abrirla otra vez trae la que ya está abierta\n• La ventana también se mueve agarrándola por arriba del todo\n• «terminal», «VS Code» o «app Claude» ya no aparece cortado bajo las cuentas",
+        "de": "• Versionshinweise als Liste, mit Neu, Verbessert oder Behoben vor jeder Änderung\n• „Zu dieser Version zurück“ in den Versionshinweisen, falls dir ein Update nicht gefällt\n• Nur noch ein Claude-Switch-Fenster: erneutes Öffnen holt das offene nach vorne\n• Das Fenster lässt sich auch ganz oben greifen und verschieben\n• „Terminal“, „VS Code“ oder „Claude-App“ wird unter den Konten nicht mehr abgeschnitten",
+        "pt": "• Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada alteração\n• «Voltar a esta versão» nas notas de versão, se uma atualização não te agradar\n• Uma só janela do Claude Switch de cada vez: abri-la de novo traz a que já está aberta\n• A janela também se move ao agarrá-la mesmo no topo\n• «terminal», «VS Code» ou «app Claude» já não aparece cortado por baixo das contas",
+        "pt-BR": "• Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada mudança\n• \"Voltar para esta versão\" nas notas de versão, se uma atualização não te agradar\n• Só uma janela do Claude Switch por vez: abrir de novo traz a que já está aberta\n• A janela também pode ser arrastada pelo topo\n• \"terminal\", \"VS Code\" ou \"app Claude\" não aparece mais cortado embaixo das contas",
+        "it": "• Note di rilascio in elenco, con Nuovo, Migliorato o Corretto davanti a ogni modifica\n• «Torna a questa versione» nelle note di rilascio, se un aggiornamento non ti piace\n• Una sola finestra di Claude Switch alla volta: riaprirla riporta quella già aperta\n• La finestra si sposta anche afferrandola proprio in alto\n• «terminale», «VS Code» o «app Claude» non è più tagliato sotto gli account",
+        "nl": "• Release-opmerkingen als lijst, met Nieuw, Verbeterd of Opgelost voor elke wijziging\n• ‘Terug naar deze versie’ in de release-opmerkingen, als een update je niet bevalt\n• Maar één Claude Switch-venster tegelijk: opnieuw openen haalt het open venster naar voren\n• Het venster is ook helemaal bovenaan te verslepen\n• ‘terminal’, ‘VS Code’ of ‘Claude-app’ wordt onder de accounts niet meer afgekapt"
     },
     "history": [
+        {
+            "version": "1.11.0",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Notes de patch en liste, avec Nouveau, Amélioré ou Corrigé devant chaque changement\n[new] « Revenir à cette version » dans les notes de patch, si une mise à jour ne te plaît pas\n[better] Une seule fenêtre Claude Switch à la fois : la relancer ramène celle déjà ouverte\n[fix] La fenêtre se déplace aussi en l'attrapant tout en haut\n[fix] « terminal », « VS Code » ou « app Claude » n'est plus coupé sous les comptes",
+                "en": "[new] Patch notes as a list, with New, Improved or Fixed in front of each change\n[new] \"Go back to this version\" in the patch notes, if you don't like an update\n[better] Only one Claude Switch window at a time: opening it again brings back the open one\n[fix] The window can also be dragged from its very top\n[fix] \"terminal\", \"VS Code\" or \"Claude app\" is no longer cut off under the accounts",
+                "es": "[new] Notas de versión en lista, con Nuevo, Mejorado o Corregido delante de cada cambio\n[new] «Volver a esta versión» en las notas de versión, si una actualización no te gusta\n[better] Una sola ventana de Claude Switch a la vez: abrirla otra vez trae la que ya está abierta\n[fix] La ventana también se mueve agarrándola por arriba del todo\n[fix] «terminal», «VS Code» o «app Claude» ya no aparece cortado bajo las cuentas",
+                "de": "[new] Versionshinweise als Liste, mit Neu, Verbessert oder Behoben vor jeder Änderung\n[new] „Zu dieser Version zurück“ in den Versionshinweisen, falls dir ein Update nicht gefällt\n[better] Nur noch ein Claude-Switch-Fenster: erneutes Öffnen holt das offene nach vorne\n[fix] Das Fenster lässt sich auch ganz oben greifen und verschieben\n[fix] „Terminal“, „VS Code“ oder „Claude-App“ wird unter den Konten nicht mehr abgeschnitten",
+                "pt": "[new] Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada alteração\n[new] «Voltar a esta versão» nas notas de versão, se uma atualização não te agradar\n[better] Uma só janela do Claude Switch de cada vez: abri-la de novo traz a que já está aberta\n[fix] A janela também se move ao agarrá-la mesmo no topo\n[fix] «terminal», «VS Code» ou «app Claude» já não aparece cortado por baixo das contas",
+                "pt-BR": "[new] Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada mudança\n[new] \"Voltar para esta versão\" nas notas de versão, se uma atualização não te agradar\n[better] Só uma janela do Claude Switch por vez: abrir de novo traz a que já está aberta\n[fix] A janela também pode ser arrastada pelo topo\n[fix] \"terminal\", \"VS Code\" ou \"app Claude\" não aparece mais cortado embaixo das contas",
+                "it": "[new] Note di rilascio in elenco, con Nuovo, Migliorato o Corretto davanti a ogni modifica\n[new] «Torna a questa versione» nelle note di rilascio, se un aggiornamento non ti piace\n[better] Una sola finestra di Claude Switch alla volta: riaprirla riporta quella già aperta\n[fix] La finestra si sposta anche afferrandola proprio in alto\n[fix] «terminale», «VS Code» o «app Claude» non è più tagliato sotto gli account",
+                "nl": "[new] Release-opmerkingen als lijst, met Nieuw, Verbeterd of Opgelost voor elke wijziging\n[new] ‘Terug naar deze versie’ in de release-opmerkingen, als een update je niet bevalt\n[better] Maar één Claude Switch-venster tegelijk: opnieuw openen haalt het open venster naar voren\n[fix] Het venster is ook helemaal bovenaan te verslepen\n[fix] ‘terminal’, ‘VS Code’ of ‘Claude-app’ wordt onder de accounts niet meer afgekapt"
+            }
+        },
         {
             "version": "1.10.0",
             "date": "2026-12-04",
             "importance": "normal",
             "notes": {
-                "fr": "Chaque compte affiche où en est Claude Code : « En cours », « Attend ta réponse » ou « Terminé », pour le terminal, VS Code et l'onglet Code de l'app. Clic sur ce badge : la fenêtre de la session revient devant. Notification Windows quand une session d'un terminal finit ou attend ta réponse (réglage « Suivi de Claude Code »). Rien à installer : Claude Switch lit l'état que Claude Code note lui-même.",
-                "en": "Each account now shows what Claude Code is doing: \"Working\", \"Needs you\" or \"Done\", for the terminal, VS Code and the app's Code tab. Click the badge to bring the session's window to the front. Windows notification when a terminal session finishes or needs you (\"Claude Code activity\" setting). Nothing to install: Claude Switch reads the status Claude Code records itself.",
-                "es": "Cada cuenta muestra qué hace Claude Code: «En curso», «Espera tu respuesta» o «Terminado», para el terminal, VS Code y la pestaña Code de la app. Clic en la etiqueta: la ventana de la sesión pasa al frente. Notificación de Windows cuando una sesión de un terminal termina o espera tu respuesta (ajuste «Seguimiento de Claude Code»). Nada que instalar: Claude Switch lee el estado que Claude Code anota él mismo.",
-                "de": "Jedes Konto zeigt, was Claude Code gerade macht: „Läuft“, „Wartet auf dich“ oder „Fertig“, für Terminal, VS Code und den Code-Tab der App. Klick auf das Abzeichen holt das Fenster der Sitzung nach vorne. Windows-Benachrichtigung, wenn eine Terminal-Sitzung fertig ist oder auf dich wartet (Einstellung „Claude-Code-Aktivität“). Nichts zu installieren: Claude Switch liest den Status, den Claude Code selbst festhält.",
-                "pt": "Cada conta mostra o que o Claude Code está a fazer: «Em curso», «Aguarda a tua resposta» ou «Terminado», para o terminal, o VS Code e o separador Code da app. Clique na etiqueta: a janela da sessão vem para a frente. Notificação do Windows quando uma sessão de um terminal termina ou aguarda a tua resposta (definição «Acompanhamento do Claude Code»). Nada a instalar: o Claude Switch lê o estado que o próprio Claude Code regista.",
-                "pt-BR": "Cada conta mostra o que o Claude Code está fazendo: \"Em andamento\", \"Aguarda sua resposta\" ou \"Concluído\", para o terminal, o VS Code e a aba Code do app. Clique na etiqueta: a janela da sessão vem para a frente. Notificação do Windows quando uma sessão de um terminal termina ou aguarda sua resposta (ajuste \"Acompanhamento do Claude Code\"). Nada para instalar: o Claude Switch lê o estado que o próprio Claude Code registra.",
-                "it": "Ogni account mostra cosa sta facendo Claude Code: «In corso», «Attende la tua risposta» o «Finito», per il terminale, VS Code e la scheda Code dell'app. Clic sull'etichetta: la finestra della sessione torna in primo piano. Notifica di Windows quando una sessione di un terminale finisce o attende la tua risposta (impostazione «Monitoraggio di Claude Code»). Niente da installare: Claude Switch legge lo stato che Claude Code annota da sé.",
-                "nl": "Elk account toont wat Claude Code doet: 'Bezig', 'Wacht op jou' of 'Klaar', voor de terminal, VS Code en het Code-tabblad van de app. Klik op het label: het venster van de sessie komt naar voren. Windows-melding als een terminalsessie klaar is of op jou wacht (instelling 'Claude Code-activiteit'). Niets te installeren: Claude Switch leest de status die Claude Code zelf bijhoudt."
-            }
+                "fr": "[new] Sous chaque compte, ses sessions Claude Code : en cours, attend ta réponse ou terminée\n[new] Clic sur une session : sa fenêtre revient devant\n[new] Notification Windows quand Claude a fini ou attend ta réponse (Réglages, « Suivi de Claude Code »)",
+                "en": "[new] Under each account, its Claude Code sessions: working, waiting for you or done\n[new] Click a session to bring its window to the front\n[new] Windows notification when Claude is done or waiting for you (Settings, \"Claude Code activity\")",
+                "es": "[new] Bajo cada cuenta, sus sesiones de Claude Code: en curso, esperando tu respuesta o terminadas\n[new] Clic en una sesión: su ventana pasa al frente\n[new] Notificación de Windows cuando Claude termina o espera tu respuesta (Ajustes, «Seguimiento de Claude Code»)",
+                "de": "[new] Unter jedem Konto seine Claude-Code-Sitzungen: läuft, wartet auf dich oder fertig\n[new] Klick auf eine Sitzung holt ihr Fenster nach vorne\n[new] Windows-Benachrichtigung, wenn Claude fertig ist oder auf dich wartet (Einstellungen, „Claude-Code-Aktivität“)",
+                "pt": "[new] Por baixo de cada conta, as suas sessões do Claude Code: em curso, à espera da tua resposta ou terminadas\n[new] Clique numa sessão: a janela dela passa para a frente\n[new] Notificação do Windows quando o Claude termina ou espera a tua resposta (Definições, «Acompanhamento do Claude Code»)",
+                "pt-BR": "[new] Embaixo de cada conta, as sessões do Claude Code dela: em andamento, esperando sua resposta ou concluídas\n[new] Clique numa sessão: a janela dela vem para a frente\n[new] Notificação do Windows quando o Claude termina ou espera sua resposta (Ajustes, \"Acompanhamento do Claude Code\")",
+                "it": "[new] Sotto ogni account, le sue sessioni di Claude Code: in corso, in attesa della tua risposta o finite\n[new] Clic su una sessione: la sua finestra torna in primo piano\n[new] Notifica di Windows quando Claude ha finito o aspetta la tua risposta (Impostazioni, «Monitoraggio di Claude Code»)",
+                "nl": "[new] Onder elk account zijn Claude Code-sessies: bezig, wacht op jou of klaar\n[new] Klik op een sessie om het venster ervan naar voren te halen\n[new] Windows-melding als Claude klaar is of op je antwoord wacht (Instellingen, ‘Claude Code-activiteit’)"
+            },
+            "ref": "8c390ef4786df482bac06bf30e574ecc13e9fdb5"
         },
         {
             "version": "1.9.0",
             "date": "2026-12-03",
             "importance": "normal",
             "notes": {
-                "fr": "Nouvelle barre d'onglets en bas : Comptes, Réglages (engrenage), Nouveautés, Guide, Journal et Dossier. Tous les réglages sont rangés par thème sur leur propre page. Transitions et interrupteurs animés. « Basculer aussi Claude Code » devient « Claude Code suit le compte choisi », expliqué plus simplement.",
-                "en": "New tab bar at the bottom: Accounts, Settings (gear), What's new, Guide, Log and Folder. All settings now live on their own page, grouped by topic. Animated transitions and switches. \"Switch Claude Code too\" is now \"Claude Code follows the chosen account\", explained more simply.",
-                "es": "Nueva barra de pestañas abajo: Cuentas, Ajustes (engranaje), Novedades, Guía, Registro y Carpeta. Todos los ajustes están en su propia página, agrupados por tema. Transiciones e interruptores animados. «Cambiar también Claude Code» pasa a ser «Claude Code sigue la cuenta elegida», explicado de forma más sencilla.",
-                "de": "Neue Tab-Leiste unten: Konten, Einstellungen (Zahnrad), Neuigkeiten, Anleitung, Protokoll und Ordner. Alle Einstellungen stehen jetzt auf einer eigenen Seite, nach Themen geordnet. Animierte Übergänge und Schalter. „Claude Code ebenfalls wechseln“ heißt jetzt „Claude Code folgt dem gewählten Konto“ und ist einfacher erklärt.",
-                "pt": "Nova barra de separadores em baixo: Contas, Definições (roda dentada), Novidades, Guia, Registo e Pasta. Todas as definições estão na sua própria página, agrupadas por tema. Transições e interruptores animados. «Mudar também o Claude Code» passa a «O Claude Code segue a conta escolhida», explicado de forma mais simples.",
-                "pt-BR": "Nova barra de abas embaixo: Contas, Ajustes (engrenagem), Novidades, Guia, Registro e Pasta. Todos os ajustes ficam numa página própria, agrupados por tema. Transições e interruptores animados. \"Trocar também o Claude Code\" agora é \"O Claude Code segue a conta escolhida\", explicado de forma mais simples.",
-                "it": "Nuova barra delle schede in basso: Account, Impostazioni (ingranaggio), Novità, Guida, Registro e Cartella. Tutte le impostazioni sono su una pagina dedicata, divise per argomento. Transizioni e interruttori animati. «Cambia anche Claude Code» diventa «Claude Code segue l'account scelto», spiegato in modo più semplice.",
-                "nl": "Nieuwe tabbalk onderaan: Accounts, Instellingen (tandwiel), Nieuw, Uitleg, Logboek en Map. Alle instellingen staan nu op een eigen pagina, per onderwerp. Geanimeerde overgangen en schakelaars. \"Claude Code ook wisselen\" heet nu \"Claude Code volgt het gekozen account\" en is eenvoudiger uitgelegd."
-            }
+                "fr": "[new] Barre d'onglets en bas : Comptes, Réglages, Nouveautés, Guide, Journal et Dossier\n[better] Tous les réglages rangés par thème sur leur propre page\n[better] Transitions et interrupteurs animés\n[better] « Basculer aussi Claude Code » devient « Claude Code suit le compte choisi »",
+                "en": "[new] Tab bar at the bottom: Accounts, Settings, What's new, Guide, Log and Folder\n[better] All settings grouped by topic on their own page\n[better] Animated transitions and switches\n[better] \"Also switch Claude Code\" becomes \"Claude Code follows the chosen account\"",
+                "es": "[new] Barra de pestañas abajo: Cuentas, Ajustes, Novedades, Guía, Registro y Carpeta\n[better] Todos los ajustes ordenados por tema en su propia página\n[better] Transiciones e interruptores animados\n[better] «Cambiar también Claude Code» pasa a ser «Claude Code sigue la cuenta elegida»",
+                "de": "[new] Tableiste unten: Konten, Einstellungen, Neuigkeiten, Anleitung, Protokoll und Ordner\n[better] Alle Einstellungen nach Thema geordnet auf einer eigenen Seite\n[better] Animierte Übergänge und Schalter\n[better] „Claude Code auch wechseln“ heißt jetzt „Claude Code folgt dem gewählten Konto“",
+                "pt": "[new] Barra de separadores em baixo: Contas, Definições, Novidades, Guia, Registo e Pasta\n[better] Todas as definições arrumadas por tema na sua própria página\n[better] Transições e interruptores animados\n[better] «Mudar também o Claude Code» passa a «O Claude Code segue a conta escolhida»",
+                "pt-BR": "[new] Barra de abas embaixo: Contas, Ajustes, Novidades, Guia, Registro e Pasta\n[better] Todos os ajustes organizados por tema em uma página própria\n[better] Transições e interruptores animados\n[better] \"Trocar também o Claude Code\" virou \"O Claude Code segue a conta escolhida\"",
+                "it": "[new] Barra delle schede in basso: Account, Impostazioni, Novità, Guida, Registro e Cartella\n[better] Tutte le impostazioni ordinate per tema in una pagina dedicata\n[better] Transizioni e interruttori animati\n[better] «Cambia anche Claude Code» diventa «Claude Code segue l'account scelto»",
+                "nl": "[new] Tabbalk onderaan: Accounts, Instellingen, Nieuw, Uitleg, Logboek en Map\n[better] Alle instellingen per thema op een eigen pagina\n[better] Geanimeerde overgangen en schakelaars\n[better] ‘Ook Claude Code wisselen’ heet nu ‘Claude Code volgt het gekozen account’"
+            },
+            "ref": "b0a069144d9e38d292c7e40262060a6a33f418d7"
         },
         {
             "version": "1.8.1",
             "date": "2026-12-03",
             "importance": "normal",
             "notes": {
-                "fr": "Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge). Si tu as sauté une version urgente, la suivante reste signalée comme urgente.",
-                "en": "Each update now shows how important it is: normal, recommended (orange) or urgent (red). If you skipped an urgent version, the next one is still flagged as urgent.",
-                "es": "Cada actualización indica su importancia: normal, recomendada (naranja) o urgente (rojo). Si te saltaste una versión urgente, la siguiente sigue marcada como urgente.",
-                "de": "Jedes Update zeigt jetzt seine Wichtigkeit: normal, empfohlen (orange) oder dringend (rot). Wurde eine dringende Version übersprungen, bleibt die nächste als dringend markiert.",
-                "pt": "Cada atualização indica a sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se saltaste uma versão urgente, a seguinte continua marcada como urgente.",
-                "pt-BR": "Cada atualização mostra sua importância: normal, recomendada (laranja) ou urgente (vermelho). Se você pulou uma versão urgente, a próxima continua marcada como urgente.",
-                "it": "Ogni aggiornamento indica la sua importanza: normale, consigliato (arancione) o urgente (rosso). Se hai saltato una versione urgente, la successiva resta segnalata come urgente.",
-                "nl": "Elke update toont nu hoe belangrijk hij is: normaal, aanbevolen (oranje) of dringend (rood). Heb je een dringende versie overgeslagen, dan blijft de volgende als dringend gemarkeerd."
-            }
+                "fr": "[new] Chaque mise à jour indique son importance : normale, recommandée (orange) ou urgente (rouge)\n[better] Une version urgente que tu as sautée reste signalée sur la suivante",
+                "en": "[new] Each update shows how important it is: normal, recommended (orange) or urgent (red)\n[better] An urgent version you skipped is still flagged on the next one",
+                "es": "[new] Cada actualización indica su importancia: normal, recomendada (naranja) o urgente (rojo)\n[better] Una versión urgente que te saltaste sigue señalada en la siguiente",
+                "de": "[new] Jedes Update zeigt seine Wichtigkeit: normal, empfohlen (orange) oder dringend (rot)\n[better] Eine übersprungene dringende Version bleibt beim nächsten Update markiert",
+                "pt": "[new] Cada atualização indica a sua importância: normal, recomendada (laranja) ou urgente (vermelho)\n[better] Uma versão urgente que saltaste continua assinalada na seguinte",
+                "pt-BR": "[new] Cada atualização mostra sua importância: normal, recomendada (laranja) ou urgente (vermelho)\n[better] Uma versão urgente que você pulou continua sinalizada na próxima",
+                "it": "[new] Ogni aggiornamento indica la sua importanza: normale, consigliato (arancione) o urgente (rosso)\n[better] Una versione urgente che hai saltato resta segnalata nella successiva",
+                "nl": "[new] Elke update toont hoe belangrijk hij is: normaal, aanbevolen (oranje) of dringend (rood)\n[better] Een dringende versie die je oversloeg, blijft gemarkeerd bij de volgende"
+            },
+            "ref": "0ce65228f5de47ecee157ceaa6065ea913b6d9b9"
         },
         {
             "version": "1.8.0",
             "date": "2026-12-03",
             "importance": "important",
             "notes": {
-                "fr": "Mises à jour signées : l'app n'installe plus qu'une version signée par son auteur, et vérifie chaque fichier avant de l'utiliser. Même avec le compte GitHub piraté, personne ne peut faire installer autre chose.",
-                "en": "Signed updates: the app now only installs a version signed by its author, and checks every file before using it. Even with the GitHub account hacked, nobody can get anything else installed.",
-                "es": "Actualizaciones firmadas: la app solo instala una versión firmada por su autor y comprueba cada archivo antes de usarlo. Aunque pirateen la cuenta de GitHub, nadie puede hacer instalar otra cosa.",
-                "de": "Signierte Updates: Die App installiert nur noch eine vom Autor signierte Version und prüft jede Datei vor der Verwendung. Selbst mit gehacktem GitHub-Konto kann niemand etwas anderes installieren lassen.",
-                "pt": "Atualizações assinadas: a app só instala uma versão assinada pelo autor e verifica cada ficheiro antes de o usar. Mesmo com a conta do GitHub pirateada, ninguém consegue instalar outra coisa.",
-                "pt-BR": "Atualizações assinadas: o app só instala uma versão assinada pelo autor e verifica cada arquivo antes de usá-lo. Mesmo com a conta do GitHub invadida, ninguém consegue instalar outra coisa.",
-                "it": "Aggiornamenti firmati: l'app installa solo una versione firmata dal suo autore e verifica ogni file prima di usarlo. Anche con l'account GitHub violato, nessuno può far installare altro.",
-                "nl": "Ondertekende updates: de app installeert alleen nog een versie die door de maker is ondertekend en controleert elk bestand vóór gebruik. Zelfs met een gehackt GitHub-account kan niemand iets anders laten installeren."
-            }
+                "fr": "[new] Mises à jour signées : seule une version signée par l'auteur peut s'installer\n[new] Chaque fichier téléchargé est vérifié avant d'être utilisé\n[better] Même avec le compte GitHub piraté, personne ne peut te faire installer autre chose",
+                "en": "[new] Signed updates: only a version signed by the author can be installed\n[new] Every downloaded file is checked before it is used\n[better] Even with the GitHub account hacked, nobody can make you install something else",
+                "es": "[new] Actualizaciones firmadas: solo se instala una versión firmada por el autor\n[new] Cada archivo descargado se comprueba antes de usarse\n[better] Aunque pirateen la cuenta de GitHub, nadie puede hacerte instalar otra cosa",
+                "de": "[new] Signierte Updates: nur eine vom Autor signierte Version wird installiert\n[new] Jede heruntergeladene Datei wird vor der Nutzung geprüft\n[better] Selbst mit gehacktem GitHub-Konto kann dir niemand etwas anderes unterschieben",
+                "pt": "[new] Atualizações assinadas: só se instala uma versão assinada pelo autor\n[new] Cada ficheiro transferido é verificado antes de ser usado\n[better] Mesmo com a conta do GitHub pirateada, ninguém te pode fazer instalar outra coisa",
+                "pt-BR": "[new] Atualizações assinadas: só é instalada uma versão assinada pelo autor\n[new] Cada arquivo baixado é verificado antes de ser usado\n[better] Mesmo com a conta do GitHub invadida, ninguém consegue fazer você instalar outra coisa",
+                "it": "[new] Aggiornamenti firmati: si installa solo una versione firmata dall'autore\n[new] Ogni file scaricato viene verificato prima di essere usato\n[better] Anche con l'account GitHub violato, nessuno può farti installare altro",
+                "nl": "[new] Ondertekende updates: alleen een door de maker ondertekende versie wordt geïnstalleerd\n[new] Elk gedownload bestand wordt gecontroleerd voordat het wordt gebruikt\n[better] Zelfs met een gehackt GitHub-account kan niemand je iets anders laten installeren"
+            },
+            "ref": "9cb829ea8d8ed090c93afa84ed64bba84597325c"
         },
         {
             "version": "1.7.0",
             "date": "2026-12-03",
             "notes": {
-                "fr": "Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier). Onglet « Notes de patch » (clic sur le numéro de version), avec un résumé de toutes les versions manquées. Ouverture et changement de compte plus rapides. Guide plus clair sur les raccourcis.",
-                "en": "Claude Code history shared only between the accounts you choose (\"···\" then Edit). \"Patch notes\" tab (click the version number), with a summary of every version you missed. Faster startup and account switching. Clearer guide about shortcuts.",
-                "es": "Historial de Claude Code compartido solo entre las cuentas que elijas («···» y luego Modificar). Pestaña «Notas de versión» (clic en el número de versión), con un resumen de todas las versiones que te perdiste. Apertura y cambio de cuenta más rápidos. Guía más clara sobre los atajos.",
-                "de": "Claude-Code-Verlauf nur zwischen den gewählten Konten geteilt („···“, dann Bearbeiten). Tab „Versionshinweise“ (Klick auf die Versionsnummer) mit einer Zusammenfassung aller verpassten Versionen. Schnellerer Start und Kontowechsel. Klarere Anleitung zu den Tastenkürzeln.",
-                "pt": "Histórico do Claude Code partilhado só entre as contas que escolheres («···» e depois Editar). Separador «Notas de versão» (clique no número da versão), com um resumo de todas as versões que perdeste. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
-                "pt-BR": "Histórico do Claude Code compartilhado só entre as contas que você escolher (\"···\" e depois Editar). Aba \"Notas de versão\" (clique no número da versão), com um resumo de todas as versões que você perdeu. Abertura e troca de conta mais rápidas. Guia mais claro sobre os atalhos.",
-                "it": "Cronologia di Claude Code condivisa solo tra gli account scelti («···» poi Modifica). Scheda «Note di rilascio» (clic sul numero di versione), con un riepilogo di tutte le versioni perse. Avvio e cambio account più rapidi. Guida più chiara sulle scorciatoie.",
-                "nl": "Claude Code-geschiedenis alleen gedeeld tussen de accounts die je kiest (\"···\" en dan Bewerken). Tabblad \"Release-opmerkingen\" (klik op het versienummer), met een samenvatting van alle gemiste versies. Sneller opstarten en wisselen van account. Duidelijkere uitleg over sneltoetsen."
+                "fr": "[new] Historique de Claude Code partagé seulement entre les comptes choisis (« ··· » puis Modifier)\n[new] Page des notes de patch (clic sur le numéro de version), avec les versions que tu as manquées\n[better] Ouverture et changement de compte plus rapides\n[better] Guide plus clair sur les raccourcis",
+                "en": "[new] Claude Code history shared only between the accounts you choose (\"···\" then Edit)\n[new] Patch notes page (click the version number), including the versions you missed\n[better] Faster startup and account switching\n[better] Clearer guide about shortcuts",
+                "es": "[new] Historial de Claude Code compartido solo entre las cuentas elegidas («···» y luego Editar)\n[new] Página de notas de versión (clic en el número de versión), con las versiones que te perdiste\n[better] Apertura y cambio de cuenta más rápidos\n[better] Guía más clara sobre los atajos",
+                "de": "[new] Claude-Code-Verlauf nur zwischen den gewählten Konten geteilt („···“, dann Bearbeiten)\n[new] Seite mit Versionshinweisen (Klick auf die Versionsnummer), inklusive verpasster Versionen\n[better] Schnellerer Start und Kontowechsel\n[better] Klarere Anleitung zu den Tastenkürzeln",
+                "pt": "[new] Histórico do Claude Code partilhado só entre as contas escolhidas («···» e depois Editar)\n[new] Página de notas de versão (clique no número da versão), com as versões que perdeste\n[better] Abertura e mudança de conta mais rápidas\n[better] Guia mais claro sobre os atalhos",
+                "pt-BR": "[new] Histórico do Claude Code compartilhado só entre as contas escolhidas (\"···\" e depois Editar)\n[new] Página de notas de versão (clique no número da versão), com as versões que você perdeu\n[better] Abertura e troca de conta mais rápidas\n[better] Guia mais claro sobre os atalhos",
+                "it": "[new] Cronologia di Claude Code condivisa solo tra gli account scelti («···» e poi Modifica)\n[new] Pagina delle note di rilascio (clic sul numero di versione), con le versioni che ti sei perso\n[better] Avvio e cambio di account più rapidi\n[better] Guida più chiara sulle scorciatoie",
+                "nl": "[new] Claude Code-geschiedenis alleen gedeeld tussen de gekozen accounts (‘···’ en dan Bewerken)\n[new] Pagina met release-opmerkingen (klik op het versienummer), ook van versies die je miste\n[better] Sneller opstarten en van account wisselen\n[better] Duidelijkere uitleg over sneltoetsen"
             }
         },
         {
             "version": "1.6.2",
             "date": "2026-12-03",
             "notes": {
-                "fr": "Corrige « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte : les sessions de chaque compte sont retrouvées et leurs conversations remises au bon endroit.",
-                "en": "Fixes \"Session not found on disk\" in Claude Desktop's Code tab after switching accounts: each account's sessions are found again and their conversations put back in the right place.",
-                "es": "Corrige «Sesión no encontrada en el disco» en la pestaña Code de Claude Desktop tras cambiar de cuenta: las sesiones de cada cuenta se recuperan y sus conversaciones vuelven a su sitio.",
-                "de": "Behebt „Sitzung nicht auf der Festplatte gefunden“ im Code-Tab von Claude Desktop nach einem Kontowechsel: Die Sitzungen jedes Kontos werden wiedergefunden und ihre Unterhaltungen an den richtigen Ort zurückgelegt.",
-                "pt": "Corrige «Sessão não encontrada no disco» no separador Code do Claude Desktop após mudar de conta: as sessões de cada conta são recuperadas e as conversas voltam ao sítio certo.",
-                "pt-BR": "Corrige \"Sessão não encontrada no disco\" na aba Code do Claude Desktop depois de trocar de conta: as sessões de cada conta são recuperadas e as conversas voltam para o lugar certo.",
-                "it": "Corregge «Sessione non trovata sul disco» nella scheda Code di Claude Desktop dopo un cambio di account: le sessioni di ogni account vengono ritrovate e le conversazioni rimesse al posto giusto.",
-                "nl": "Lost \"Sessie niet gevonden op schijf\" op in het Code-tabblad van Claude Desktop na het wisselen van account: de sessies van elk account worden teruggevonden en hun gesprekken op de juiste plek teruggezet."
+                "fr": "[fix] « Session introuvable sur le disque » dans l'onglet Code de Claude Desktop après un changement de compte",
+                "en": "[fix] \"Session not found on disk\" in the Code tab of Claude Desktop after switching accounts",
+                "es": "[fix] «Sesión no encontrada en el disco» en la pestaña Code de Claude Desktop tras cambiar de cuenta",
+                "de": "[fix] „Sitzung nicht auf dem Datenträger gefunden“ im Code-Tab von Claude Desktop nach einem Kontowechsel",
+                "pt": "[fix] «Sessão não encontrada no disco» no separador Code do Claude Desktop depois de mudar de conta",
+                "pt-BR": "[fix] \"Sessão não encontrada no disco\" na aba Code do Claude Desktop depois de trocar de conta",
+                "it": "[fix] «Sessione non trovata sul disco» nella scheda Code di Claude Desktop dopo un cambio di account",
+                "nl": "[fix] ‘Sessie niet gevonden op schijf’ in het tabblad Code van Claude Desktop na het wisselen van account"
             }
         },
         {
             "version": "1.6.1",
             "date": "2026-12-03",
             "notes": {
-                "fr": "Portugais du Brésil ajouté (choisi tout seul sur un Windows en portugais du Brésil).",
-                "en": "Brazilian Portuguese added (picked automatically on a Windows set to Brazilian Portuguese).",
-                "es": "Se añade el portugués de Brasil (elegido automáticamente en un Windows en portugués de Brasil).",
-                "de": "Brasilianisches Portugiesisch hinzugefügt (wird bei einem Windows auf brasilianischem Portugiesisch automatisch gewählt).",
-                "pt": "Adicionado o português do Brasil (escolhido automaticamente num Windows em português do Brasil).",
-                "pt-BR": "Português do Brasil adicionado (escolhido automaticamente em um Windows em português do Brasil).",
-                "it": "Aggiunto il portoghese del Brasile (scelto automaticamente su un Windows in portoghese del Brasile).",
-                "nl": "Braziliaans Portugees toegevoegd (automatisch gekozen op een Windows in het Braziliaans Portugees)."
+                "fr": "[new] Portugais du Brésil (choisi tout seul sur un Windows en portugais du Brésil)",
+                "en": "[new] Brazilian Portuguese (picked automatically on a Brazilian Portuguese Windows)",
+                "es": "[new] Portugués de Brasil (se elige solo en un Windows en portugués de Brasil)",
+                "de": "[new] Brasilianisches Portugiesisch (automatisch gewählt unter brasilianischem Windows)",
+                "pt": "[new] Português do Brasil (escolhido automaticamente num Windows em português do Brasil)",
+                "pt-BR": "[new] Português do Brasil (escolhido automaticamente num Windows em português do Brasil)",
+                "it": "[new] Portoghese brasiliano (scelto da solo su un Windows in portoghese brasiliano)",
+                "nl": "[new] Braziliaans Portugees (automatisch gekozen op een Braziliaans-Portugese Windows)"
             }
         },
         {
             "version": "1.6.0",
             "date": "2026-12-03",
             "notes": {
-                "fr": "7 langues avec leur drapeau : français, anglais, espagnol, allemand, portugais, italien, néerlandais. Guide de première utilisation (lien « Guide » pour le revoir). Corrige l'onglet Code de Claude Desktop qui restait sur le compte précédent après une bascule. Historique de Claude Code commun à tous les comptes, en option. Retirer un compte range aussi sa connexion Claude Code. Vérification des mises à jour désactivable.",
-                "en": "7 languages with their flag: French, English, Spanish, German, Portuguese, Italian, Dutch. First-run guide (the \"Guide\" link shows it again). Fixes the Code tab of Claude Desktop staying on the previous account after a switch. Optional Claude Code history shared by all accounts. Removing an account also puts away its Claude Code sign-in. Update checks can be turned off.",
-                "es": "7 idiomas con su bandera: francés, inglés, español, alemán, portugués, italiano, neerlandés. Guía de primer uso (el enlace «Guía» la vuelve a mostrar). Corrige la pestaña Code de Claude Desktop, que se quedaba en la cuenta anterior tras un cambio. Historial de Claude Code compartido entre cuentas, opcional. Quitar una cuenta también guarda su sesión de Claude Code. La búsqueda de actualizaciones se puede desactivar.",
-                "de": "7 Sprachen mit Flagge: Französisch, Englisch, Spanisch, Deutsch, Portugiesisch, Italienisch, Niederländisch. Anleitung beim ersten Start (über den Link „Anleitung“ erneut aufrufbar). Behebt, dass der Code-Tab von Claude Desktop nach einem Wechsel beim vorherigen Konto blieb. Optional gemeinsamer Claude-Code-Verlauf für alle Konten. Beim Entfernen eines Kontos wird auch seine Claude-Code-Anmeldung weggeräumt. Update-Prüfung abschaltbar.",
-                "pt": "7 idiomas com a respetiva bandeira: francês, inglês, espanhol, alemão, português, italiano, neerlandês. Guia de primeira utilização (o link «Guia» volta a mostrá-lo). Corrige o separador Code do Claude Desktop, que ficava na conta anterior depois de uma mudança. Histórico do Claude Code partilhado entre contas, opcional. Retirar uma conta também arruma a sessão do Claude Code. A procura de atualizações pode ser desativada.",
-                "it": "7 lingue con la loro bandiera: francese, inglese, spagnolo, tedesco, portoghese, italiano, olandese. Guida al primo avvio (il link «Guida» la mostra di nuovo). Corregge la scheda Code di Claude Desktop, che restava sull'account precedente dopo un cambio. Cronologia di Claude Code condivisa tra gli account, facoltativa. Rimuovere un account mette da parte anche il suo accesso a Claude Code. La ricerca degli aggiornamenti si può disattivare.",
-                "nl": "7 talen met hun vlag: Frans, Engels, Spaans, Duits, Portugees, Italiaans, Nederlands. Uitleg bij de eerste start (de link „Uitleg” toont hem opnieuw). Herstelt het Code-tabblad van Claude Desktop, dat na een wissel op het vorige account bleef. Optioneel gedeelde Claude Code-geschiedenis voor alle accounts. Een account verwijderen ruimt ook de Claude Code-aanmelding op. Controleren op updates kan worden uitgezet.",
-                "pt-BR": "7 idiomas com suas bandeiras: francês, inglês, espanhol, alemão, português, italiano, holandês. Guia de primeiro uso (o link \"Guia\" mostra de novo). Corrige a aba Code do Claude Desktop, que ficava na conta anterior depois de uma troca. Histórico do Claude Code compartilhado entre contas, opcional. Remover uma conta também guarda a sessão do Claude Code. A busca de atualizações pode ser desativada."
+                "fr": "[new] 7 langues, chacune avec son drapeau\n[new] Guide de première utilisation (lien « Guide » pour le revoir)\n[new] Historique de Claude Code commun à tous les comptes, en option\n[better] Retirer un compte range aussi sa connexion Claude Code\n[better] Vérification des mises à jour désactivable\n[fix] L'onglet Code de Claude Desktop restait sur le compte précédent après une bascule",
+                "en": "[new] 7 languages, each with its flag\n[new] First-run guide (\"Guide\" link to see it again)\n[new] Claude Code history shared by all accounts, optional\n[better] Removing an account also puts away its Claude Code login\n[better] Update check can be turned off\n[fix] The Code tab of Claude Desktop stayed on the previous account after a switch",
+                "es": "[new] 7 idiomas, cada uno con su bandera\n[new] Guía de primer uso (enlace «Guía» para verla otra vez)\n[new] Historial de Claude Code común a todas las cuentas, opcional\n[better] Quitar una cuenta también guarda su sesión de Claude Code\n[better] La búsqueda de actualizaciones se puede desactivar\n[fix] La pestaña Code de Claude Desktop se quedaba en la cuenta anterior tras un cambio",
+                "de": "[new] 7 Sprachen, jede mit ihrer Flagge\n[new] Anleitung beim ersten Start (Link „Anleitung“, um sie wieder anzuzeigen)\n[new] Gemeinsamer Claude-Code-Verlauf für alle Konten, optional\n[better] Beim Entfernen eines Kontos wird auch seine Claude-Code-Anmeldung weggeräumt\n[better] Update-Suche abschaltbar\n[fix] Der Code-Tab von Claude Desktop blieb nach einem Wechsel beim vorherigen Konto",
+                "pt": "[new] 7 idiomas, cada um com a sua bandeira\n[new] Guia de primeira utilização (ligação «Guia» para o rever)\n[new] Histórico do Claude Code comum a todas as contas, opcional\n[better] Remover uma conta também arruma a sessão do Claude Code dela\n[better] A procura de atualizações pode ser desativada\n[fix] O separador Code do Claude Desktop ficava na conta anterior depois de uma mudança",
+                "pt-BR": "[new] 7 idiomas, cada um com sua bandeira\n[new] Guia de primeiro uso (link \"Guia\" para rever)\n[new] Histórico do Claude Code comum a todas as contas, opcional\n[better] Remover uma conta também guarda o login do Claude Code dela\n[better] A procura de atualizações pode ser desativada\n[fix] A aba Code do Claude Desktop ficava na conta anterior depois de uma troca",
+                "it": "[new] 7 lingue, ognuna con la sua bandiera\n[new] Guida al primo avvio (link «Guida» per rivederla)\n[new] Cronologia di Claude Code comune a tutti gli account, facoltativa\n[better] Rimuovere un account mette via anche il suo accesso a Claude Code\n[better] Ricerca degli aggiornamenti disattivabile\n[fix] La scheda Code di Claude Desktop restava sull'account precedente dopo un cambio",
+                "nl": "[new] 7 talen, elk met zijn vlag\n[new] Uitleg bij de eerste start (link ‘Uitleg’ om hem terug te zien)\n[new] Claude Code-geschiedenis gedeeld door alle accounts, optioneel\n[better] Een account verwijderen ruimt ook zijn Claude Code-aanmelding op\n[better] Controleren op updates kan uit\n[fix] Het tabblad Code van Claude Desktop bleef na een wissel op het vorige account"
             }
         },
         {
             "version": "1.5.0",
             "date": "2026-12-03",
             "notes": {
-                "fr": "Mises à jour plus sûres (vérifiées avant l'installation, retour automatique à l'ancienne version si la nouvelle ne démarre pas), copie de secours des réglages, vérification après chaque bascule, réglages de Claude Code communs à tous les comptes, touches 1 à 9 pour basculer, ménage des vieilles sauvegardes.",
-                "en": "Safer updates (checked before installing, automatic return to the previous version if the new one does not start), backup copy of your settings, check after each switch, Claude Code settings shared by all accounts, keys 1 to 9 to switch, cleanup of old backups.",
-                "es": "Actualizaciones más seguras (verificadas antes de instalarse, vuelta automática a la versión anterior si la nueva no arranca), copia de seguridad de los ajustes, verificación tras cada cambio, ajustes de Claude Code comunes a todas las cuentas, teclas 1 a 9 para cambiar, limpieza de copias antiguas.",
-                "de": "Sicherere Updates (vor der Installation geprüft, automatische Rückkehr zur alten Version, wenn die neue nicht startet), Sicherungskopie der Einstellungen, Prüfung nach jedem Wechsel, gemeinsame Claude-Code-Einstellungen für alle Konten, Tasten 1 bis 9 zum Wechseln, Aufräumen alter Sicherungen.",
-                "pt": "Atualizações mais seguras (verificadas antes de instalar, regresso automático à versão anterior se a nova não arrancar), cópia de segurança das definições, verificação após cada troca, definições do Claude Code comuns a todas as contas, teclas 1 a 9 para trocar, limpeza de cópias antigas.",
-                "pt-BR": "Atualizações mais seguras (verificadas antes de instalar, volta automática à versão anterior se a nova não abrir), cópia de segurança das configurações, verificação após cada troca, configurações do Claude Code comuns a todas as contas, teclas 1 a 9 para trocar, limpeza de backups antigos.",
-                "it": "Aggiornamenti più sicuri (verificati prima dell'installazione, ritorno automatico alla versione precedente se la nuova non si avvia), copia di sicurezza delle impostazioni, verifica dopo ogni cambio, impostazioni di Claude Code comuni a tutti gli account, tasti da 1 a 9 per cambiare, pulizia dei vecchi backup.",
-                "nl": "Veiligere updates (gecontroleerd vóór installatie, automatisch terug naar de vorige versie als de nieuwe niet start), reservekopie van je instellingen, controle na elke wissel, Claude Code-instellingen gedeeld door alle accounts, toetsen 1 tot 9 om te wisselen, opruimen van oude back-ups."
+                "fr": "[new] Touches 1 à 9 pour basculer de compte\n[new] Copie de secours des réglages\n[new] Réglages de Claude Code communs à tous les comptes\n[better] Mises à jour vérifiées avant l'installation, et retour automatique à l'ancienne version si la nouvelle ne démarre pas\n[better] Vérification après chaque bascule\n[better] Ménage automatique des vieilles sauvegardes",
+                "en": "[new] Keys 1 to 9 to switch accounts\n[new] Backup copy of the settings\n[new] Claude Code settings shared by all accounts\n[better] Updates checked before installing, and automatic return to the old version if the new one doesn't start\n[better] Check after each switch\n[better] Automatic cleanup of old backups",
+                "es": "[new] Teclas 1 a 9 para cambiar de cuenta\n[new] Copia de seguridad de los ajustes\n[new] Ajustes de Claude Code comunes a todas las cuentas\n[better] Actualizaciones comprobadas antes de instalar, y vuelta automática a la versión anterior si la nueva no arranca\n[better] Comprobación tras cada cambio\n[better] Limpieza automática de copias antiguas",
+                "de": "[new] Tasten 1 bis 9 zum Kontowechsel\n[new] Sicherungskopie der Einstellungen\n[new] Claude-Code-Einstellungen für alle Konten gemeinsam\n[better] Updates werden vor der Installation geprüft, mit automatischer Rückkehr zur alten Version, falls die neue nicht startet\n[better] Prüfung nach jedem Wechsel\n[better] Automatisches Aufräumen alter Sicherungen",
+                "pt": "[new] Teclas 1 a 9 para mudar de conta\n[new] Cópia de segurança das definições\n[new] Definições do Claude Code comuns a todas as contas\n[better] Atualizações verificadas antes da instalação, com regresso automático à versão anterior se a nova não arrancar\n[better] Verificação depois de cada mudança\n[better] Limpeza automática de cópias antigas",
+                "pt-BR": "[new] Teclas 1 a 9 para trocar de conta\n[new] Cópia de segurança dos ajustes\n[new] Ajustes do Claude Code comuns a todas as contas\n[better] Atualizações verificadas antes da instalação, com volta automática à versão anterior se a nova não abrir\n[better] Verificação depois de cada troca\n[better] Limpeza automática de backups antigos",
+                "it": "[new] Tasti da 1 a 9 per cambiare account\n[new] Copia di sicurezza delle impostazioni\n[new] Impostazioni di Claude Code comuni a tutti gli account\n[better] Aggiornamenti verificati prima dell'installazione, con ritorno automatico alla versione precedente se la nuova non parte\n[better] Verifica dopo ogni cambio\n[better] Pulizia automatica dei vecchi backup",
+                "nl": "[new] Toetsen 1 tot 9 om van account te wisselen\n[new] Reservekopie van de instellingen\n[new] Claude Code-instellingen gedeeld door alle accounts\n[better] Updates worden vóór installatie gecontroleerd, met automatisch terug naar de oude versie als de nieuwe niet start\n[better] Controle na elke wissel\n[better] Oude back-ups worden automatisch opgeruimd"
             }
         },
         {
             "version": "1.4.0",
             "date": "2026-12-03",
             "notes": {
-                "fr": "Confirmation avant de fermer Claude, raccourci clavier au choix, compte actif visible sur l'icône, menu sombre, app installée dans AppData (plus dans Téléchargements), bascules plus sûres.",
-                "en": "Confirmation before closing Claude, keyboard shortcut of your choice, active account shown on the icon, dark menu, app installed in AppData (no longer in Downloads), safer switches.",
-                "es": "Confirmación antes de cerrar Claude, atajo de teclado a elegir, cuenta activa visible en el icono, menú oscuro, app instalada en AppData (ya no en Descargas), cambios más seguros.",
-                "de": "Bestätigung vor dem Schließen von Claude, frei wählbares Tastenkürzel, aktives Konto auf dem Symbol sichtbar, dunkles Menü, App in AppData installiert (nicht mehr in Downloads), sicherere Wechsel.",
-                "pt": "Confirmação antes de fechar o Claude, atalho de teclado à escolha, conta ativa visível no ícone, menu escuro, app instalada no AppData (já não nas Transferências), trocas mais seguras.",
-                "pt-BR": "Confirmação antes de fechar o Claude, atalho de teclado à sua escolha, conta ativa visível no ícone, menu escuro, app instalado no AppData (não mais em Downloads), trocas mais seguras.",
-                "it": "Conferma prima di chiudere Claude, scorciatoia da tastiera a scelta, account attivo visibile sull'icona, menu scuro, app installata in AppData (non più in Download), cambi più sicuri.",
-                "nl": "Bevestiging vóór het sluiten van Claude, zelf te kiezen sneltoets, actief account zichtbaar op het pictogram, donker menu, app geïnstalleerd in AppData (niet meer in Downloads), veiligere wissels."
+                "fr": "[new] Confirmation avant de fermer Claude\n[new] Raccourci clavier au choix\n[new] Compte actif visible sur l'icône\n[better] Menu sombre\n[better] App installée dans AppData au lieu de Téléchargements\n[better] Bascules plus sûres",
+                "en": "[new] Confirmation before closing Claude\n[new] Keyboard shortcut of your choice\n[new] Active account shown on the icon\n[better] Dark menu\n[better] App installed in AppData instead of Downloads\n[better] Safer switches",
+                "es": "[new] Confirmación antes de cerrar Claude\n[new] Atajo de teclado a elegir\n[new] Cuenta activa visible en el icono\n[better] Menú oscuro\n[better] App instalada en AppData en lugar de Descargas\n[better] Cambios más seguros",
+                "de": "[new] Bestätigung vor dem Schließen von Claude\n[new] Tastenkürzel nach Wahl\n[new] Aktives Konto auf dem Symbol sichtbar\n[better] Dunkles Menü\n[better] App in AppData statt im Download-Ordner installiert\n[better] Sicherere Wechsel",
+                "pt": "[new] Confirmação antes de fechar o Claude\n[new] Atalho de teclado à escolha\n[new] Conta ativa visível no ícone\n[better] Menu escuro\n[better] App instalada em AppData em vez de Transferências\n[better] Mudanças mais seguras",
+                "pt-BR": "[new] Confirmação antes de fechar o Claude\n[new] Atalho de teclado à sua escolha\n[new] Conta ativa visível no ícone\n[better] Menu escuro\n[better] App instalado em AppData em vez de Downloads\n[better] Trocas mais seguras",
+                "it": "[new] Conferma prima di chiudere Claude\n[new] Scorciatoia da tastiera a scelta\n[new] Account attivo visibile sull'icona\n[better] Menu scuro\n[better] App installata in AppData invece che in Download\n[better] Cambi più sicuri",
+                "nl": "[new] Bevestiging voordat Claude wordt gesloten\n[new] Sneltoets naar keuze\n[new] Actief account zichtbaar op het pictogram\n[better] Donker menu\n[better] App geïnstalleerd in AppData in plaats van Downloads\n[better] Veiliger wisselen"
             }
         },
         {
             "version": "1.3.2",
             "date": "2026-12-02",
             "notes": {
-                "fr": "Corrige l'erreur « processus introuvable » pendant une bascule.",
-                "en": "Fixes the \"process not found\" error during a switch.",
-                "es": "Corrige el error «proceso no encontrado» durante un cambio.",
-                "de": "Behebt den Fehler „Prozess nicht gefunden“ während eines Wechsels.",
-                "pt": "Corrige o erro «processo não encontrado» durante uma troca.",
-                "pt-BR": "Corrige o erro \"processo não encontrado\" durante uma troca.",
-                "it": "Corregge l'errore «processo non trovato» durante un cambio.",
-                "nl": "Lost de fout \"proces niet gevonden\" tijdens een wissel op."
+                "fr": "[fix] Erreur « processus introuvable » pendant une bascule",
+                "en": "[fix] \"Process not found\" error during a switch",
+                "es": "[fix] Error «proceso no encontrado» durante un cambio",
+                "de": "[fix] Fehler „Prozess nicht gefunden“ während eines Wechsels",
+                "pt": "[fix] Erro «processo não encontrado» durante uma mudança",
+                "pt-BR": "[fix] Erro \"processo não encontrado\" durante uma troca",
+                "it": "[fix] Errore «processo non trovato» durante un cambio",
+                "nl": "[fix] Foutmelding ‘proces niet gevonden’ tijdens een wissel"
             }
         },
         {
             "version": "1.3.1",
             "date": "2026-12-02",
             "notes": {
-                "fr": "Nouvelle icône plus visible (aussi sur les raccourcis), avatars recadrables (glisser + zoom).",
-                "en": "New, more visible icon (also on the shortcuts), avatars you can crop (drag + zoom).",
-                "es": "Nuevo icono más visible (también en los accesos directos), avatares recortables (arrastrar + zoom).",
-                "de": "Neues, besser sichtbares Symbol (auch auf den Verknüpfungen), zuschneidbare Avatare (ziehen + zoomen).",
-                "pt": "Novo ícone mais visível (também nos atalhos), avatares recortáveis (arrastar + zoom).",
-                "pt-BR": "Novo ícone mais visível (também nos atalhos), avatares que podem ser recortados (arrastar + zoom).",
-                "it": "Nuova icona più visibile (anche sui collegamenti), avatar ritagliabili (trascina + zoom).",
-                "nl": "Nieuw, beter zichtbaar pictogram (ook op de snelkoppelingen), bij te snijden avatars (slepen + zoomen)."
+                "fr": "[new] Avatars recadrables (glisser et zoomer)\n[better] Nouvelle icône plus visible, aussi sur les raccourcis",
+                "en": "[new] Croppable avatars (drag and zoom)\n[better] New, more visible icon, also on shortcuts",
+                "es": "[new] Avatares recortables (arrastrar y hacer zoom)\n[better] Nuevo icono más visible, también en los accesos directos",
+                "de": "[new] Zuschneidbare Avatare (ziehen und zoomen)\n[better] Neues, besser sichtbares Symbol, auch auf Verknüpfungen",
+                "pt": "[new] Avatares recortáveis (arrastar e fazer zoom)\n[better] Novo ícone mais visível, também nos atalhos",
+                "pt-BR": "[new] Avatares recortáveis (arrastar e dar zoom)\n[better] Novo ícone mais visível, também nos atalhos",
+                "it": "[new] Avatar ritagliabili (trascina e zoom)\n[better] Nuova icona più visibile, anche sui collegamenti",
+                "nl": "[new] Bij te snijden avatars (slepen en zoomen)\n[better] Nieuw, beter zichtbaar pictogram, ook op snelkoppelingen"
             }
         },
         {
             "version": "1.2.0",
             "date": "2026-12-02",
             "notes": {
-                "fr": "Icône près de l'horloge pour changer de compte en 2 clics.",
-                "en": "Icon next to the clock to switch accounts in 2 clicks.",
-                "es": "Icono junto al reloj para cambiar de cuenta en 2 clics.",
-                "de": "Symbol neben der Uhr, um das Konto mit 2 Klicks zu wechseln.",
-                "pt": "Ícone junto ao relógio para trocar de conta em 2 cliques.",
-                "pt-BR": "Ícone ao lado do relógio para trocar de conta em 2 cliques.",
-                "it": "Icona vicino all'orologio per cambiare account in 2 clic.",
-                "nl": "Pictogram naast de klok om in 2 klikken van account te wisselen."
+                "fr": "[new] Icône près de l'horloge pour changer de compte en 2 clics",
+                "en": "[new] Icon next to the clock to switch accounts in 2 clicks",
+                "es": "[new] Icono junto al reloj para cambiar de cuenta en 2 clics",
+                "de": "[new] Symbol neben der Uhr, um das Konto mit 2 Klicks zu wechseln",
+                "pt": "[new] Ícone junto ao relógio para mudar de conta em 2 cliques",
+                "pt-BR": "[new] Ícone perto do relógio para trocar de conta em 2 cliques",
+                "it": "[new] Icona vicino all'orologio per cambiare account in 2 clic",
+                "nl": "[new] Pictogram bij de klok om in 2 klikken van account te wisselen"
             }
         },
         {
             "version": "1.1.0",
             "date": "2026-12-02",
             "notes": {
-                "fr": "Mises à jour automatiques, menu « ··· » lisible, avatars en image.",
-                "en": "Automatic updates, readable \"···\" menu, picture avatars.",
-                "es": "Actualizaciones automáticas, menú «···» legible, avatares con imagen.",
-                "de": "Automatische Updates, gut lesbares „···“-Menü, Bild-Avatare.",
-                "pt": "Atualizações automáticas, menu «···» legível, avatares com imagem.",
-                "pt-BR": "Atualizações automáticas, menu \"···\" legível, avatares com imagem.",
-                "it": "Aggiornamenti automatici, menu «···» leggibile, avatar con immagine.",
-                "nl": "Automatische updates, leesbaar \"···\"-menu, avatars met afbeelding."
+                "fr": "[new] Mises à jour automatiques\n[new] Avatars en image\n[better] Menu « ··· » plus lisible",
+                "en": "[new] Automatic updates\n[new] Picture avatars\n[better] Easier to read \"···\" menu",
+                "es": "[new] Actualizaciones automáticas\n[new] Avatares con imagen\n[better] Menú «···» más legible",
+                "de": "[new] Automatische Updates\n[new] Avatare als Bild\n[better] Besser lesbares „···“-Menü",
+                "pt": "[new] Atualizações automáticas\n[new] Avatares com imagem\n[better] Menu «···» mais legível",
+                "pt-BR": "[new] Atualizações automáticas\n[new] Avatares com imagem\n[better] Menu \"···\" mais legível",
+                "it": "[new] Aggiornamenti automatici\n[new] Avatar con immagine\n[better] Menu «···» più leggibile",
+                "nl": "[new] Automatische updates\n[new] Avatars met afbeelding\n[better] Beter leesbaar ‘···’-menu"
             }
         }
     ]

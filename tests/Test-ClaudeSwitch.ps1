@@ -337,6 +337,47 @@ try {
     $langsAll = @($all.PSObject.Properties.Name)
     $bad = @($real.history | Where-Object { $n = $_.notes; @($langsAll | Where-Object { -not $n.$_ }).Count })
     Check 'update.json : notes dans toutes les langues' ($bad.Count -eq 0) (@($bad | ForEach-Object version) -join ', ')
+    $untagged = @(foreach ($hv in $real.history) { foreach ($lg in $langsAll) { foreach ($ln in @(ConvertFrom-NoteText ([string]$hv.notes.$lg))) { if (-not $ln.Kind) { "$($hv.version)/$lg" } } } })
+    Check 'update.json : chaque ligne a son etiquette (Nouveau, Ameliore, Corrige)' ($untagged.Count -eq 0) (($untagged | Select-Object -First 5) -join ', ')
+    $plainBad = @($langsAll | Where-Object { -not $real.notesI18n.$_ -or $real.notesI18n.$_ -match '\[(new|better|fix)\]' })
+    Check 'update.json : resume lisible par les anciennes versions (sans etiquettes)' ($plainBad.Count -eq 0) ($plainBad -join ', ')
+
+    Write-Host 'Notes en liste et retour a une ancienne version'
+    $ln = @(ConvertFrom-NoteText "[new] Un`r`n[fix]  Deux`n`n• Trois")
+    Check 'une ligne par changement, etiquette lue' ($ln.Count -eq 3 -and $ln[0].Kind -eq 'new' -and $ln[1].Kind -eq 'fix' -and $ln[1].Text -eq 'Deux')
+    Check 'ancien format (sans etiquette) garde tel quel' ($ln[2].Kind -eq '' -and $ln[2].Text -eq 'Trois' -and @(ConvertFrom-NoteText 'Un seul paragraphe').Count -eq 1)
+    $sha = '0123456789abcdef0123456789abcdef01234567'
+    $localManifest = [pscustomobject]@{ history = @(
+        [pscustomobject]@{ version = '1.10.0'; ref = $sha; notes = [pscustomobject]@{ fr = 'x' } },
+        [pscustomobject]@{ version = '1.9.0'; ref = $sha; notes = [pscustomobject]@{ fr = 'x' } },
+        [pscustomobject]@{ version = '1.8.0'; ref = 'main'; notes = [pscustomobject]@{ fr = 'x' } },
+        [pscustomobject]@{ version = '1.7.0'; notes = [pscustomobject]@{ fr = 'x' } }) }
+    $keepVer = $AppVersion; $AppVersion = '1.10.0'
+    $vn = @(Get-VersionNotes '')
+    Check 'retour possible : version plus ancienne avec son commit' (Test-CanGoBack $vn[1])
+    Check 'pas de retour vers la version installee' (-not (Test-CanGoBack $vn[0]))
+    Check 'pas de retour sans commit exact (branche ou rien)' (-not (Test-CanGoBack $vn[2]) -and -not (Test-CanGoBack $vn[3]) -and $vn[2].Ref -eq '')
+    $AppVersion = $keepVer
+    $gb = $src.Substring($src.IndexOf('function Install-OldVersion')); $gb = $gb.Substring(0, $gb.IndexOf("`n}") + 2)
+    Check 'retour : signature et numero verifies avant l''installation' ($gb.IndexOf('Test-UpdateSignature $json') -gt 0 -and $gb.IndexOf('-ne $h.Version') -gt 0 -and $gb.IndexOf('Test-UpdateSignature $json') -lt $gb.IndexOf('Install-Update'))
+    Check 'retour : mises a jour automatiques en pause' ($inst.IndexOf('Set-UpdateCheck $false') -gt 0 -and $inst.IndexOf('Set-UpdateCheck $false') -lt $inst.IndexOf('$Window.Close()'))
+    # Chaque version ou l'on peut revenir : son update.json signe existe a ce commit, avec ce numero
+    $refs = @($real.history | Where-Object { $_.ref })
+    Check 'update.json : commits des anciennes versions bien formes' (@($refs | Where-Object { $_.ref -notmatch '^[0-9a-f]{40}$' }).Count -eq 0 -and $refs.Count -ge 1)
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    $badRef = @()
+    foreach ($hv in $refs) {
+        $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+        if (-not $git) { break }
+        & git -C $repoRoot cat-file -e "$($hv.ref):update.json" 2>$null
+        if ($LASTEXITCODE -ne 0) { Write-Host "    (commit $($hv.ref.Substring(0,7)) absent de ce clone : non verifie)"; continue }
+        $psi = New-Object Diagnostics.ProcessStartInfo('git', "-C `"$repoRoot`" cat-file blob $($hv.ref):update.json"); $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
+        $pr = [Diagnostics.Process]::Start($psi); $ms = New-Object IO.MemoryStream; $pr.StandardOutput.BaseStream.CopyTo($ms); $pr.WaitForExit()
+        $bytesJ = $ms.ToArray()
+        $sigJ = (& git -C $repoRoot show "$($hv.ref):update.sig" 2>$null) -join ''
+        if (-not (Test-UpdateSignature $bytesJ $sigJ) -or [string](ConvertFrom-ManifestBytes $bytesJ).version -ne $hv.version) { $badRef += $hv.version }
+    }
+    Check 'update.json : chaque ancienne version est signee a son commit' ($badRef.Count -eq 0) ($badRef -join ', ')
 
     Write-Host 'Menage des sauvegardes'
     $bk = Join-Path $tmp 'menage'
@@ -443,6 +484,17 @@ try {
     $r5 = Get-SessionAlert @{ k1 = 'busy' } @{ $A.id = @(New-FakeSess 'k1' 'open') }
     Check 'notification : tache courte finie (ouverte) aussi' ([bool]$r5.Alert)
     Check 'textes des etats traduits' (-not @($SessionStates + 'open' | Where-Object { (T "status.$_") -eq "status.$_" }).Count)
+    Check 'textes des lieux traduits' (-not @('app', 'term', 'vscode' | Where-Object { (T "status.where.$_") -eq "status.where.$_" }).Count)
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; cwd = 'C:\x\y'; entrypoint = 'claude-vscode' }
+    Check 'lieu : VS Code' (@(Get-CodeSessions $sd)[0].Where -eq 'vscode')
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; cwd = 'C:\x\y'; entrypoint = 'cli' }
+    Check 'lieu : terminal' (@(Get-CodeSessions $sd)[0].Where -eq 'term')
+    $t0 = Get-Date
+    $cs = @(Get-CardSessions @(
+        [pscustomobject]@{ Name = 'b1'; Status = 'busy'; Since = $t0 }, [pscustomobject]@{ Name = 'o1'; Status = 'open'; Since = $t0 },
+        [pscustomobject]@{ Name = 'd1'; Status = 'done'; Since = $t0.AddMinutes(-5) }, [pscustomobject]@{ Name = 'd2'; Status = 'done'; Since = $t0 },
+        [pscustomobject]@{ Name = 'w1'; Status = 'waiting'; Since = $t0.AddHours(-1) }, $null))
+    Check 'carte : attend, puis termine (recent d''abord), puis en cours ; ouvertes cachees' ((($cs | ForEach-Object Name) -join ',') -eq 'w1,d2,d1,b1')
 
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')

@@ -27,16 +27,16 @@ $accs = @(
 )
 $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 # Fausses sessions Claude Code (badges des cartes) : de petits processus qui attendent, avec le
-# fichier d'etat que Claude Code ecrit pour chacune. Perso : 2 en cours ; Travail : attend + termine.
+# fichier d'etat que Claude Code ecrit pour chacune. Perso : 2 en cours (terminal, app) ; Travail : attend (terminal) + termine (VS Code).
 $codeFake = Join-Path $env:TEMP ('cs-snap-code-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $sleepers = @()
 $nowMs = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
-foreach ($f in @(@('a1', 'busy', 'site'), @('a1', 'busy', 'api'), @('a2', 'waiting', 'rapport'), @('a2', 'idle', 'factures'))) {
+foreach ($f in @(@('a1', 'busy', 'site-web', 'cli'), @('a1', 'busy', 'Refonte du menu', 'claude-desktop'), @('a2', 'waiting', 'rapport', 'cli'), @('a2', 'idle', 'factures', 'claude-vscode'))) {
     $sp = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile -Command Start-Sleep 900'
     $sleepers += $sp
     $dir = Join-Path $codeFake "$($f[0])\sessions"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $o = @{ pid = $sp.Id; procStart = [string]$sp.StartTime.ToFileTimeUtc(); cwd = "C:\projets\$($f[2])"; status = $f[1]; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 60000; entrypoint = 'cli' }
+    $o = @{ pid = $sp.Id; procStart = [string]$sp.StartTime.ToFileTimeUtc(); cwd = "C:\projets\$($f[2])"; status = $f[1]; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 60000; entrypoint = $f[3] }
     [IO.File]::WriteAllText((Join-Path $dir "$($sp.Id).json"), ($o | ConvertTo-Json -Compress), $utf8)
 }
 foreach ($a in $accs) { $a.codeDir = Join-Path $codeFake $a.id }

@@ -954,9 +954,20 @@ function Get-VersionNotes([string]$since) {
     foreach ($h in $all) {
         if (-not $h.version) { continue }
         try { if ($since -and [version]$h.version -le [version]$since) { continue } } catch { continue }
-        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes); Importance = (Get-ImportanceLevel $h.importance) }
+        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes); Importance = (Get-ImportanceLevel $h.importance); Ref = $(if ([string]$h.ref -match '^[0-9a-f]{40}$') { [string]$h.ref } else { '' }) }
     }
 }
+# Texte d'une version -> une ligne par changement. "[new] ...", "[better] ...", "[fix] ..." donnent
+# l'etiquette Nouveau / Ameliore / Corrige ; une ligne sans etiquette (ancien format) reste telle quelle.
+function ConvertFrom-NoteText([string]$text) {
+    foreach ($l in ($text -split "`r?`n")) {
+        $l = $l.Trim(); if (-not $l) { continue }
+        if ($l -match '^\[(new|better|fix)\]\s*(.*)$') { [pscustomobject]@{ Kind = $Matches[1]; Text = $Matches[2] } }
+        else { [pscustomobject]@{ Kind = ''; Text = ($l -replace '^[•\-]\s*', '') } }
+    }
+}
+# Versions ou l'on peut revenir : plus anciennes que celle installee, avec le commit de leur update.json signe
+function Test-CanGoBack($h) { [bool]($h.Ref -and $AppVersion -and [version]$h.Version -lt [version]$AppVersion) }
 # Importance d'une version (update.json, "importance", signee comme le reste) :
 #   0 normale (par defaut)   1 "important" : recommandee   2 "critical" : urgente (faille, perte de donnees...)
 function Get-ImportanceLevel($v) { switch ([string]$v) { 'critical' { 2 } 'important' { 1 } default { 0 } } }
@@ -1074,6 +1085,7 @@ function Get-CodeSessions([string]$dir) {
         $out += [pscustomobject]@{
             Pid = [int]$j.pid; Key = "$($j.pid)-$ft"; Status = $st; WaitingFor = [string]$j.waitingFor
             Name = $name; Cwd = [string]$j.cwd; Since = $since; Desktop = ([string]$j.entrypoint -eq 'claude-desktop')
+            Where = $(if ([string]$j.entrypoint -eq 'claude-desktop') { 'app' } elseif ([string]$j.entrypoint -match 'vscode') { 'vscode' } else { 'term' })
         }
     }
     return $out
@@ -1101,10 +1113,16 @@ function Get-SessionLabel([string]$status, [int]$n) {
 }
 
 function Get-SessionLine($s) {
-    $l = "$($s.Name) : " + (T "status.$($s.Status)")
-    if ($s.Desktop) { $l += ' ' + (T 'status.desktop') }
+    $l = (T "status.$($s.Status)") + " · $($s.Name) (" + (T "status.where.$($s.Where)") + ')'
     if ($s.Since -and $s.Status -ne 'open') { $l += ' · ' + $s.Since.ToString('HH:mm') }
     return $l
+}
+
+# Sessions a montrer sur la carte d'un compte : celles qui ont quelque chose a dire, les plus
+# urgentes d'abord (attend > termine > en cours), puis les plus recentes
+function Get-CardSessions($sess) {
+    $rank = @{ waiting = 0; done = 1; busy = 2 }
+    return @($sess | Where-Object { $_ -and $rank.ContainsKey($_.Status) } | Sort-Object @{ e = { $rank[$_.Status] } }, @{ e = { $_.Since }; Descending = $true })
 }
 
 # Notification a montrer (icone pres de l'horloge) : une session vient de finir ou se met a attendre
@@ -1510,6 +1528,28 @@ if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git'))) {
     } catch { Write-Log "Installation dans $InstallDir impossible, l'app reste ici : $_" }
 }
 
+# Une seule fenetre a la fois : si elle est deja ouverte, on la ramene devant et on s'arrete.
+# On attend un peu avant d'abandonner : apres une mise a jour, l'ancienne version lance la nouvelle
+# juste avant de se fermer. Les essais (tests, captures) ont leur propre dossier : pas concernes.
+$WindowShowName = 'Local\ClaudeSwitchWindowShow'
+if (-not $env:CLAUDESWITCH_ROOT -and -not $env:CLAUDESWITCH_SNAPSHOT) {
+    $script:WindowMutex = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchWindow')
+    $mine = $false
+    try { $mine = $script:WindowMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+    if (-not $mine) {
+        try {
+            # La fenetre deja ouverte a le droit de passer devant (c'est l'utilisateur qui vient de cliquer)
+            Add-Type -Name Fg -Namespace CS -MemberDefinition '[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p);'
+            [void][CS.Fg]::AllowSetForegroundWindow(-1)
+        } catch {}
+        $ev = $null
+        if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
+        try { $mine = $script:WindowMutex.WaitOne(4000) } catch [Threading.AbandonedMutexException] { $mine = $true }
+        if (-not $mine) { exit }
+    }
+    $script:WindowShowEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $WindowShowName)
+}
+
 [xml]$Xaml = Get-Content (Join-Path $AppDir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
 
 # Textes du XAML ecrits @@cle@@ : traduits directement dans le XML avant le chargement (bien plus
@@ -1629,6 +1669,8 @@ $UpdateRepo = 'SkapiZ/ClaudeSwitch'
 $script:UpdRef = 'main'
 $AppVersion = '0.0.0'
 $script:LocalNotes = ''
+# Copie de developpement (dossier git) : revenir a une ancienne version ecraserait les sources
+$script:IsDevCopy = Test-Path (Join-Path $AppDir '.git')
 # Notes de version dans la langue choisie (notesI18n), sinon en anglais, sinon "notes" (francais)
 function Show-Notes {
     $ui.NotesList.Children.Clear()
@@ -1644,9 +1686,38 @@ function Show-Notes {
         if ($h.Date) { $r = New-Object Windows.Documents.Run("   " + (Format-NoteDate $h.Date)); $r.FontSize = 11; $r.FontWeight = [Windows.FontWeights]::Normal; $r.Foreground = Brush '#9C93AE'; $head.Inlines.Add($r) }
         if ($h.Importance -ge 1) { $r = New-Object Windows.Documents.Run("   " + (T (@('', 'notes.important', 'notes.critical')[$h.Importance]))); $r.FontSize = 11; $r.Foreground = Brush (@('', '#FFB38A', '#FF7A8A')[$h.Importance]); $head.Inlines.Add($r) }
         if ($h.Version -eq $AppVersion) { $r = New-Object Windows.Documents.Run("   " + (T 'notes.current')); $r.FontSize = 11; $r.Foreground = Brush '#FF8CC8'; $head.Inlines.Add($r) }
-        $body = New-Object Windows.Controls.TextBlock
-        $body.Text = $h.Text; $body.TextWrapping = 'Wrap'; $body.FontSize = 12; $body.Foreground = Brush '#9C93AE'; $body.Margin = '0,4,0,0'; $body.LineHeight = 18
-        [void]$sp.Children.Add($head); [void]$sp.Children.Add($body)
+        [void]$sp.Children.Add($head)
+        # Une ligne par changement, avec son etiquette de couleur
+        $tags = @{ new = @('#8CEBD7', '#1F3A36'); better = @('#B79CFF', '#2E2645'); fix = @('#FFB38A', '#3A2C26') }
+        $first = $true
+        foreach ($ln in @(ConvertFrom-NoteText $h.Text)) {
+            $g = New-Object Windows.Controls.Grid; $g.Margin = $(if ($first) { '0,7,0,0' } else { '0,5,0,0' }); $first = $false
+            $c0 = New-Object Windows.Controls.ColumnDefinition; $c0.Width = New-Object Windows.GridLength(80)
+            $c1 = New-Object Windows.Controls.ColumnDefinition
+            [void]$g.ColumnDefinitions.Add($c0); [void]$g.ColumnDefinitions.Add($c1)
+            if ($ln.Kind) {
+                $pill = New-Object Windows.Controls.Border; $pill.CornerRadius = 7; $pill.Padding = '6,1,6,2'; $pill.HorizontalAlignment = 'Left'; $pill.VerticalAlignment = 'Top'; $pill.Margin = '0,1,0,0'
+                $pill.Background = Brush $tags[$ln.Kind][1]
+                $pt = New-Object Windows.Controls.TextBlock; $pt.Text = T "notes.tag.$($ln.Kind)"; $pt.FontSize = 10.5; $pt.FontWeight = [Windows.FontWeights]::SemiBold; $pt.Foreground = Brush $tags[$ln.Kind][0]
+                $pill.Child = $pt; [void]$g.Children.Add($pill)
+            } else {
+                $dot = New-Object Windows.Controls.TextBlock; $dot.Text = '•'; $dot.Foreground = Brush '#7E7594'; $dot.FontSize = 12; $dot.Margin = '6,0,0,0'
+                [void]$g.Children.Add($dot)
+            }
+            $body = New-Object Windows.Controls.TextBlock
+            $body.Text = $ln.Text; $body.TextWrapping = 'Wrap'; $body.FontSize = 12; $body.Foreground = Brush '#CFC6E0'; $body.LineHeight = 17
+            [Windows.Controls.Grid]::SetColumn($body, 1); [void]$g.Children.Add($body)
+            [void]$sp.Children.Add($g)
+        }
+        if ($script:Http -and -not $script:IsDevCopy -and (Test-CanGoBack $h)) {
+            $back = New-Object Windows.Controls.TextBlock
+            $back.Text = '↶  ' + (T 'notes.goback'); $back.FontSize = 11.5; $back.Foreground = Brush '#9C93AE'; $back.Margin = '0,9,0,0'; $back.HorizontalAlignment = 'Right'
+            $back.Cursor = [Windows.Input.Cursors]::Hand; $back.Tag = $h
+            $back.Add_MouseEnter({ param($o, $e) $o.Foreground = Brush '#FF8CC8'; $o.TextDecorations = [Windows.TextDecorations]::Underline })
+            $back.Add_MouseLeave({ param($o, $e) $o.Foreground = Brush '#9C93AE'; $o.TextDecorations = $null })
+            $back.Add_MouseLeftButtonUp({ param($o, $e) Install-OldVersion $o.Tag })
+            [void]$sp.Children.Add($back)
+        }
         $card.Child = $sp
         [void]$ui.NotesList.Children.Add($card)
     }
@@ -1828,7 +1899,12 @@ function Install-Update {
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
         Write-Log "Mise a jour : v$AppVersion -> v$($r.version) (ancienne version : $bak)"
 
-        Show-Result (T 'update.done' $r.version) $true
+        if ($script:GoingBack) {
+            # Ancienne version demandee : pas de mise a jour automatique qui la remplacerait aussitot
+            Set-UpdateCheck $false
+            Write-Log "Retour a la v$($r.version) : verification des mises a jour en pause"
+            Show-Result (T 'goback.done' $r.version) $true
+        } else { Show-Result (T 'update.done' $r.version) $true }
         # L'icone tourne encore avec l'ancien code : on la ferme, la fenetre relancee la redemarre
         Stop-Tray
         for ($i = 0; $i -lt 20 -and (Test-TrayRunning); $i++) { Wait-Pump 200 }
@@ -1849,6 +1925,42 @@ function Install-Update {
         Write-Log "ERREUR mise a jour : $_"
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
         Show-Result (T 'update.failed' $_.Exception.Message) $false
+    }
+}
+
+# Retour a une ancienne version (notes de patch). Meme chemin qu'une mise a jour : update.json de
+# cette version lu a son commit exact (ref, notee dans le update.json signe installe), signature
+# verifiee avec nos cles, puis chaque fichier verifie et essaye avant l'installation, et retour
+# automatique si elle ne demarre pas. Les mises a jour automatiques sont mises en pause, sinon
+# l'ancienne version se remettrait aussitot a jour.
+function Install-OldVersion($h) {
+    if (-not $script:Http -or $script:IsDevCopy -or -not (Test-CanGoBack $h)) { return }
+    if ([Windows.MessageBox]::Show((T 'goback.confirm' $h.Version), 'Claude Switch', 'YesNo', 'Question') -ne 'Yes') { return }
+    $saved = @($script:Remote, $script:RemoteJson, $script:RemoteSig, $script:UpdRef)
+    Show-Busy (T 'update.downloading' $h.Version)
+    try {
+        $script:UpdRef = $h.Ref
+        $tj = $script:Http.GetByteArrayAsync((Get-UpdateUrl 'update.json'))
+        $ts = $script:Http.GetStringAsync((Get-UpdateUrl 'update.sig'))
+        while (-not ($tj.IsCompleted -and $ts.IsCompleted)) { Wait-Pump 100 }
+        if ($tj.Status -ne 'RanToCompletion') { throw (T 'update.dlfail' 'update.json') }
+        if ($ts.Status -ne 'RanToCompletion') { throw (T 'update.unsigned' 'update.json') }
+        $json = [byte[]]$tj.Result
+        if (-not (Test-UpdateSignature $json ([string]$ts.Result))) { throw (T 'update.unsigned' 'update.json') }
+        $m = ConvertFrom-ManifestBytes $json
+        if ([string]$m.version -ne $h.Version) { throw (T 'update.tampered' 'update.json') }
+        $script:Remote = $m; $script:RemoteJson = $json; $script:RemoteSig = [string]$ts.Result
+    } catch {
+        Write-Log "ERREUR retour a la v$($h.Version) : $_"
+        $script:Remote, $script:RemoteJson, $script:RemoteSig, $script:UpdRef = $saved
+        Show-Result (T 'update.failed' $_.Exception.Message) $false
+        return
+    }
+    $script:GoingBack = $true
+    try { Install-Update } finally {
+        # Si l'installation a echoue, la fenetre reste ouverte : la mise a jour proposee redevient celle d'avant
+        $script:GoingBack = $false
+        $script:Remote, $script:RemoteJson, $script:RemoteSig, $script:UpdRef = $saved
     }
 }
 
@@ -2232,6 +2344,49 @@ function New-Card($acc) {
         $t3 = New-Object Windows.Controls.TextBlock; $t3.Text = T 'card.notconnected'; $t3.FontSize = 11; $t3.Foreground = Brush '#FFB38A'; $t3.Margin = '0,3,0,0'
         [void]$sp.Children.Add($t3)
     }
+    # Sessions Claude Code du compte : une ligne par session (etat, nom, ou elle tourne).
+    # Clic sur une ligne = sa fenetre revient devant (pas de bascule de compte).
+    $shown = @(Get-CardSessions $script:CodeSess[$acc.id])
+    if ($shown.Count) {
+        $box = New-Object Windows.Controls.StackPanel; $box.Margin = '0,6,0,0'
+        $colors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
+        foreach ($s in ($shown | Select-Object -First 3)) {
+            $row = New-Object Windows.Controls.Border
+            $row.Tag = "pid:$($s.Pid)"; $row.Cursor = [Windows.Input.Cursors]::Hand
+            $row.Background = [Windows.Media.Brushes]::Transparent; $row.CornerRadius = 6; $row.Padding = '4,1,4,1'; $row.Margin = '-4,0,0,0'
+            $row.ToolTip = (Get-SessionLine $s) + "`n" + (T 'status.click')
+            $row.Add_MouseEnter({ param($o, $e) $o.Background = Brush '#2E2840' })
+            $row.Add_MouseLeave({ param($o, $e) $o.Background = [Windows.Media.Brushes]::Transparent })
+            $rg = New-Object Windows.Controls.Grid
+            foreach ($w in 'Auto', '*', 'Auto') { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { New-Object Windows.GridLength(1, [Windows.GridUnitType]::Star) } else { [Windows.GridLength]::Auto }); [void]$rg.ColumnDefinitions.Add($cd) }
+            $dot = New-Object Windows.Shapes.Ellipse; $dot.Width = 7; $dot.Height = 7; $dot.Fill = Brush $colors[$s.Status]; $dot.Margin = '0,1,7,0'; $dot.VerticalAlignment = 'Center'
+            if ($s.Status -eq 'busy') {
+                # Point qui respire : ca travaille
+                $an = New-Object Windows.Media.Animation.DoubleAnimation(1, 0.25, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900)))
+                $an.AutoReverse = $true; $an.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+                $dot.BeginAnimation([Windows.UIElement]::OpacityProperty, $an)
+            }
+            [void]$rg.Children.Add($dot)
+            $tx = New-Object Windows.Controls.TextBlock; $tx.FontSize = 11.5; $tx.TextTrimming = 'CharacterEllipsis'
+            $r1 = New-Object Windows.Documents.Run((T "status.$($s.Status)")); $r1.Foreground = Brush $colors[$s.Status]; $r1.FontWeight = [Windows.FontWeights]::SemiBold
+            $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = Brush '#CFC6E0'
+            foreach ($r in $r1, $r2) { $tx.Inlines.Add($r) }
+            [Windows.Controls.Grid]::SetColumn($tx, 1); [void]$rg.Children.Add($tx)
+            # Ou elle tourne : colonne a part, jamais coupee (c'est le nom qui se raccourcit)
+            $wh = New-Object Windows.Controls.TextBlock; $wh.FontSize = 11; $wh.Foreground = Brush '#7E7594'; $wh.Margin = '8,0,0,0'; $wh.VerticalAlignment = 'Center'
+            $wh.Text = T "status.where.$($s.Where)"
+            [Windows.Controls.Grid]::SetColumn($wh, 2); [void]$rg.Children.Add($wh)
+            $row.Child = $rg
+            [void]$box.Children.Add($row)
+        }
+        if ($shown.Count -gt 3) {
+            $more3 = New-Object Windows.Controls.TextBlock; $more3.FontSize = 11; $more3.Foreground = Brush '#7E7594'; $more3.Margin = '14,1,0,0'
+            $more3.Text = T 'status.more' ($shown.Count - 3)
+            $more3.ToolTip = (@($shown | Select-Object -Skip 3 | ForEach-Object { Get-SessionLine $_ })) -join "`n"
+            [void]$box.Children.Add($more3)
+        }
+        [void]$sp.Children.Add($box)
+    }
     [Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
 
     # Badges
@@ -2246,18 +2401,6 @@ function New-Card($acc) {
         $bc = New-Badge (T 'card.code') '#2E2840' '#CFC6E0'
         $bc.ToolTip = T 'card.code.tip'
         [void]$badges.Children.Add($bc)
-    }
-    # Sessions Claude Code du compte : un badge par etat, clic = ramene la fenetre de la plus recente
-    $sess = @($script:CodeSess[$acc.id] | Where-Object { $_ })
-    foreach ($st in $SessionStates) {
-        $list = @($sess | Where-Object { $_.Status -eq $st } | Sort-Object Since -Descending)
-        if (-not $list.Count) { continue }
-        $colors = @{ waiting = @('#FFB38A', '#1A1622'); done = @('#8CEBD7', '#1A1622'); busy = @('#3A3352', '#CFC6E0') }[$st]
-        $bs = New-Badge (Get-SessionLabel $st $list.Count) $colors[0] $colors[1]
-        $bs.Tag = "pid:$($list[0].Pid)"
-        $bs.Cursor = [Windows.Input.Cursors]::Hand
-        $bs.ToolTip = (@($list | ForEach-Object { Get-SessionLine $_ }) + '' + (T 'status.click')) -join "`n"
-        [void]$badges.Children.Add($bs)
     }
     [Windows.Controls.Grid]::SetColumn($badges, 2); [void]$g.Children.Add($badges)
 
@@ -2817,4 +2960,16 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
         $Window.Close()
     })
 }
+# Une autre ouverture de l'app demande la fenetre : on la ramene devant
+if ($script:WindowShowEv) {
+    $showTimer = New-Object Windows.Threading.DispatcherTimer
+    $showTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $showTimer.Add_Tick({
+        if (-not $script:WindowShowEv.WaitOne(0)) { return }
+        if ($Window.WindowState -eq 'Minimized') { $Window.WindowState = 'Normal' }
+        $Window.Topmost = $true; [void]$Window.Activate(); $Window.Topmost = $false
+    })
+    $showTimer.Start()
+}
 $Window.ShowDialog() | Out-Null
+if ($script:WindowMutex) { try { $script:WindowMutex.ReleaseMutex() } catch {} }
