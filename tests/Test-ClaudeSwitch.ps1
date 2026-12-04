@@ -477,10 +477,10 @@ try {
     $wa0 = @{ L = 0.0; T = 0.0; R = 1920.0; B = 1040.0 }
     Check 'compagnon : pose au milieu de l''ecran = reste libre' ((Get-CompSnapTarget 900 500 $wa0).Dock -eq 'free')
     $tg = Get-CompSnapTarget 1860 500 $wa0
-    Check 'compagnon : pres du bord droit = aimante a droite' ($tg.Dock -eq 'right' -and $tg.TX -eq 1880 -and $tg.TY -eq 500)
+    Check 'compagnon : pres du bord droit = aimante a droite, avec une marge' ($tg.Dock -eq 'right' -and $tg.TX -eq 1860 -and $tg.TY -eq 500)
     Check 'compagnon : pres du bas = aimante en bas' ((Get-CompSnapTarget 700 990 $wa0).Dock -eq 'bottom')
     $tg = Get-CompSnapTarget 1870 1000 $wa0
-    Check 'compagnon : pres du coin = aimante dans le coin' ($tg.Dock -eq 'bottom-right' -and $tg.TX -eq 1880 -and $tg.TY -eq 1000 -and $tg.DX -lt 0 -and $tg.DY -lt 0)
+    Check 'compagnon : pres du coin = aimante dans le coin, pas colle' ($tg.Dock -eq 'bottom-right' -and $tg.TX -eq 1860 -and $tg.TY -eq 980 -and $tg.DX -lt 0 -and $tg.DY -lt 0)
     Set-CompDock $tg.Dock $tg.DX $tg.DY
     Check 'compagnon : dans un coin, l''eventail part en diagonale vers l''interieur' ((@((Get-CompFanLayout 4 -1e9 1e9).Points | ForEach-Object { $_.X - $cmp.BX + $_.Y - $cmp.BY }) | Measure-Object -Sum).Sum -lt -300)
     Set-CompSide 'left'
@@ -488,11 +488,21 @@ try {
     $script:CompSess = @{ c2 = @([pscustomobject]@{ Status = 'waiting'; Name = 'site'; Desktop = $false; Since = (Get-Date); Key = 'k' }) }
     $cmp.MoodUntil = [datetime]::MinValue; Update-CompMood
     Check 'compagnon : une session attend ta reponse = il guette (yeux grands ouverts)' ($cmp.Mood -eq 'waiting' -and $cmp.EyeLevel -gt 1)
+    Check 'compagnon : il attend ta reponse = un ? au-dessus' ($cmp.PropAsk.Visibility -eq 'Visible' -and $cmp.PropLaptop.Visibility -ne 'Visible')
+    Set-CompMood 'busy'
+    Check 'compagnon : il travaille = ordinateur + contour lumineux qui suit sa forme' ($cmp.PropLaptop.Visibility -eq 'Visible' -and $cmp.Spinner.Visibility -eq 'Visible' -and $cmp.Spinner.Data.ToString() -eq $cmp.Shell.Data.ToString())
+    Set-CompMood 'worried'
+    Check 'compagnon : inquiet = goutte de sueur' ($cmp.PropSweat.Visibility -eq 'Visible' -and $cmp.PropLaptop.Visibility -ne 'Visible' -and $cmp.PropAsk.Visibility -ne 'Visible')
+    $script:State.settings | Add-Member -Force dndUntil ((Get-Date).AddMinutes(30).ToString('o'))
+    Check 'ne pas deranger : actif, le compagnon ne remplace plus les notifications' ((Test-CompDnd) -and -not (Test-CompCovers))
+    $script:State.settings | Add-Member -Force dndUntil ((Get-Date).AddMinutes(-1).ToString('o'))
+    Check 'ne pas deranger : termine tout seul' (-not (Test-CompDnd) -and (Test-CompCovers))
+    $script:State.settings.PSObject.Properties.Remove('dndUntil')
     Set-CompMood 'dizzy'
     Check 'compagnon : tete qui tourne (yeux en spirale)' ($cmp.DizzyEyes.Visibility -eq 'Visible' -and $cmp.EyeL.Visibility -ne 'Visible')
     Set-CompMood 'idle'
     Show-CompMenu
-    Check 'compagnon : clic droit = petit menu a 3 choix' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 3)
+    Check 'compagnon : clic droit = petit menu a 4 choix (dont ne pas deranger)' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 4)
     Hide-CompMenu
     $pw = New-TrayPanel
     Check 'panneau de l''icone : une ligne par compte + 3 actions' (@($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] }).Count -ge (@($script:State.accounts).Count + 3))
@@ -733,10 +743,10 @@ try {
     # Heure de remise a zero deduite des releves de Desktop : debut de la serie en cours + 5 h
     & $hist $qLive @(@{ t = (& $msQ 400); org = 'o'; u = @{ fh = 60; sd = 10 } }, @{ t = (& $msQ 120); org = 'o'; u = @{ fh = 5; sd = 12 } }, @{ t = (& $msQ 30); org = 'o'; u = @{ fh = 40; sd = 15 } })
     $qr = Get-AccountQuota $qa $nowQ
-    Check 'quota : remise a zero deduite (premier releve de la fenetre + 5 h), notee estimee' ($qr.FiveHour -eq 40 -and $qr.FiveHourEstimated -and [Math]::Abs(($qr.FiveHourReset - $nowQ.AddMinutes(-120).AddHours(5)).TotalMinutes) -lt 1)
+    Check 'quota : remise a zero deduite (premier releve de la fenetre + 5 h, arrondi aux 10 min), notee estimee' ($qr.FiveHour -eq 40 -and $qr.FiveHourEstimated -and ($nowQ.AddMinutes(-120).AddHours(5) - $qr.FiveHourReset).TotalMinutes -ge 0 -and ($nowQ.AddMinutes(-120).AddHours(5) - $qr.FiveHourReset).TotalMinutes -lt 10 -and $qr.FiveHourReset.Minute % 10 -eq 0)
     Check 'quota : remise a zero, aucune heure passee -> chiffre encore valable' ($null -eq $qr.FiveHourBack)
     $qr = Get-AccountQuota $qa $nowQ.AddHours(3.5)
-    Check 'quota : heure passee -> "revenu", plus de chiffre 5 h' ($null -eq $qr.FiveHour -and $qr.FiveHourBack -and [Math]::Abs(($qr.FiveHourBack - $nowQ.AddMinutes(-120).AddHours(5)).TotalMinutes) -lt 1 -and $qr.Week -eq 15)
+    Check 'quota : heure passee -> "revenu", plus de chiffre 5 h' ($null -eq $qr.FiveHour -and $qr.FiveHourBack -and [Math]::Abs(($qr.FiveHourBack - $nowQ.AddMinutes(-120).AddHours(5)).TotalMinutes) -lt 10 -and $qr.Week -eq 15)
     Check 'quota : "revenu" oublie 5 h apres' ($null -eq (Get-AccountQuota $qa $nowQ.AddHours(9)).FiveHourBack)
     Check 'quota : "il y a"' ((Format-Ago $nowQ.AddMinutes(-5) $nowQ) -eq (T 'unit.min' 5) -and (Format-Ago $nowQ.AddMinutes(-190) $nowQ) -eq (T 'unit.h' 3) -and (Format-Ago $nowQ.AddDays(-3) $nowQ) -eq (T 'unit.d' 3) -and (Format-Ago $nowQ $nowQ) -eq (T 'unit.min' 1))
     $script:State.desktopActive = $keepAct; $script:State.dataDir = $keepDir
@@ -763,6 +773,22 @@ try {
     Check 'quota : retour annonce apres la remise a zero' (@($g4.Alerts).Count -eq 1 -and $g4.Alerts[0].Kind -eq 'back' -and -not $g4.State[$A.id].High)
     $qs[$A.id] = [pscustomobject]@{ FiveHour = 5; Week = 95; FiveHourReset = $null; WeekReset = $null }
     Check 'quota : semaine a 90 % -> alerte semaine' (@((Get-QuotaAlerts $g4.State $qs $n0).Alerts | Where-Object { $_.Window -eq 'week' }).Count -eq 1)
+    # Cas vecu : 100 % a 22:14, reset deduit 23:38 alors que Desktop dit 0 % a 23:30 -> revenu tout de suite
+    $nq = Get-Date '2026-12-04T23:00:00'
+    $qs2 = @{ $A.id = [pscustomobject]@{ FiveHour = 100; Week = 17; FiveHourReset = $nq.AddMinutes(38); WeekReset = $null; At = $nq.AddMinutes(-46) } }
+    $h0 = Get-QuotaAlerts $null $qs2 $nq
+    $qs2[$A.id] = [pscustomobject]@{ FiveHour = 0; Week = 17; FiveHourReset = $null; WeekReset = $null; At = $nq.AddMinutes(30) }
+    $h1 = Get-QuotaAlerts $h0.State $qs2 $nq.AddMinutes(31)
+    Check 'quota : nouveau releve sous la limite = "revenu" sans attendre l''heure deduite' (@($h1.Alerts).Count -eq 1 -and $h1.Alerts[0].Kind -eq 'back')
+    $ms = { param($d) [double]([DateTimeOffset]$d).ToUnixTimeMilliseconds() }
+    $smp = @([pscustomobject]@{ t = (& $ms (Get-Date '2026-12-04T18:23:42')); u = [pscustomobject]@{ fh = 0 } }, [pscustomobject]@{ t = (& $ms (Get-Date '2026-12-04T18:38:38')); u = [pscustomobject]@{ fh = 2 } })
+    Check 'quota : debut de fenetre entre le dernier 0 % et le premier releve, arrondi aux 10 min' ((Get-FiveHourStart $smp) -eq (Get-Date '2026-12-04T18:30:00'))
+    $now5 = Get-Date '2026-12-04T15:00:00'
+    $smp = @(@(-50, 40), @(-30, 50), @(-5, 62) | ForEach-Object { [pscustomobject]@{ t = (& $ms $now5.AddMinutes($_[0])); u = [pscustomobject]@{ fh = $_[1] } } })
+    $eta = Get-FiveHourEta $smp $now5.AddHours(3) $now5
+    Check 'quota : prevision "plein vers" au rythme de la derniere heure' ($eta -and [Math]::Abs(($eta - $now5.AddMinutes(-5).AddMinutes(38 / (22 / 45.0))).TotalMinutes) -lt 1) ("$eta")
+    Check 'quota : pas de prevision si la remise a zero arrive avant' ($null -eq (Get-FiveHourEta $smp $now5.AddMinutes(30) $now5))
+    Check 'theme clair : fond clair, texte fonce, couleur fixe gardee' ((Convert-ThemeHex '#1A1622' 'clair') -match '^#[C-F]' -and (Convert-ThemeHex '#F2EEF8' 'clair') -match '^#[0-3]' -and (Convert-ThemeHex '#FFFFFF' 'clair') -eq '#FFFFFF')
     Check 'plus de marge : le compte le moins charge, sous la limite' ((Get-BestAccount $qs).id -eq $B.id -and $null -eq (Get-BestAccount $qs $B.id))
     Check 'menu : quota court' ((Format-QuotaShort ([pscustomobject]@{ FiveHour = 72; Week = 10 })) -eq '5 h 72 % · semaine 10 %' -and (Format-QuotaShort $null) -eq '')
 

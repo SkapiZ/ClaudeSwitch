@@ -489,6 +489,12 @@
                     <TextBlock Text="@@set.notifyquota.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="ToggleCompNotif" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.compnotif@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
               </StackPanel>
             </Border>
             <!-- Terminaux ouverts par le bouton de chaque compte : modele et effort de Claude Code -->
@@ -575,6 +581,10 @@
                   </StackPanel>
                 </CheckBox>
               </StackPanel>
+            </Border>
+            <TextBlock Text="@@sec.health@@" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Group}">
+              <StackPanel x:Name="HealthList"/>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
               <TextBlock Text="Claude Switch " Foreground="#5C5470" FontSize="12"/>

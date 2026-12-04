@@ -8,7 +8,7 @@
 #  ClaudeSwitch.ps1 -Tray           -> icone pres de l'horloge (menu des comptes)
 #  . ClaudeSwitch.ps1 -LoadOnly     -> charge les fonctions sans rien lancer (tests)
 # =====================================================================
-param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly, [string]$Focus, [string]$View)
+param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly, [string]$Focus, [string]$View, [string]$At)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
@@ -1107,19 +1107,42 @@ function ConvertFrom-ResetTime($v) {
 # zero) : le premier releve non nul de la serie en cours. La fenetre demarre au premier message, un peu
 # avant ce releve : l'heure deduite (+5 h) est donc "vers", jamais en retard.
 function Get-FiveHourStart($samples) {
-    $start = $null; $prevT = $null; $prevFh = $null
+    $start = $null; $prevT = $null; $prevFh = $null; $zeroT = $null
     foreach ($s in @($samples)) {
         $t = ConvertFrom-UnixMs $s.t; $fh = $(if ($null -ne $s.u.fh) { [double]$s.u.fh } else { $null })
         if ($null -eq $t -or $null -eq $fh) { continue }
         $newWindow = $null -eq $start -or ($t - $start).TotalHours -ge 5 -or ($null -ne $prevFh -and $fh -lt $prevFh - 0.5)
-        if ($fh -le 0) { $start = $null }
-        elseif ($newWindow) { $start = $t }
+        if ($fh -le 0) { $start = $null; $zeroT = $t }
+        elseif ($newWindow) {
+            # Premier message quelque part entre le dernier releve a 0 (s'il est proche) et celui-ci
+            $from = $(if ($zeroT -and ($t - $zeroT).TotalMinutes -le 60) { $zeroT.AddTicks(($t - $zeroT).Ticks / 2) } else { $t })
+            $start = $from.Date.AddMinutes([Math]::Floor($from.TimeOfDay.TotalMinutes / 10) * 10)
+        }
         $prevT = $t; $prevFh = $fh
     }
     return $start
 }
+# Heure a laquelle la fenetre de 5 h sera pleine au rythme de la derniere heure (au moins 15 min de
+# releves qui montent), $null si on n'y arrive pas avant la remise a zero ou si on ne sait pas
+function Get-FiveHourEta($sorted, $reset, [datetime]$now = (Get-Date)) {
+    $pts = @(foreach ($s in @($sorted)) {
+        $t = ConvertFrom-UnixMs $s.t
+        if ($t -and $null -ne $s.u.fh -and ($now - $t).TotalMinutes -le 60 -and ($now - $t).TotalMinutes -ge -1) { [pscustomobject]@{ T = $t; V = [double]$s.u.fh } }
+    })
+    if ($pts.Count -lt 2) { return $null }
+    # Seulement la serie en cours (une baisse = nouvelle fenetre)
+    $from = 0; for ($i = 1; $i -lt $pts.Count; $i++) { if ($pts[$i].V -lt $pts[$i - 1].V - 0.5) { $from = $i } }
+    $pts = @($pts[$from..($pts.Count - 1)])
+    $a = $pts[0]; $b = $pts[-1]
+    $min = ($b.T - $a.T).TotalMinutes
+    if ($pts.Count -lt 2 -or $min -lt 15 -or $b.V -le $a.V -or $b.V -ge 100 -or ($now - $b.T).TotalMinutes -gt 20) { return $null }
+    $eta = $b.T.AddMinutes((100 - $b.V) / (($b.V - $a.V) / $min))
+    if ($reset -and $eta -ge $reset) { return $null }
+    if (($eta - $now).TotalHours -gt 5) { return $null }
+    return $eta
+}
 function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
-    $cands = @()
+    $cands = @(); $hist = $null
     $dir = $(if ($acc.id -eq $script:State.desktopActive) { [string]$script:State.dataDir } else { Join-Path $DeskStash $acc.id })
     if ($dir) {
         $h = Read-FileCached (Join-Path $dir 'plan-usage-history.json') { param($txt) $txt | ConvertFrom-Json }
@@ -1132,6 +1155,7 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
             $last = $sorted | Select-Object -Last 1
             if ($last) {
                 $st = Get-FiveHourStart $sorted
+                $hist = $sorted
                 $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $last.t); Fh = $last.u.fh; Sd = $last.u.sd; FhReset = $(if ($st) { $st.AddHours(5) } else { $null }); FhEst = $true; SdReset = $null }
             }
         }
@@ -1152,8 +1176,10 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
     $fh = $(if ($fhOk) { [int][Math]::Round([double]$best.Fh) } else { $null })
     $sd = $(if ($sdOk) { [int][Math]::Round([double]$best.Sd) } else { $null })
     if ($null -eq $fh -and $null -eq $sd -and -not $fhBack -and -not $sdBack) { return $null }
+    $eta = $null
+    if ($null -ne $fh -and $hist) { try { $eta = Get-FiveHourEta $hist $(if ($fhOk -and $fh -gt 0) { $best.FhReset } else { $null }) $now } catch {} }
     return [pscustomobject]@{
-        FiveHour = $fh; Week = $sd; At = $best.At
+        FiveHour = $fh; Week = $sd; At = $best.At; FiveHourFull = $eta
         FiveHourReset = $(if ($fhOk -and $fh -gt 0) { $best.FhReset } else { $null }); FiveHourEstimated = [bool]($fhOk -and $best.FhEst)
         WeekReset = $(if ($sdOk) { $best.SdReset } else { $null })
         FiveHourBack = $fhBack; WeekBack = $sdBack
@@ -1472,11 +1498,13 @@ function Get-QuotaAlerts($prev, $quotas, [datetime]$now = (Get-Date)) {
         if ($q -and $null -ne $q.Week -and $q.Week -ge $QuotaHigh) { $win = 'week'; $pct = $q.Week; $reset = $q.WeekReset }
         elseif ($q -and $null -ne $q.FiveHour -and $q.FiveHour -ge $QuotaHigh) { $win = 'fh'; $pct = $q.FiveHour; $reset = $q.FiveHourReset }
         $p = $(if ($prev) { $prev[$a.id] } else { $null })
-        $s = @{ High = [bool]$win; Window = $win; Reset = $reset }
+        $s = @{ High = [bool]$win; Window = $win; Reset = $reset; At = $(if ($q) { $q.At } else { $null }) }
         if (-not $win -and $p -and $p.High) {
-            # Toujours sous la limite tant que l'heure de remise a zero n'est pas passee
-            if ($p.Reset -and $now -lt $p.Reset) { $s = $p }
-            elseif ($p.Reset) { $alerts += [pscustomobject]@{ Account = $a; Kind = 'back'; Window = $p.Window; Pct = $null; Reset = $null } }
+            # Toujours sous la limite tant que l'heure de remise a zero n'est pas passee, sauf si un releve
+            # plus recent dit deja le contraire (l'heure deduite peut avoir quelques minutes de retard)
+            $fresh = [bool]($q -and $q.At -and $p.At -and $q.At -gt $p.At)
+            if ($p.Reset -and $now -lt $p.Reset -and -not $fresh) { $s = $p }
+            elseif ($p.Reset -or $fresh) { $alerts += [pscustomobject]@{ Account = $a; Kind = 'back'; Window = $p.Window; Pct = $null; Reset = $null } }
         }
         if ($win -and $prev -and -not ($p -and $p.High -and $p.Window -eq $win)) {
             $alerts += [pscustomobject]@{ Account = $a; Kind = 'high'; Window = $win; Pct = $pct; Reset = $reset }
@@ -1841,36 +1869,56 @@ $Themes = [ordered]@{
     foret    = @{ Hue = 158; Sat = 0.85; Accent = '#7FE0A8' }
     braise   = @{ Hue = 14;  Sat = 0.95; Accent = '#FF9E6B' }
     graphite = @{ Hue = 240; Sat = 0.12; Accent = '#D9D6E4' }
+    # Clair : clartes inversees (fond clair, texte fonce), couleurs d'etat assombries pour rester lisibles
+    clair    = @{ Hue = -1;  Sat = 0.9;  Accent = '#C2186B'; Invert = $true }
 }
+# Couleurs jamais changees : drapeaux, blanc, noir (ombres) ; et, sauf en theme clair, celles qui ont
+# un sens (vert = fini, orange = attend, rouge = plein...)
+$ThemeKeepAlways = @{}
+foreach ($h in '#C8102E', '#012169', '#009C3B', '#002776', '#FFDF00', '#FFFFFF', '#000000') { $ThemeKeepAlways[$h] = $true }
 $ThemeKeep = @{}
-foreach ($h in '#8CEBD7', '#FFB38A', '#FF7A8A', '#B79CFF', '#C8102E', '#012169', '#009C3B', '#002776', '#FFDF00', '#FFFFFF', '#000000', '#F5E08A', '#E0485E', '#1F3A36', '#3A2C26', '#8CC8FF', '#FF5C7A', '#FF7A9A', '#FF9EC0') { $ThemeKeep[$h] = $true }
+foreach ($h in @($ThemeKeepAlways.Keys) + @('#8CEBD7', '#FFB38A', '#FF7A8A', '#B79CFF', '#F5E08A', '#E0485E', '#1F3A36', '#3A2C26', '#8CC8FF', '#FF5C7A', '#FF7A9A', '#FF9EC0')) { $ThemeKeep[$h] = $true }
 $script:ThemeName = 'prune'
 $script:ThemeCache = @{}
 function Set-Theme([string]$name) { $script:ThemeName = $(if ($Themes.Contains($name)) { $name } else { 'prune' }) }
+# Le compagnon, sa fiche et le panneau de l'icone restent sombres en theme clair
+function Get-CompTheme { if ($Themes[$script:ThemeName].Invert) { 'prune' } else { $script:ThemeName } }
 function Convert-ThemeHex([string]$hex, [string]$theme = $script:ThemeName) {
     if ($theme -eq 'prune' -or -not $Themes.Contains($theme) -or $hex -notmatch '^#([0-9A-Fa-f]{2})?([0-9A-Fa-f]{6})$') { return $hex }
     $key = "$theme|$($hex.ToUpper())"
     if ($script:ThemeCache.ContainsKey($key)) { return $script:ThemeCache[$key] }
     $alpha = [string]$Matches[1]; $rgb = $Matches[2].ToUpper(); $th = $Themes[$theme]
-    if ($ThemeKeep.ContainsKey("#$rgb")) { $out = $hex }
+    $keep = $(if ($th.Invert) { $ThemeKeepAlways } else { $ThemeKeep })
+    if ($keep.ContainsKey("#$rgb")) { $out = $hex }
     elseif ("#$rgb" -eq '#FF8CC8') { $out = '#' + $alpha + $th.Accent.Substring(1) }
     else {
         $r = [Convert]::ToInt32($rgb.Substring(0, 2), 16) / 255.0; $g = [Convert]::ToInt32($rgb.Substring(2, 2), 16) / 255.0; $b = [Convert]::ToInt32($rgb.Substring(4, 2), 16) / 255.0
         $mx = [Math]::Max($r, [Math]::Max($g, $b)); $mn = [Math]::Min($r, [Math]::Min($g, $b)); $l = ($mx + $mn) / 2
         $s = $(if ($mx -eq $mn) { 0.0 } elseif ($l -gt 0.5) { ($mx - $mn) / (2 - $mx - $mn) } else { ($mx - $mn) / ($mx + $mn) })
-        $s = [Math]::Min(1.0, $s * $th.Sat); $hh = $th.Hue / 360.0
+        # Teinte d'origine (themes qui la gardent) ou teinte du theme
+        if ($th.Hue -lt 0) {
+            $hh = $(if ($mx -eq $mn) { 0.0 } elseif ($mx -eq $r) { (($g - $b) / ($mx - $mn)) / 6 } elseif ($mx -eq $g) { (2 + ($b - $r) / ($mx - $mn)) / 6 } else { (4 + ($r - $g) / ($mx - $mn)) / 6 })
+            if ($hh -lt 0) { $hh += 1 }
+        } else { $hh = $th.Hue / 360.0 }
+        $s = [Math]::Min(1.0, $s * $th.Sat)
+        if ($th.Invert) { $l = 0.06 + (1 - $l) * 0.9 }
         $q = $(if ($l -lt 0.5) { $l * (1 + $s) } else { $l + $s - $l * $s }); $p = 2 * $l - $q
         $conv = { param($t) if ($t -lt 0) { $t += 1 }; if ($t -gt 1) { $t -= 1 }
             if ($t -lt 1 / 6.0) { $p + ($q - $p) * 6 * $t } elseif ($t -lt 0.5) { $q } elseif ($t -lt 2 / 3.0) { $p + ($q - $p) * (2 / 3.0 - $t) * 6 } else { $p } }
-        $out = '#' + $alpha + ((@((& $conv ($hh + 1 / 3.0)), (& $conv $hh), (& $conv ($hh - 1 / 3.0))) | ForEach-Object { '{0:X2}' -f [int][Math]::Round($_ * 255) }) -join '')
+        $out = '#' + $alpha + ((@((& $conv ($hh + 1 / 3.0)), (& $conv $hh), (& $conv ($hh - 1 / 3.0))) | ForEach-Object { '{0:X2}' -f [int][Math]::Round([Math]::Max(0.0, [Math]::Min(1.0, $_)) * 255) }) -join '')
     }
     $script:ThemeCache[$key] = $out
     return $out
 }
 # Couleurs d'un texte XAML passees au theme (les &#xE716; des icones ne sont pas des couleurs)
-function Convert-ThemeXaml([string]$text) {
-    if ($script:ThemeName -eq 'prune') { return $text }
-    return [regex]::Replace($text, '#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})\b', { param($m) Convert-ThemeHex $m.Value })
+function Convert-ThemeXaml([string]$text, [string]$theme = $script:ThemeName) {
+    if ($theme -eq 'prune') { return $text }
+    $sb = New-Object Text.StringBuilder; $at = 0
+    foreach ($m in [regex]::Matches($text, '#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})\b')) {
+        [void]$sb.Append($text, $at, $m.Index - $at); [void]$sb.Append((Convert-ThemeHex $m.Value $theme)); $at = $m.Index + $m.Length
+    }
+    [void]$sb.Append($text, $at, $text.Length - $at)
+    return $sb.ToString()
 }
 # Pinceau d'une couleur de compte : jamais changee par le theme
 function AccBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString($hex); $b.Freeze(); $b }
@@ -1952,10 +2000,8 @@ $CompanionXaml = @'
         </Ellipse>
       </Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
-      <Path x:Name="Spinner" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#F2EEF8"
-            Data="M 32,0 A 33,33 0 0 1 65,33" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-        <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
-      </Path>
+      <Path x:Name="Spinner" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" Stroke="#F2EEF8" StrokeDashArray="9 55"
+            Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Canvas x:Name="Face" Width="64" Height="64" IsHitTestVisible="False">
         <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
         <Grid x:Name="EyeL" Width="10" Height="14" Canvas.Left="19" Canvas.Top="21" RenderTransformOrigin="0.5,0.5">
@@ -1982,6 +2028,24 @@ $CompanionXaml = @'
         <Ellipse x:Name="BlushL" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="10" Canvas.Top="35"/>
         <Ellipse x:Name="BlushR" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="46" Canvas.Top="35"/>
       </Canvas>
+      <!-- Accessoires : ordinateur (travaille), goutte de sueur (inquiet), ? (attend ta reponse) -->
+      <Canvas x:Name="PropLaptop" Width="64" Height="64" IsHitTestVisible="False" Visibility="Collapsed">
+        <Ellipse x:Name="ScreenGlow" Width="32" Height="15" Canvas.Left="16" Canvas.Top="38" Opacity="0.35">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#D08CC8FF" Offset="0"/><GradientStop Color="#008CC8FF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        </Ellipse>
+        <Rectangle Width="30" Height="17" Canvas.Left="17" Canvas.Top="47" RadiusX="3" RadiusY="3" Fill="#3A3150" Stroke="#CFC6E0" StrokeThickness="1.4"/>
+        <Ellipse x:Name="LaptopLed" Width="4.5" Height="4.5" Canvas.Left="29.75" Canvas.Top="53" Fill="#FF8CC8"/>
+        <Rectangle Width="38" Height="4" Canvas.Left="13" Canvas.Top="63" RadiusX="2" RadiusY="2" Fill="#CFC6E0"/>
+      </Canvas>
+      <Canvas x:Name="PropSweat" Width="64" Height="64" IsHitTestVisible="False" Visibility="Collapsed">
+        <Path x:Name="SweatDrop" Canvas.Left="50" Canvas.Top="9" Fill="#B8E2FF" Stroke="#FFFFFF" StrokeThickness="1" Data="M 4,0 Q 8,6 8,9 A 4,4 0 0 1 0,9 Q 0,6 4,0 Z">
+          <Path.RenderTransform><TranslateTransform/></Path.RenderTransform>
+        </Path>
+      </Canvas>
+      <Border x:Name="PropAsk" Width="20" Height="20" CornerRadius="10" Background="#F2EEF8" BorderBrush="#1A1622" BorderThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-14,-10,0" Visibility="Collapsed" IsHitTestVisible="False">
+        <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
+        <TextBlock Text="?" FontSize="13" FontWeight="Bold" Foreground="#C2186B" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
+      </Border>
       <Ellipse x:Name="Badge" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-5" Stroke="#1A1622" StrokeThickness="2" IsHitTestVisible="False"/>
       <TextBlock x:Name="BadgeText" Width="24" Height="24" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-5" TextAlignment="Center" Padding="0,4,0,0" FontSize="11" FontWeight="Bold" Foreground="#1A1622" IsHitTestVisible="False"/>
       <Ellipse x:Name="Dot" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-3,0" Stroke="#1A1622" StrokeThickness="2.5" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -1996,8 +2060,8 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody'
-function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex)); $b.Freeze(); $b }
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'PropSweat', 'SweatDrop', 'PropAsk'
+function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
     $e = $(switch ($kind) { 'back' { $x = New-Object Windows.Media.Animation.BackEase; $x.Amplitude = 0.45; $x } 'cubic' { New-Object Windows.Media.Animation.CubicEase } 'elastic' { $x = New-Object Windows.Media.Animation.ElasticEase; $x.Oscillations = 2; $x.Springiness = 5; $x } default { New-Object Windows.Media.Animation.SineEase } })
@@ -2010,7 +2074,7 @@ function Start-CompAnim($target, $prop, [double]$to, [int]$ms, $from = $null, [s
     if ($null -ne $from) { $a.From = [double]$from }
     $a.To = $to; $a.Duration = [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms))
     if ($delay) { $a.BeginTime = [TimeSpan]::FromMilliseconds($delay) }
-    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever }
+    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 24) }
     elseif ($repeat) { $a.AutoReverse = $true; $a.RepeatBehavior = New-Object Windows.Media.Animation.RepeatBehavior([double]$repeat); $a.FillBehavior = 'Stop' }
     if ($ease) { $a.EasingFunction = $ease }
     $target.BeginAnimation($prop, $a)
@@ -2117,7 +2181,7 @@ function Get-CompParts($w) {
     foreach ($n in $CompPartNames) { $c[$n] = $w.FindName($n) }
     $tg = $c.Body.RenderTransform.Children
     $c.Breath = $tg[0]; $c.Pop = $tg[1]; $c.Rot = $tg[2]; $c.Bob = $tg[3]; $c.Jump = $tg[4]
-    $c.Look = $c.Face.RenderTransform; $c.BlinkL = $c.EyeL.RenderTransform; $c.BlinkR = $c.EyeR.RenderTransform; $c.SpinRot = $c.Spinner.RenderTransform
+    $c.Look = $c.Face.RenderTransform; $c.BlinkL = $c.EyeL.RenderTransform; $c.BlinkR = $c.EyeR.RenderTransform
     return $c
 }
 # Silhouettes (repere 64 x 64)
@@ -2135,6 +2199,7 @@ function Set-CompStyle($c, [string]$style) {
     $c.Style = $style
     $c.Shell.Data = [Windows.Media.Geometry]::Parse($(if ($CompShapes.ContainsKey($style)) { $CompShapes[$style] } else { $CompShapes.blob }))
     $c.Shell.StrokeLineJoin = $(if ($style -eq 'pixel') { 'Miter' } else { 'Round' })
+    $c.Spinner.Data = $c.Shell.Data
     $vis = @{
         EarL = $style -eq 'chat'; EarR = $style -eq 'chat'; EarInL = $style -eq 'chat'; EarInR = $style -eq 'chat'
         BunL = $style -eq 'lapin'; BunR = $style -eq 'lapin'; Antenna = $style -eq 'robot'; AntBall = $style -eq 'robot'
@@ -2149,6 +2214,7 @@ function Start-CompRainbow($target, $prop, [scriptblock]$map) {
     if ($script:CompNoAnim) { return }
     $a = New-Object Windows.Media.Animation.ColorAnimationUsingKeyFrames
     $a.Duration = [Windows.Duration]::new([TimeSpan]::FromSeconds(9)); $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 15)
     for ($i = 0; $i -lt $CompRainbow.Count; $i++) {
         [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.LinearColorKeyFrame((& $map $CompRainbow[$i]), [Windows.Media.Animation.KeyTime]::FromPercent($i / ($CompRainbow.Count - 1)))))
     }
@@ -2159,7 +2225,7 @@ function Start-CompRainbow($target, $prop, [scriptblock]$map) {
 function Set-CompColor($c, [string]$col) {
     $mode = [string](Get-Setting 'companionGlow' 'acc')
     $halo = [bool](Get-Setting 'companionHalo' $true) -and $mode -ne 'off'
-    $base = $(if ($mode -eq 'theme') { Convert-ThemeHex '#FF8CC8' } else { $col })
+    $base = $(if ($mode -eq 'theme') { Convert-ThemeHex '#FF8CC8' (Get-CompTheme) } else { $col })
     $c.BaseColor = $base
     $light = { param($h) Get-MixColor $h '#FFFFFF' 0.5 }
     $mid = { param($h) Get-MixColor $h '#FFFFFF' 0.12 }
@@ -2182,7 +2248,7 @@ function Set-CompColor($c, [string]$col) {
 }
 # Apercu fixe d'une allure (onglet Cosmetique) : la tete seule, qui respire
 function New-CompPreview([string]$style, [string]$col) {
-    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml))
+    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml (Get-CompTheme)))
     $c = Get-CompParts $w
     Set-CompStyle $c $style; Set-CompColor $c $col
     $c.Badge.Visibility = 'Collapsed'; $c.BadgeText.Visibility = 'Collapsed'
@@ -2249,7 +2315,7 @@ function Invoke-CompFidget {
 function Show-CompMenu {
     $c = $script:Comp; Hide-CompSay; Close-CompFan
     $c.MenuBody.Children.Clear()
-    $items = @(@('open', [char]0xE8A7, (T 'tray.open')), @('style', [char]0xE790, (T 'nav.style')), @('hide', [char]0xED1A, (T 'tray.bubble.hide')))
+    $items = @(@('open', [char]0xE8A7, (T 'tray.open')), @('style', [char]0xE790, (T 'nav.style')), @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })), @('hide', [char]0xED1A, (T 'tray.bubble.hide')))
     foreach ($it in $items) {
         $b = New-Object Windows.Controls.Border; $b.CornerRadius = 9; $b.Padding = '9,7'; $b.Cursor = 'Hand'; $b.Tag = $it[0]
         $b.Background = [Windows.Media.Brushes]::Transparent
@@ -2259,7 +2325,7 @@ function Show-CompMenu {
         [void]$sp.Children.Add($g); [void]$sp.Children.Add($t); $b.Child = $sp
         $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#2E2740' })
         $b.Add_MouseLeave({ param($s, $e) $s.Background = [Windows.Media.Brushes]::Transparent })
-        $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Hide-CompMenu; if ($script:CompOnMenu) { & $script:CompOnMenu ([string]$s.Tag) } })
+        $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Hide-CompMenu; if ([string]$s.Tag -eq 'dnd') { Set-CompDnd (-not (Test-CompDnd)) } elseif ($script:CompOnMenu) { & $script:CompOnMenu ([string]$s.Tag) } })
         [void]$c.MenuBody.Children.Add($b)
     }
     $c.Menu.Opacity = 0; $c.Menu.Visibility = 'Visible'
@@ -2276,15 +2342,16 @@ function Hide-CompMenu { $script:Comp.Menu.Visibility = 'Collapsed' }
 
 # --- Rangement : libre partout ; pres d'un bord (moins de $CompMagnet), un aimant l'y colle ---
 $CompMagnet = 110
+$CompGap = 60   # centre a 60 px du bord : une petite marge entre lui et le bord
 function Get-CompSnapTarget([double]$cx, [double]$cy, $wa) {
     $dist = [ordered]@{ left = $cx - $wa.L; right = $wa.R - $cx; top = $cy - $wa.T; bottom = $wa.B - $cy }
     $near = @($dist.GetEnumerator() | Sort-Object Value)[0]
-    $x = [Math]::Max($wa.L + 46, [Math]::Min($cx, $wa.R - 46)); $y = [Math]::Max($wa.T + 50, [Math]::Min($cy, $wa.B - 46))
+    $x = [Math]::Max($wa.L + $CompGap, [Math]::Min($cx, $wa.R - $CompGap)); $y = [Math]::Max($wa.T + $CompGap, [Math]::Min($cy, $wa.B - $CompGap))
     # Coin : pres de deux bords a la fois
     $hx = $(if ($dist.left -le $dist.right) { 'left' } else { 'right' }); $vy = $(if ($dist.top -le $dist.bottom) { 'top' } else { 'bottom' })
     if ($dist[$hx] -le $CompMagnet -and $dist[$vy] -le $CompMagnet) {
         $k = [Math]::Sqrt(0.5)
-        return @{ Dock = "$vy-$hx"; TX = $(if ($hx -eq 'left') { $wa.L + 40 } else { $wa.R - 40 }); TY = $(if ($vy -eq 'top') { $wa.T + 40 } else { $wa.B - 40 })
+        return @{ Dock = "$vy-$hx"; TX = $(if ($hx -eq 'left') { $wa.L + $CompGap } else { $wa.R - $CompGap }); TY = $(if ($vy -eq 'top') { $wa.T + $CompGap } else { $wa.B - $CompGap })
             DX = $(if ($hx -eq 'left') { $k } else { - $k }); DY = $(if ($vy -eq 'top') { $k } else { - $k }); Dist = [Math]::Max($dist[$hx], $dist[$vy]) }
     }
     if ($near.Value -gt $CompMagnet) {
@@ -2294,10 +2361,10 @@ function Get-CompSnapTarget([double]$cx, [double]$cy, $wa) {
         return @{ Dock = 'free'; TX = $x; TY = $y; DX = $vx / $len; DY = $vy / $len; Dist = $near.Value }
     }
     switch ($near.Name) {
-        'left' { return @{ Dock = 'left'; TX = $wa.L + 40; TY = $y; DX = 1; DY = 0; Dist = $near.Value } }
-        'right' { return @{ Dock = 'right'; TX = $wa.R - 40; TY = $y; DX = -1; DY = 0; Dist = $near.Value } }
-        'top' { return @{ Dock = 'top'; TX = $x; TY = $wa.T + 40; DX = 0; DY = 1; Dist = $near.Value } }
-        default { return @{ Dock = 'bottom'; TX = $x; TY = $wa.B - 40; DX = 0; DY = -1; Dist = $near.Value } }
+        'left' { return @{ Dock = 'left'; TX = $wa.L + $CompGap; TY = $y; DX = 1; DY = 0; Dist = $near.Value } }
+        'right' { return @{ Dock = 'right'; TX = $wa.R - $CompGap; TY = $y; DX = -1; DY = 0; Dist = $near.Value } }
+        'top' { return @{ Dock = 'top'; TX = $x; TY = $wa.T + $CompGap; DX = 0; DY = 1; Dist = $near.Value } }
+        default { return @{ Dock = 'bottom'; TX = $x; TY = $wa.B - $CompGap; DX = 0; DY = -1; Dist = $near.Value } }
     }
 }
 # Rend la position finale (pixels)
@@ -2460,10 +2527,123 @@ function Hide-CompMagnet([switch]$Snapped) {
         $m.HideTimer.Stop(); $m.HideTimer.Start()
     } else { $m.Window.Hide() }
 }
+# --- Accessoires et effets selon ce qu'il fait ---
+# Confettis : une session vient de finir, un quota revient
+function New-CompConfetti([int]$n = 12) {
+    $c = $script:Comp
+    if ($script:CompNoAnim -or $c.Hidden) { return }
+    $cols = '#FF8CC8', '#8CEBD7', '#F5E08A', '#B79CFF', '#8CC8FF', '#FFB38A'
+    for ($i = 0; $i -lt $n; $i++) {
+        $r = New-Object Windows.Shapes.Rectangle; $r.Width = 4; $r.Height = 7; $r.RadiusX = 1; $r.RadiusY = 1; $r.Fill = CBrush $cols[$i % $cols.Count]
+        [Windows.Controls.Canvas]::SetLeft($r, $c.BX - 2); [Windows.Controls.Canvas]::SetTop($r, $c.BY - 30)
+        $r.RenderTransformOrigin = '0.5,0.5'
+        $grp = New-Object Windows.Media.TransformGroup; $rot = New-Object Windows.Media.RotateTransform; $mv = New-Object Windows.Media.TranslateTransform
+        $grp.Children.Add($rot); $grp.Children.Add($mv); $r.RenderTransform = $grp
+        [void]$c.Fx.Children.Add($r)
+        $ang = (Get-Random -Minimum -160 -Maximum -20) * [Math]::PI / 180; $sp = Get-Random -Minimum 35 -Maximum 70
+        $ms = Get-Random -Minimum 900 -Maximum 1300
+        Start-CompAnim $mv ([Windows.Media.TranslateTransform]::XProperty) ($sp * [Math]::Cos($ang)) $ms 0 -ease (New-CompEase 'cubic' 'EaseOut')
+        $ay = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames
+        [void]$ay.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame(($sp * [Math]::Sin($ang)), [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($ms * 0.4)), (New-CompEase 'cubic' 'EaseOut'))))
+        [void]$ay.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame(($sp * [Math]::Sin($ang) + 45), [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($ms)), (New-CompEase 'cubic' 'EaseIn'))))
+        $mv.BeginAnimation([Windows.Media.TranslateTransform]::YProperty, $ay)
+        Start-CompAnim $rot ([Windows.Media.RotateTransform]::AngleProperty) (Get-Random -Minimum -540 -Maximum 540) $ms 0
+        $ao = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames
+        [void]$ao.KeyFrames.Add((New-Object Windows.Media.Animation.LinearDoubleKeyFrame(1, [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($ms * 0.7)))))
+        [void]$ao.KeyFrames.Add((New-Object Windows.Media.Animation.LinearDoubleKeyFrame(0, [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($ms)))))
+        $r.BeginAnimation([Windows.UIElement]::OpacityProperty, $ao)
+    }
+    $c.FxTimer.Stop(); $c.FxTimer.Start()
+}
+# Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
+# sueur (inquiet), contour qui s'illumine en tournant (travaille)
+function Set-CompProps($c, [string]$mood) {
+    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
+    foreach ($k in $show.Keys) {
+        $el = $c[$k]
+        if ($show[$k]) { if ($el.Visibility -ne 'Visible') { $el.Visibility = 'Visible'; Start-CompAnim $el ([Windows.UIElement]::OpacityProperty) 1 260 0 } }
+        else { $el.Visibility = 'Collapsed' }
+    }
+    $c.Think.Visibility = 'Collapsed'
+}
+
+# --- Plein ecran (jeu, video, presentation) : il se cache ; ne pas deranger : il se tait ---
+if (-not ('CsComp.Fs' -as [type])) {
+    Add-Type -Name Fs -Namespace CsComp -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+public struct RECT { public int Left, Top, Right, Bottom; }
+'@
+}
+# Une fenetre d'une autre app couvre tout l'ecran ou se trouve le compagnon ?
+function Test-CompFullscreen {
+    $c = $script:Comp
+    try {
+        $h = [CsComp.Fs]::GetForegroundWindow()
+        if ($h -eq [IntPtr]::Zero) { return $false }
+        $fp = [uint32]0; [void][CsComp.Fs]::GetWindowThreadProcessId($h, [ref]$fp)
+        if ($fp -eq $PID) { return $false }
+        $sb = New-Object Text.StringBuilder 64; [void][CsComp.Fs]::GetClassName($h, $sb, 64)
+        if ($sb.ToString() -in 'Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd') { return $false }
+        $r = New-Object CsComp.Fs+RECT
+        if (-not [CsComp.Fs]::GetWindowRect($h, [ref]$r)) { return $false }
+        $scr = [Windows.Forms.Screen]::FromHandle($h)
+        $pt = New-Object Drawing.Point([int](($c.Window.Left + $c.BX) * $c.Scale), [int](($c.Window.Top + $c.BY) * $c.Scale))
+        if ($scr.DeviceName -ne [Windows.Forms.Screen]::FromPoint($pt).DeviceName) { return $false }
+        $b = $scr.Bounds
+        return ($r.Left -le $b.Left -and $r.Top -le $b.Top -and $r.Right -ge $b.Right -and $r.Bottom -ge $b.Bottom)
+    } catch { return $false }
+}
+function Test-CompDnd {
+    $u = [string](Get-Setting 'dndUntil' '')
+    if (-not $u) { return $false }
+    $t = [datetime]::MinValue
+    return ([datetime]::TryParse($u, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind, [ref]$t) -and $t -gt (Get-Date))
+}
+function Set-CompDnd([bool]$on) {
+    [void](Sync-State); [void](Get-Setting 'dndUntil' '')
+    $script:State.settings.dndUntil = $(if ($on) { (Get-Date).AddHours(1).ToString('o') } else { '' })
+    Save-State
+    if ($script:Comp) { Update-Companion }
+}
+# Le compagnon parle a la place des notifications Windows : visible, pas en plein ecran, pas en
+# "ne pas deranger", et le reglage le veut
+function Test-CompCovers {
+    $c = $script:Comp
+    return [bool]($c -and -not $c.Hidden -and -not (Test-CompDnd) -and [bool](Get-Setting 'compInsteadOfNotif' $true))
+}
+function Update-CompVisibility {
+    $c = $script:Comp
+    if ($script:CompNoAnim -or $c.Drag) { return }
+    $full = Test-CompFullscreen
+    if ($full -and -not $c.Hidden) {
+        $c.Hidden = $true; Close-CompFan; Hide-CompMenu; Hide-CompSay
+        $c.Window.Hide()
+    } elseif (-not $full -and $c.Hidden) {
+        $c.Hidden = $false; $c.Window.Show()
+        Start-CompAnim $c.Root ([Windows.UIElement]::OpacityProperty) $(if (Test-CompDnd) { 0.6 } else { 1 }) 300 0
+    }
+}
+
+# --- Astuces : les premiers temps, il montre de lui-meme ce qu'on peut lui faire ---
+$CompTips = 'comp.tip1', 'comp.tip2', 'comp.tip3', 'comp.tip4'
+function Invoke-CompTip {
+    $c = $script:Comp
+    if ($c.Hidden -or $c.FanOpen -or (Test-CompDnd) -or ((Get-Date) - $c.Born).TotalMinutes -lt 3) { return }
+    if ($c.LastTip -and ((Get-Date) - $c.LastTip).TotalMinutes -lt 90) { return }
+    $seen = @(([string](Get-Setting 'compTips' '')).Split(',') | Where-Object { $_ })
+    $next = @($CompTips | Where-Object { $seen -notcontains $_ }) | Select-Object -First 1
+    if (-not $next) { return }
+    $c.LastTip = Get-Date
+    [void](Sync-State); [void](Get-Setting 'compTips' ''); $script:State.settings.compTips = (@($seen) + $next) -join ','; Save-State
+    Show-CompSay (T $next) '#F5E08A' 8
+}
 function New-Companion {
-    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml))
+    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml (Get-CompTheme)))
     $c = Get-CompParts $w
-    foreach ($k in @{ Side = 'right'; FanOpen = $false; Drag = $null; Scale = 1.0; LastAcc = $null; AccSig = ''; Mood = ''; MoodUntil = [datetime]::MinValue; LastEvent = Get-Date; Sleeping = $false; BX = 0; BY = 0 }.GetEnumerator()) { $c[$k.Key] = $k.Value }
+    foreach ($k in @{ Born = Get-Date; Hidden = $false; Tick = 0; LastTip = $null; Side = 'right'; FanOpen = $false; Drag = $null; Scale = 1.0; LastAcc = $null; AccSig = ''; Mood = ''; MoodUntil = [datetime]::MinValue; LastEvent = Get-Date; Sleeping = $false; BX = 0; BY = 0 }.GetEnumerator()) { $c[$k.Key] = $k.Value }
     $w.Left = 0; $w.Top = 0
     $script:Comp = $c
     Set-CompStyle $c ([string](Get-Setting 'companionStyle' 'blob'))
@@ -2478,10 +2658,17 @@ function New-Companion {
         $t.RenderTransform = New-Object Windows.Media.TranslateTransform
         Start-CompAnim $t.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 380 2 -Loop -ease (New-CompEase) -delay ($i * 130); $i++
     }
+    # Accessoires : lumiere de l'ecran qui vacille (il tape), voyant, goutte qui glisse, ? qui sautille,
+    # trait lumineux qui fait le tour de la silhouette
+    Start-CompAnim $c.ScreenGlow ([Windows.UIElement]::OpacityProperty) 0.5 260 0.2 -Loop
+    Start-CompAnim $c.LaptopLed ([Windows.UIElement]::OpacityProperty) 1 700 0.35 -Loop -ease (New-CompEase)
+    Start-CompAnim $c.SweatDrop.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) 7 900 0 -Loop -ease (New-CompEase)
+    Start-CompAnim $c.PropAsk.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 420 0 -Loop -ease (New-CompEase)
     if (-not $script:CompNoAnim) {
-        $sa = New-Object Windows.Media.Animation.DoubleAnimation(0, 360, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(1100)))
+        $sa = New-Object Windows.Media.Animation.DoubleAnimation(0, -64, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(1300)))
         $sa.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-        $c.SpinRot.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $sa)
+        [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($sa, 20)
+        $c.Spinner.BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $sa)
     }
     # Souris : survol = eventail ; glisser = le poser ou on veut (aimant pres d'un bord) ; clic = ouvre /
     # ferme l'eventail ; caresse (va-et-vient) = content ; secoue en glissant = tete qui tourne ;
@@ -2509,12 +2696,12 @@ function New-Companion {
             # Secoue : demi-tours rapides (gauche-droite ou haut-bas) ; il reagit tout de suite
             foreach ($ax in 'X', 'Y') {
                 $v = $(if ($ax -eq 'X') { $p.X } else { $p.Y }); $pv = $d["P$ax"]; $dr = $d["Dir$ax"]; $delta = $v - $pv
-                if ($dr -eq 0) { if ([Math]::Abs($delta) -gt 18) { $d["Dir$ax"] = [Math]::Sign($delta); $d["P$ax"] = $v } }
+                if ($dr -eq 0) { if ([Math]::Abs($delta) -gt 40) { $d["Dir$ax"] = [Math]::Sign($delta); $d["P$ax"] = $v } }
                 elseif ([Math]::Sign($delta) -eq $dr) { $d["P$ax"] = $v }
-                elseif ([Math]::Abs($delta) -gt 18) { $d.Flips += Get-Date; $d["Dir$ax"] = - $dr; $d["P$ax"] = $v }
+                elseif ([Math]::Abs($delta) -gt 40) { $d.Flips += Get-Date; $d["Dir$ax"] = - $dr; $d["P$ax"] = $v }
             }
             $now = Get-Date
-            if (-not $d.Dizzy -and @($d.Flips | Where-Object { ($now - $_).TotalSeconds -lt 1.5 }).Count -ge 4) { $d.Dizzy = $true; Invoke-CompReact 'dizzy' (T 'comp.dizzy') '#B79CFF' 4 }
+            if (-not $d.Dizzy -and @($d.Flips | Where-Object { ($now - $_).TotalSeconds -lt 1.6 }).Count -ge 5) { $d.Dizzy = $true; Invoke-CompReact 'dizzy' (T 'comp.dizzy') '#B79CFF' 4 }
             Update-CompMagnet
         }
     })
@@ -2546,7 +2733,7 @@ function New-Companion {
     $w.Add_MouseLeave({ $cc = $script:Comp; if ($cc.FanOpen -or $cc.Menu.Visibility -eq 'Visible') { $cc.CloseTimer.Stop(); $cc.CloseTimer.Start() } })
     # Clignement, regard qui suit la souris, bulle qui disparait, humeur
     $c.BlinkTimer = New-CompTimer 3000 { Invoke-CompBlink; $script:Comp.BlinkTimer.Interval = [TimeSpan]::FromMilliseconds((Get-Random -Minimum 2200 -Maximum 6500)) }
-    $c.LookTimer = New-CompTimer 70 { Update-CompLook }
+    $c.LookTimer = New-CompTimer 100 { if (-not $script:Comp.Hidden) { Update-CompLook } }
     $c.SayTimer = New-CompTimer 5000 { $script:Comp.SayTimer.Stop(); Hide-CompSay }
     $c.MoodTimer = New-CompTimer 1000 { Update-CompMood }
     if (-not $script:CompNoAnim) { foreach ($t in $c.BlinkTimer, $c.LookTimer, $c.MoodTimer) { $t.Start() } }
@@ -2605,7 +2792,7 @@ function Set-CompPos([string]$pos) {
 }
 function Invoke-CompBlink {
     $c = $script:Comp
-    if ($c.Sleeping -or $c.EyeL.Visibility -ne 'Visible' -or $c.Mood -eq 'worried') { return }
+    if ($c.Hidden -or $c.Sleeping -or $c.EyeL.Visibility -ne 'Visible' -or $c.Mood -eq 'worried') { return }
     if ($script:CompNoAnim) { return }
     # Ferme puis rouvre a l'ouverture de son humeur (mi-clos, grands ouverts...)
     $lvl = $(if ($c.EyeLevel) { [double]$c.EyeLevel } else { 1.0 })
@@ -2654,6 +2841,9 @@ function Wake-Comp {
 # Une humeur passagere (content, inquiet) passe avant, jusqu'a sa fin.
 function Update-CompMood {
     $c = $script:Comp
+    Update-CompVisibility
+    if ($c.Hidden) { return }
+    $c.Tick++
     $busy = [bool]@(Get-CompSessions | Where-Object { $_.Status -eq 'busy' }).Count
     if ($busy -or $c.FanOpen) { $c.LastEvent = Get-Date }
     if ((Get-Date) -lt $c.MoodUntil) { return }
@@ -2663,14 +2853,14 @@ function Update-CompMood {
     if ($mood -eq 'idle' -and ((Get-Date) - $c.LastEvent).TotalMinutes -ge 15) { $mood = 'sleep' }
     Set-CompMood $mood
     if ($mood -eq 'idle' -and -not $c.FanOpen -and -not $c.Drag -and (Get-Random -Maximum 35) -eq 0) { Invoke-CompFidget }
+    if ($mood -eq 'sleep' -and $c.Tick % 3 -eq 0) { New-CompFx 1 'z' '#CFC6E0' }
+    if ($mood -eq 'idle' -and -not $c.Drag -and (Get-Random -Maximum 20) -eq 0) { Invoke-CompTip }
 }
 function Set-CompMood([string]$mood) {
     $c = $script:Comp
     if ($c.Mood -eq $mood) { return }
     $c.Mood = $mood; $c.LookDirty = $true
-    $c.Spinner.Visibility = $(if ($mood -eq 'busy') { 'Visible' } else { 'Collapsed' })
-    $c.Think.Visibility = $c.Spinner.Visibility
-    if ($mood -eq 'busy') { foreach ($el in $c.Spinner, $c.Think) { Start-CompAnim $el ([Windows.UIElement]::OpacityProperty) 1 300 0 } }
+    Set-CompProps $c $mood
     $c.HappyEyes.Visibility = $(if ($mood -eq 'happy') { 'Visible' } else { 'Collapsed' })
     $c.DizzyEyes.Visibility = $(if ($mood -eq 'dizzy') { 'Visible' } else { 'Collapsed' })
     $c.SquintEyes.Visibility = $(if ($mood -eq 'poke') { 'Visible' } else { 'Collapsed' })
@@ -2685,10 +2875,12 @@ function Set-CompMood([string]$mood) {
 # Reaction passagere : content (saute), inquiet (se tortille), tourne (changement de compte)
 function Invoke-CompReact([string]$kind, [string]$text, [string]$color = '#8CEBD7', [int]$seconds = 6) {
     $c = $script:Comp
+    if ($c.Hidden -or (Test-CompDnd)) { return }   # plein ecran ou ne pas deranger : il ne bronche pas
     Wake-Comp
     switch ($kind) {
         'happy' {
             Set-CompMood 'happy'; $c.MoodUntil = (Get-Date).AddSeconds(4)
+            New-CompConfetti
             Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -15 230 0 -repeat 2 -ease (New-CompEase 'cubic' 'EaseOut')
         }
         'worried' {
@@ -2717,6 +2909,7 @@ function Invoke-CompReact([string]$kind, [string]$text, [string]$color = '#8CEBD
 }
 function Show-CompSay([string]$text, [string]$color = '#8CEBD7', [int]$seconds = 6) {
     $c = $script:Comp
+    if ($c.Hidden -or (Test-CompDnd)) { return }
     $c.SpeechText.Text = $text; $c.SpeechDot.Fill = AccBrush (Convert-ThemeHex $color)
     $c.SpeechText.InvalidateMeasure(); $c.Speech.InvalidateMeasure(); $c.Speech.UpdateLayout()   # sinon : taille du texte precedent
     $c.Speech.Measure((New-Object Windows.Size([double]::PositiveInfinity, [double]::PositiveInfinity)))
@@ -2853,7 +3046,7 @@ function New-CompGauge($q) {
     $big = New-Object Windows.Controls.TextBlock; $big.HorizontalAlignment = 'Center'; $big.FontSize = 16; $big.FontWeight = 'Bold'
     if ($null -ne $fh) { $big.Text = "$fh"; $big.Foreground = CBrush (Get-PctColor $fh) }
     elseif ($q -and $q.FiveHourBack) { $big.Text = [string][char]0x2713; $big.Foreground = CBrush '#8CEBD7' }
-    else { $big.Text = '?'; $big.Foreground = CBrush '#7E7594' }
+    else { $big.Text = '?'; $big.Foreground = CBrush '#9890AE' }
     $small = New-Object Windows.Controls.TextBlock; $small.HorizontalAlignment = 'Center'; $small.FontSize = 9; $small.Margin = '0,-4,0,0'
     $small.Text = $(if ($null -ne $fh) { '% ' + (T 'quota.fh') } else { T 'quota.fh' }); $small.Foreground = CBrush '#9C93AE'
     [void]$sp.Children.Add($big); [void]$sp.Children.Add($small)
@@ -2863,7 +3056,7 @@ function New-CompGauge($q) {
 # Ligne de la fiche : pastille de la couleur de l'anneau, nom, pourcentage, heure de remise a zero
 function Add-CompQuotaLine($panel, [string]$label, $pct, [string]$when, [string]$margin = '0,6,0,0') {
     $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.Margin = $margin; $tb.TextTrimming = 'CharacterEllipsis'
-    $col = $(if ($null -ne $pct) { Get-PctColor $pct } else { '#7E7594' })
+    $col = $(if ($null -ne $pct) { Get-PctColor $pct } else { '#9890AE' })
     $r0 = New-Object Windows.Documents.Run(([string][char]0x25CF + ' ')); $r0.Foreground = CBrush $col; $r0.FontSize = 9
     $r1 = New-Object Windows.Documents.Run("$label "); $r1.Foreground = CBrush '#9C93AE'
     $tb.Inlines.Add($r0); $tb.Inlines.Add($r1)
@@ -2894,14 +3087,17 @@ function Show-CompCard($entry, [double]$x, [double]$y) {
         }
         $nm = New-Object Windows.Controls.TextBlock; $nm.Text = $acc.name; $nm.FontSize = 13.5; $nm.FontWeight = 'SemiBold'; $nm.Foreground = CBrush '#F2EEF8'; $nm.TextTrimming = 'CharacterEllipsis'
         [void]$hd.Children.Add($nm); [void]$info.Children.Add($hd)
-        if ($acc.email) { [void](Add-CompText $info ([string]$acc.email) 10.5 '#7E7594') }
+        if ($acc.email) { [void](Add-CompText $info ([string]$acc.email) 10.5 '#9890AE') }
         if ($q) {
             if ($q.FiveHourBack) { [void](Add-CompText $info ((T 'quota.back' (T 'quota.fh') $q.FiveHourBack.ToString('t', $ci))) 11.5 '#8CEBD7' -Bold -margin '0,6,0,0') }
-            elseif ($null -ne $q.FiveHour) { Add-CompQuotaLine $info (T 'quota.fh') $q.FiveHour $(if ($q.FiveHourReset) { $(if ($q.FiveHourEstimated) { '~' } else { '' }) + $q.FiveHourReset.ToString('t', $ci) } else { '' }) }
+            elseif ($null -ne $q.FiveHour) {
+                Add-CompQuotaLine $info (T 'quota.fh') $q.FiveHour $(if ($q.FiveHourReset) { $(if ($q.FiveHourEstimated) { '~' } else { '' }) + $q.FiveHourReset.ToString('t', $ci) } else { '' })
+                if ($q.FiveHourFull) { [void](Add-CompText $info (T 'quota.full' $q.FiveHourFull.ToString('t', $ci)) 11 '#FFB38A' -Bold -margin '0,2,0,0') }
+            }
             if ($q.WeekBack) { [void](Add-CompText $info ((T 'quota.back' (T 'quota.week') $q.WeekBack.ToString('t', $ci))) 11.5 '#8CEBD7' -Bold -margin '0,3,0,0') }
             elseif ($null -ne $q.Week) { Add-CompQuotaLine $info (T 'quota.week') $q.Week $(if ($q.WeekReset) { $q.WeekReset.ToString('ddd HH:mm', $ci) } else { '' }) '0,3,0,0' }
-            [void](Add-CompText $info (T 'quota.ago' (Format-Ago $q.At)) 10 '#7E7594' -margin '0,4,0,0')
-        } else { [void](Add-CompText $info (T 'comp.noquota') 11 '#7E7594' -margin '0,6,0,0') }
+            [void](Add-CompText $info (T 'quota.ago' (Format-Ago $q.At)) 10.5 '#9890AE' -margin '0,4,0,0')
+        } else { [void](Add-CompText $info (T 'comp.noquota') 11 '#9890AE' -margin '0,6,0,0') }
         [void]$top.Children.Add($info)
         [void]$p.Children.Add($top)
         $ss = @(Get-CompAccSessions $acc.id | Select-Object -First 3)
@@ -2963,6 +3159,8 @@ function Update-Companion {
     foreach ($st in 'waiting', 'done', 'busy') { if (@($all | Where-Object { $_.Status -eq $st }).Count) { $dot = $CompColors[$st]; break } }
     $c.Dot.Visibility = $(if ($dot) { 'Visible' } else { 'Collapsed' })
     if ($dot) { $c.Dot.Fill = CBrush $dot }
+    # Ne pas deranger : plus discret
+    if (-not $c.Hidden) { $c.Root.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $c.Root.Opacity = $(if (Test-CompDnd) { 0.6 } else { 1 }) }
     Update-CompMood
 }
 
@@ -3002,7 +3200,7 @@ function New-PanelQuota($q) {
     $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.TextTrimming = 'CharacterEllipsis'; $tb.Margin = '0,1,0,0'
     $ci = [Globalization.CultureInfo]::GetCultureInfo($script:Lang)
     $add = { param($text, $color, [switch]$Bold) $r = New-Object Windows.Documents.Run($text); $r.Foreground = CBrush $color; if ($Bold) { $r.FontWeight = 'SemiBold' }; $tb.Inlines.Add($r) }
-    if (-not $q) { & $add (T 'comp.noquota') '#7E7594'; return $tb }
+    if (-not $q) { & $add (T 'comp.noquota') '#9890AE'; return $tb }
     $parts = 0
     if ($q.FiveHourBack) { & $add (T 'quota.back' (T 'quota.fh') $q.FiveHourBack.ToString('t', $ci)) '#8CEBD7' -Bold; $parts++ }
     elseif ($null -ne $q.FiveHour) { & $add ((T 'quota.fh') + ' ') '#9C93AE'; & $add (T 'quota.pct' $q.FiveHour) (Get-PctColor $q.FiveHour) -Bold; $parts++ }
@@ -3013,7 +3211,7 @@ function New-PanelQuota($q) {
     return $tb
 }
 function New-TrayPanel([bool]$switching = $false) {
-    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $TrayPanelXaml))
+    $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $TrayPanelXaml (Get-CompTheme)))
     $p = $w.FindName('P')
     $hd = New-Object Windows.Controls.TextBlock; $hd.Text = 'Claude Switch'; $hd.FontSize = 13; $hd.FontWeight = 'SemiBold'; $hd.Foreground = CBrush '#F2EEF8'; $hd.Margin = '8,0,0,4'
     [void]$p.Children.Add($hd)
@@ -3067,6 +3265,7 @@ function New-TrayPanel([bool]$switching = $false) {
     $acts = @(
         @('open', [char]0xE8A7, (T 'tray.open')),
         @('bubble', [char]0xE76E, $(if (Get-Setting 'bubble' $false) { T 'tray.bubble.hide' } else { T 'tray.bubble.show' })),
+        @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })),
         @('hide', [char]0xE711, (T 'tray.hide')))
     foreach ($ac in $acts) {
         $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
@@ -3362,7 +3561,8 @@ namespace ClaudeSwitchUi {
                 else { Invoke-CompReact 'happy' (T 'comp.done' (Get-AlertTitle $r.Alert)) '#8CEBD7' 7 }
             } catch { Write-Log "Compagnon : $_" }
         }
-        if (-not $r.Alert -or -not (Get-Setting 'notifyCode' $true)) { return }
+        if (-not $r.Alert -or -not (Get-Setting 'notifyCode' $true) -or (Test-CompDnd)) { return }
+        if ($script:Comp -and (Test-CompCovers)) { return }   # le compagnon vient de le dire
         # Deja sous tes yeux : pas la peine de te prevenir
         try { if (Test-SessionInFront $r.Alert.Session $all) { return } } catch {}
         $script:NotifPid = $r.Alert.Session.Pid
@@ -3382,6 +3582,18 @@ namespace ClaudeSwitchUi {
     function Update-QuotaWatch {
         $qs = Get-AllQuotas
         $script:TrayQuota = $qs
+        try {
+            $act = $script:State.desktopActive; $qa = $qs[$act]
+            if ($act -and $qa -and $qa.FiveHourFull -and ($qa.FiveHourFull - (Get-Date)).TotalMinutes -le 30 -and $script:EtaWarned -ne "$act|$($qa.FiveHourReset)") {
+                $script:EtaWarned = "$act|$($qa.FiveHourReset)"
+                $alt = Get-BestAccount $qs $act; $accA = @($script:State.accounts | Where-Object { $_.id -eq $act })[0]
+                $hh = $qa.FiveHourFull.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))
+                $msg = $(if ($alt) { T 'comp.eta.switch' $accA.name $hh $alt.name } else { T 'comp.eta' $accA.name $hh })
+                Write-Log "Quota : $($accA.name) plein vers $hh"
+                if ($script:Comp -and (Test-CompCovers)) { Invoke-CompReact 'worried' $msg '#FFB38A' 10 }
+                elseif ((Get-Setting 'notifyQuota' $true) -and -not (Test-CompDnd)) { $script:NotifPid = 0; $ni.ShowBalloonTip(6000, $accA.name, $msg, 'Info') }
+            }
+        } catch { Write-Log "Prevision quota : $_" }
         $r = Get-QuotaAlerts $script:QuotaPrev $qs
         $script:QuotaPrev = $r.State
         if ($script:Comp) {
@@ -3392,7 +3604,8 @@ namespace ClaudeSwitchUi {
                 } catch { Write-Log "Compagnon : $_" }
             }
         }
-        if (-not (Get-Setting 'notifyQuota' $true)) { return }
+        if (-not (Get-Setting 'notifyQuota' $true) -or (Test-CompDnd)) { return }
+        if ($script:Comp -and (Test-CompCovers)) { return }   # le compagnon vient de le dire
         foreach ($al in @($r.Alerts)) {
             Write-Log "Quota : $($al.Account.name) $($al.Kind) $($al.Window) $($al.Pct)"
             if ($script:Toasts) {
@@ -3443,6 +3656,7 @@ namespace ClaudeSwitchUi {
             'session' { try { [void](Show-SessionWindow $pick.Id) } catch { Write-Log "Fenetre de la session : $_" } }
             'open' { Start-AppProcess '' }
             'bubble' { [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble }
+            'dnd' { Set-CompDnd (-not (Test-CompDnd)) }
             'hide' {
                 [void](Sync-State)
                 [void](Get-Setting 'tray' $true); $script:State.settings.tray = $false; Save-State
@@ -3546,7 +3760,10 @@ $WindowShowName = 'Local\ClaudeSwitchWindowShow'
 if (-not $env:CLAUDESWITCH_ROOT -and -not $env:CLAUDESWITCH_SNAPSHOT) {
     $script:WindowMutex = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchWindow')
     $mine = $false
-    try { $mine = $script:WindowMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+    # Relance apres un changement de theme : l'ancienne fenetre reste ouverte jusqu'a ce que celle-ci soit
+    # prete, elle rend la main a ce moment-la
+    if ($At) { $mine = $true }
+    else { try { $mine = $script:WindowMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true } }
     if (-not $mine) {
         try {
             # La fenetre deja ouverte a le droit de passer devant (c'est l'utilisateur qui vient de cliquer)
@@ -3715,7 +3932,7 @@ function Show-Notes {
                 $pt = New-Object Windows.Controls.TextBlock; $pt.Text = T "notes.tag.$($ln.Kind)"; $pt.FontSize = 10.5; $pt.FontWeight = [Windows.FontWeights]::SemiBold; $pt.Foreground = Brush $tags[$ln.Kind][0]
                 $pill.Child = $pt; [void]$g.Children.Add($pill)
             } else {
-                $dot = New-Object Windows.Controls.TextBlock; $dot.Text = '•'; $dot.Foreground = Brush '#7E7594'; $dot.FontSize = 12; $dot.Margin = '6,0,0,0'
+                $dot = New-Object Windows.Controls.TextBlock; $dot.Text = '•'; $dot.Foreground = Brush '#9890AE'; $dot.FontSize = 12; $dot.Margin = '6,0,0,0'
                 [void]$g.Children.Add($dot)
             }
             $body = New-Object Windows.Controls.TextBlock
@@ -4336,12 +4553,23 @@ function New-Card($acc) {
     }
 
     # Avatar
-    $av = New-Object Windows.Controls.Grid; $av.Width = 44; $av.Height = 44; $av.Margin = '0,0,14,0'
-    $el = New-Object Windows.Shapes.Ellipse; $el.Fill = Get-AvatarFill $acc $acc.color ([string]$acc.avatar); [void]$av.Children.Add($el)
+    $av = New-Object Windows.Controls.Grid; $av.Width = 52; $av.Height = 52; $av.Margin = '-4,0,10,0'
+    $el = New-Object Windows.Shapes.Ellipse; $el.Fill = Get-AvatarFill $acc $acc.color ([string]$acc.avatar); $el.Margin = '6'; [void]$av.Children.Add($el)
+    $qr = $script:Quota[$acc.id]
+    $rpct = $(if ($qr -and $null -ne $qr.FiveHour) { $qr.FiveHour } elseif ($qr -and $null -ne $qr.Week) { $qr.Week } else { $null })
+    if ($qr) {
+        $rc = New-Object Windows.Controls.Canvas; $rc.Width = 52; $rc.Height = 52; $rc.IsHitTestVisible = $false
+        $tr = New-CompTrack 26 26 24 3 '#2A2238'; $tr.Stroke = Brush '#2A2238'; [void]$rc.Children.Add($tr)
+        $arc = $null
+        if ($qr.FiveHourBack -and $null -eq $qr.FiveHour) { $arc = New-CompArc 26 26 24 100 '#8CEBD7' 3; $arc.Stroke = Brush '#8CEBD7' }
+        elseif ($null -ne $rpct) { $arc = New-CompArc 26 26 24 ([Math]::Max(3, $rpct)) (Get-PctColor $rpct) 3; $arc.Stroke = Brush (Get-PctColor $rpct) }
+        if ($arc) { [void]$rc.Children.Add($arc) }
+        [void]$av.Children.Add($rc)
+    }
     $hasImg = [bool]($acc.avatar -and (Test-Path $acc.avatar))
     $ini = New-Object Windows.Controls.TextBlock
     $ini.Text = $acc.name.Substring(0, 1).ToUpper(); $ini.FontSize = 19; $ini.FontWeight = [Windows.FontWeights]::Bold
-    $ini.Foreground = Brush '#1A1622'; $ini.HorizontalAlignment = 'Center'; $ini.VerticalAlignment = 'Center'
+    $ini.Foreground = AccBrush '#1A1622'; $ini.HorizontalAlignment = 'Center'; $ini.VerticalAlignment = 'Center'
     if (-not $hasImg) { [void]$av.Children.Add($ini) }
     [Windows.Controls.Grid]::SetColumn($av, 0); [void]$g.Children.Add($av)
 
@@ -4392,12 +4620,13 @@ function New-Card($acc) {
             & $addRun ((T "quota.$($pp[0])") + ' ') '#9C93AE'
             & $addRun (T 'quota.pct' $pp[1]) $(if ($pp[1] -ge 90) { '#FF7A8A' } elseif ($pp[1] -ge 70) { '#FFB38A' } else { '#CFC6E0' }) $true
             if ($pp[2]) { & $addRun (' ' + (T $(if ($q.FiveHourEstimated) { 'quota.until.est' } else { 'quota.until' }) $pp[2].ToString('t', $ci))) '#9C93AE' }
+            if ($pp[0] -eq 'fh' -and $q.FiveHourFull) { & $addRun ('  ·  ' + (T 'quota.full' $q.FiveHourFull.ToString('t', $ci))) '#FFB38A' $true }
         }
         # Age du quota : seulement s'il date un peu (le detail est dans l'info-bulle), et pas s'il dit la
         # meme chose que la session terminee juste en dessous
         $qAgo = Format-Ago $q.At
         $sessAgo = @(Get-CardSessions $script:CodeSess[$acc.id] | Select-Object -First 3 | Where-Object { $_.Status -eq 'done' -and $_.Since } | ForEach-Object { Format-Ago $_.Since })
-        if (((Get-Date) - $q.At).TotalMinutes -ge 10 -and $sessAgo -notcontains $qAgo) { & $addRun ('  ·  ' + (T 'quota.ago' $qAgo)) '#7E7594' }
+        if (((Get-Date) - $q.At).TotalMinutes -ge 10 -and $sessAgo -notcontains $qAgo) { & $addRun ('  ·  ' + (T 'quota.ago' $qAgo)) '#9890AE' }
         $tip = T 'quota.tip' $q.At.ToString('g', $ci)
         if ($q.FiveHourReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.fh') $q.FiveHourReset.ToString('t', $ci)) + $(if ($q.FiveHourEstimated) { ' ' + (T 'quota.estimated') } else { '' }) }
         if ($q.WeekReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.week') $q.WeekReset.ToString('ddd d MMM HH:mm', $ci)) }
@@ -4433,14 +4662,14 @@ function New-Card($acc) {
             $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = Brush '#CFC6E0'
             foreach ($r in $r1, $r2) { $tx.Inlines.Add($r) }
             # Terminee : depuis quand, pour savoir si c'est tout frais ou deja ancien
-            if ($s.Status -eq 'done' -and $s.Since) { $r3 = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $s.Since))); $r3.Foreground = Brush '#7E7594'; $tx.Inlines.Add($r3) }
+            if ($s.Status -eq 'done' -and $s.Since) { $r3 = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $s.Since))); $r3.Foreground = Brush '#9890AE'; $tx.Inlines.Add($r3) }
             # Ou elle tourne (terminal, VS Code, app) : seulement dans l'info-bulle, la place va au nom
             [Windows.Controls.Grid]::SetColumn($tx, 1); [void]$rg.Children.Add($tx)
             $row.Child = $rg
             [void]$box.Children.Add($row)
         }
         if ($shown.Count -gt 3) {
-            $more3 = New-Object Windows.Controls.TextBlock; $more3.FontSize = 11; $more3.Foreground = Brush '#7E7594'; $more3.Margin = '14,1,0,0'
+            $more3 = New-Object Windows.Controls.TextBlock; $more3.FontSize = 11; $more3.Foreground = Brush '#9890AE'; $more3.Margin = '14,1,0,0'
             $more3.Text = T 'status.more' ($shown.Count - 3)
             $more3.ToolTip = (@($shown | Select-Object -Skip 3 | ForEach-Object { Get-SessionLine $_ })) -join "`n"
             [void]$box.Children.Add($more3)
@@ -4664,6 +4893,9 @@ function Render-Accounts {
     $ui.ToggleNotify.IsEnabled = Get-TraySetting; $ui.ToggleNotify.Opacity = $(if ($ui.ToggleNotify.IsEnabled) { 1 } else { 0.5 })
     $ui.ToggleNotifyQuota.IsChecked = [bool](Get-Setting 'notifyQuota' $true)
     $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
+    $ui.ToggleCompNotif.IsChecked = [bool](Get-Setting 'compInsteadOfNotif' $true)
+    $ui.ToggleCompNotif.IsEnabled = $ui.ToggleNotify.IsEnabled -and [bool](Get-Setting 'bubble' $false); $ui.ToggleCompNotif.Opacity = $(if ($ui.ToggleCompNotif.IsEnabled) { 1 } else { 0.5 })
+    try { Show-Health } catch { Write-Log "Etat : $_" }
     Show-SharedMaster
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
@@ -4967,6 +5199,33 @@ foreach ($pair in @(@($ui.BtnTermModel, 'termModel', $TermModels), @($ui.BtnTerm
     })
 }
 
+$ui.ToggleCompNotif.Add_Click({ [void](Sync-State); [void](Get-Setting 'compInsteadOfNotif' $true); $script:State.settings.compInsteadOfNotif = [bool]$ui.ToggleCompNotif.IsChecked; Save-State })
+# "Tout fonctionne ?" : ce que l'app voit en ce moment, en clair
+function Show-Health {
+    $ui.HealthList.Children.Clear()
+    $add = { param([string]$text, [bool]$ok)
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.Margin = '0,2,0,2'
+        $d = New-Object Windows.Controls.TextBlock; $d.Text = $(if ($ok) { [char]0xE73E } else { [char]0xE7BA }); $d.FontFamily = 'Segoe MDL2 Assets'; $d.FontSize = 12; $d.Width = 22; $d.Margin = '0,2,4,0'
+        $d.Foreground = Brush $(if ($ok) { '#8CEBD7' } else { '#FFB38A' })
+        $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.FontSize = 12.5; $t.Foreground = Brush '#CFC6E0'; $t.TextWrapping = 'Wrap'
+        [void]$sp.Children.Add($d); [void]$sp.Children.Add($t); [void]$ui.HealthList.Children.Add($sp)
+    }
+    $tray = Test-TrayRunning
+    & $add $(if ($tray) { T 'health.tray.on' } else { T 'health.tray.off' }) $tray
+    if ([bool](Get-Setting 'bubble' $false)) {
+        if (Test-CompDnd) {
+            $u = [datetime]::Parse([string](Get-Setting 'dndUntil' ''), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind)
+            & $add (T 'health.comp.dnd' $u.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))) $true
+        } else { & $add (T 'health.comp.on') $true }
+    } else { & $add (T 'health.comp.off') $true }
+    $n = 0; try { $n = @((Get-AllCodeSessions).Values | ForEach-Object { $_ }).Count } catch {}
+    & $add (T 'health.sessions' $n) $true
+    foreach ($a in @($script:State.accounts)) {
+        $q = $script:Quota[$a.id]
+        if ($q -and $q.At) { & $add (T 'health.quota' $a.name (T 'quota.ago' (Format-Ago $q.At))) (((Get-Date) - $q.At).TotalDays -lt 2) }
+        else { & $add (T 'health.noquota' $a.name) $false }
+    }
+}
 $ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State })
 
 # Reglages Claude Code partages : choix du compte principal
@@ -5119,9 +5378,17 @@ function Render-Cosmetics {
             [void](Sync-State); [void](Get-Setting 'theme' 'prune')
             if ([string]$script:State.settings.theme -eq [string]$x.Tag) { return }
             $script:State.settings.theme = [string]$x.Tag; Save-State
-            # Les couleurs sont posees au chargement : la fenetre se relance, sur cet onglet
-            $script:Relaunch = '-View style'
-            $Window.Close()
+            # Les couleurs sont posees au chargement : une nouvelle fenetre s'ouvre a la meme place, sur cet
+            # onglet ; celle-ci se ferme des que l'autre est affichee (pas d'ecran vide entre les deux)
+            $script:ThemeReady = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, 'Local\ClaudeSwitchThemeReady')
+            [void]$script:ThemeReady.Reset()
+            Start-AppProcess ('-View style -At {0},{1},{2},{3}' -f [int]$Window.Left, [int]$Window.Top, [int]$Window.ActualWidth, [int]$Window.ActualHeight)
+            $script:ThemeWaitStart = Get-Date
+            $script:ThemeWait = New-Object Windows.Threading.DispatcherTimer; $script:ThemeWait.Interval = [TimeSpan]::FromMilliseconds(120)
+            $script:ThemeWait.Add_Tick({
+                if ($script:ThemeReady.WaitOne(0) -or ((Get-Date) - $script:ThemeWaitStart).TotalSeconds -gt 15) { $script:ThemeWait.Stop(); $Window.Close() }
+            })
+            $script:ThemeWait.Start()
         })
         [void]$ui.ThemeList.Children.Add($b)
     }
@@ -5329,7 +5596,16 @@ if ($lastSeen -ne $AppVersion) {
 # Reglages Claude Code partages : rattrape une modification du compte principal faite depuis
 try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" }
 try { Set-WindowBackground } catch { Write-Log "Fond : $_" }
-$Window.Add_ContentRendered({ Update-NavDots; if ($View -eq 'style') { Set-View 'ViewStyle'; Render-Cosmetics } })
+$Window.Add_ContentRendered({ Update-NavDots; if ($View -eq 'style') { Set-View 'ViewStyle'; Render-Cosmetics }
+    if ($At) {
+        $ev = $null
+        try { if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchThemeReady', [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() } } catch {}
+        if ($script:WindowMutex) { try { [void]$script:WindowMutex.WaitOne(10000) } catch [Threading.AbandonedMutexException] {} }
+    }
+})
+if ($At -match '^(-?\d+),(-?\d+),(\d+),(\d+)$') {
+    $Window.WindowStartupLocation = 'Manual'; $Window.Left = [int]$Matches[1]; $Window.Top = [int]$Matches[2]; $Window.Width = [int]$Matches[3]; $Window.Height = [int]$Matches[4]
+}
 
 # Une mise a jour n'a pas demarre et l'ancienne version a ete remise : on le dit une fois
 if (Test-Path $SkipFile) {
