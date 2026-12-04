@@ -331,6 +331,14 @@ try {
         [pscustomobject]@{ version = '2.0.0'; importance = 'important' }, [pscustomobject]@{ version = '1.9.0'; importance = 'critical' }) }
     Check 'importance : version urgente sautee -> reste urgente' ((Get-UpdateImportance $imp '2.0.0') -eq 2)
     Check 'importance : seulement les versions apportees' ((Get-UpdateImportance $imp '2.1.0') -eq 0 -and (Get-UpdateImportance ([pscustomobject]@{ importance = 'important'; history = @() }) '2.1.0') -eq 1)
+    $sumM = [pscustomobject]@{ history = @(
+        [pscustomobject]@{ version = '99.1.0'; notes = [pscustomobject]@{ fr = "[new] a`n[new] b`n[fix] c" } },
+        [pscustomobject]@{ version = '99.0.0'; notes = [pscustomobject]@{ fr = "[better] d" } },
+        [pscustomobject]@{ version = '0.0.1'; notes = [pscustomobject]@{ fr = "[fix] deja installee" } }) }
+    $keepVer = $AppVersion; $AppVersion = '1.0.0'
+    $sum = Get-UpdateSummary $sumM 1
+    $AppVersion = $keepVer
+    Check 'bandeau de mise a jour : importance + nombre de changements, pas les notes' ($sum -eq ((T 'update.imp.1') + "`n" + (T 'update.sum.new' 2) + '  ·  ' + (T 'update.sum.better' 1) + '  ·  ' + (T 'update.sum.fix' 1))) $sum
     Check 'importance inconnue : normale' ((Get-ImportanceLevel 'n''importe quoi') -eq 0 -and (Get-ImportanceLevel $null) -eq 0)
     $real = Get-Content (Join-Path $PSScriptRoot '..\update.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Check 'update.json : la version courante a ses notes' (@($real.history)[0].version -eq $real.version)
@@ -455,15 +463,15 @@ try {
     $s1 = @(Get-CodeSessions $sd)[0]
     Check 'fini il y a 2 min : termine (nom donne, onglet Code de l''app)' ($s1.Status -eq 'done' -and $s1.Name -eq 'Ma tache' -and $s1.Desktop)
     $script:SessBusySeen = @{}; $script:SessDoneAt = @{}
-    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
-    Check 'fini il y a 30 min : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
-    # Longue tache : Claude Code ne date pas toujours la fin. Vue "en cours" puis plus : terminee
-    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 10800000 }
+    Check 'fini il y a 3 h : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    # Filet de securite : une session vue "en cours" puis plus est terminee, meme si sa fin est mal datee
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 10800000 }
     [void](Get-CodeSessions $sd)
-    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
-    Check 'vue en cours puis plus : terminee, meme sans heure de fin' (@(Get-CodeSessions $sd)[0].Status -eq 'done')
-    $script:SessDoneAt["$PID-$myFt"] = (Get-Date).AddMinutes(-20)
-    Check 'terminee il y a 20 min (vu par l''app) : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 10800000 }
+    Check 'vue en cours puis plus (fin datee de 3 h) : terminee quand meme' (@(Get-CodeSessions $sd)[0].Status -eq 'done')
+    $script:SessDoneAt["$PID-$myFt"] = (Get-Date).AddHours(-3)
+    Check 'terminee il y a 3 h (vu par l''app) : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
     $script:SessBusySeen = @{}; $script:SessDoneAt = @{}
     Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3000; statusUpdatedAt = $nowMs - 2000 }
     Check 'juste ouverte, rien fait : pas termine' (@(Get-CodeSessions $sd)[0].Status -eq 'open')

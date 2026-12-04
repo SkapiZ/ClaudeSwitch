@@ -950,9 +950,26 @@ function Get-NoteText($n) {
     foreach ($l in $script:Lang, 'en', 'fr') { if ($n.$l) { return [string]$n.$l } }
     return ''
 }
+# Une ligne pour le bandeau de mise a jour : ce qu'elle vaut, et combien de changements elle apporte
+function Get-UpdateSummary($manifest, [int]$imp) {
+    $n = @{ new = 0; better = 0; fix = 0 }
+    foreach ($h in @($manifest.history)) {
+        try { if (-not $h.version -or [version]$h.version -le [version]$AppVersion) { continue } } catch { continue }
+        foreach ($l in ((Get-NoteText $h.notes) -split "`n")) { if ($l -match '^\[(new|better|fix)\]') { $n[$Matches[1]]++ } }
+    }
+    $parts = @(foreach ($k in 'new', 'better', 'fix') { if ($n[$k]) { T "update.sum.$k" $n[$k] } })
+    return (T "update.imp.$imp") + $(if ($parts.Count) { "`n" + ($parts -join '  ·  ') } else { '' })
+}
 function Get-VersionNotes([string]$since) {
     $all = @()
     try { $all = @($localManifest.history) } catch {}
+    # Mise a jour trouvee mais pas encore installee : ses notes sont lisibles dans Nouveautes
+    try {
+        if ($script:Remote) {
+            $have = @($all | ForEach-Object { [string]$_.version })
+            $all = @(@($script:Remote.history) | Where-Object { $_.version -and [string]$_.version -notin $have -and [version]$_.version -gt [version]$AppVersion }) + $all
+        }
+    } catch {}
     foreach ($h in $all) {
         if (-not $h.version) { continue }
         try { if ($since -and [version]$h.version -le [version]$since) { continue } } catch { continue }
@@ -1047,7 +1064,7 @@ function Test-UpdateHashes([string]$dir, $manifest) {
 # tout est lu avec prudence (champ absent ou inconnu = session simplement ouverte, sans badge).
 # Un fichier peut survivre a son processus (arret brutal) : la session ne compte que si le processus
 # vit encore avec la meme heure de demarrage (son numero a pu etre repris par un autre programme).
-$DoneMinutes = 15         # "termine" reste affiche 15 min ; ensuite la session est juste ouverte
+$DoneMinutes = 120        # "termine" reste affiche 2 h (avec "il y a") ; ensuite la session est juste ouverte
 $script:SessCache = @{}   # fichier -> derniere lecture reussie (un fichier en cours d'ecriture garde l'ancienne)
 
 function ConvertFrom-UnixMs($v) {
@@ -2668,9 +2685,10 @@ function Start-UpdateCheck {
                 $ui.UpdateBar.BorderBrush = Brush (@('#FF8CC8', '#FFB38A', '#FF7A8A')[$imp])
                 $ui.UpdateBar.Background = Brush (@('#2E2840', '#33283A', '#3A2530')[$imp])
                 if ($imp -ge 2) { $ui.UpdateBar.BorderThickness = 2 }
-                $ui.UpdateNotes.Text = Get-Notes $r
-                $ui.UpdateNotes.Visibility = $(if ($ui.UpdateNotes.Text) { 'Visible' } else { 'Collapsed' })
-                $ui.BtnAllNotes.Visibility = 'Collapsed'
+                # Bandeau court : importance + nombre de changements ; le detail est dans Nouveautes
+                $ui.UpdateNotes.Text = Get-UpdateSummary $r $imp
+                $ui.UpdateNotes.Visibility = 'Visible'
+                $ui.BtnAllNotes.Visibility = 'Visible'
                 $ui.UpdateBar.Visibility = 'Visible'
                 $script:NewsDot = $true; Update-NavDots
             }
@@ -3251,6 +3269,8 @@ function New-Card($acc) {
             $r1 = New-Object Windows.Documents.Run((T "status.$($s.Status)")); $r1.Foreground = Brush $colors[$s.Status]; $r1.FontWeight = [Windows.FontWeights]::SemiBold
             $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = Brush '#CFC6E0'
             foreach ($r in $r1, $r2) { $tx.Inlines.Add($r) }
+            # Terminee : depuis quand, pour savoir si c'est tout frais ou deja ancien
+            if ($s.Status -eq 'done' -and $s.Since) { $r3 = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $s.Since))); $r3.Foreground = Brush '#7E7594'; $tx.Inlines.Add($r3) }
             # Ou elle tourne (terminal, VS Code, app) : seulement dans l'info-bulle, la place va au nom
             [Windows.Controls.Grid]::SetColumn($tx, 1); [void]$rg.Children.Add($tx)
             $row.Child = $rg
@@ -3448,7 +3468,7 @@ function Update-NavDots {
 }
 function Update-CodeSess {
     try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
-    $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" }) -join ',') })) -join ';'
+    $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',') })) -join ';'
     # Quota : les fichiers ne sont relus que s'ils ont change ; "il y a 2 h" compte aussi dans la signature
     $script:Quota = @{}
     foreach ($a in @($script:State.accounts)) {
@@ -4038,6 +4058,11 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $ui.ViewSettings.Children[1].ScrollToEnd(); Save-Snap 'reglages2'; Set-View 'ViewAccounts'
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
+                # Bandeau de mise a jour (exemple : la version actuelle vue depuis la precedente)
+                $kv = $AppVersion; $AppVersion = '1.16.0'
+                $ui.UpdateText.Text = T 'update.available.v' $localManifest.version; $ui.BtnUpdate.Content = T 'update.install'
+                $ui.UpdateNotes.Text = Get-UpdateSummary $localManifest 0; $ui.UpdateNotes.Visibility = 'Visible'; $ui.BtnAllNotes.Visibility = 'Visible'
+                $ui.UpdateBar.Visibility = 'Visible'; Save-Snap 'maj'; $ui.UpdateBar.Visibility = 'Collapsed'; $AppVersion = $kv
                 Open-Dialog @($script:State.accounts)[1]; Save-Snap 'modifier'; $ui.Dialog.Visibility = 'Collapsed'
                 # Nom de la conversation a l'ouverture d'un terminal (fenetre a part : rendue hors ecran)
                 $nd = New-TerminalNameDialog @($script:State.accounts)[0] 'ClaudeSwitch · 4 déc. 18:15'
