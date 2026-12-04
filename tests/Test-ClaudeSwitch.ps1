@@ -356,6 +356,8 @@ try {
     $vn = @(Get-VersionNotes '')
     Check 'retour possible : version plus ancienne avec son commit' (Test-CanGoBack $vn[1])
     Check 'pas de retour vers la version installee' (-not (Test-CanGoBack $vn[0]))
+    Check 'nouveautes : pas de bandeau pour de simples corrections' (-not (Test-NotesWorthShowing @([pscustomobject]@{ Version = '1.15.2'; Importance = 0 }, [pscustomobject]@{ Version = '1.15.1'; Importance = 0 })))
+    Check 'nouveautes : bandeau pour une version x.y.0 ou importante' ((Test-NotesWorthShowing @([pscustomobject]@{ Version = '1.15.1'; Importance = 0 }, [pscustomobject]@{ Version = '1.15.0'; Importance = 0 })) -and (Test-NotesWorthShowing @([pscustomobject]@{ Version = '1.15.3'; Importance = 1 })))
     Check 'pas de retour sans commit exact (branche ou rien)' (-not (Test-CanGoBack $vn[2]) -and -not (Test-CanGoBack $vn[3]) -and $vn[2].Ref -eq '')
     $AppVersion = $keepVer
     $gb = $src.Substring($src.IndexOf('function Install-OldVersion')); $gb = $gb.Substring(0, $gb.IndexOf("`n}") + 2)
@@ -491,13 +493,14 @@ try {
     $d1b = Get-SessionAlert $d1.Seen @{ $A.id = @([pscustomobject]@{ Pid = 7; Key = 'kd'; Status = 'busy'; Name = 'long'; Desktop = $false; Since = $t0.AddMinutes(5) }) } $d1.Busy
     Check 'duree : debut du travail garde tant que la session travaille' ($d1b.Busy['kd'] -eq $t0)
     $d2 = Get-SessionAlert $d1b.Seen @{ $A.id = @([pscustomobject]@{ Pid = 7; Key = 'kd'; Status = 'done'; Name = 'long'; Desktop = $false; Since = $t0.AddMinutes(12) }) } $d1b.Busy
-    Check 'duree : "apres 12 min de travail"' ($d2.Alert.Duration.TotalMinutes -eq 12 -and (T 'notif.took' (Format-Duration $d2.Alert.Duration)) -eq 'après 12 min de travail' -and -not $d2.Busy.ContainsKey('kd'))
+    Check 'duree : "Termine en 12 min"' ($d2.Alert.Duration.TotalMinutes -eq 12 -and $d2.Alert.Kind -eq 'done' -and (Get-AlertStatus $d2.Alert) -eq 'Terminé en 12 min' -and -not $d2.Busy.ContainsKey('kd'))
     Check 'duree : format' ((Format-Duration ([TimeSpan]::FromSeconds(20))) -eq (T 'notif.lessmin') -and (Format-Duration ([TimeSpan]::FromMinutes(65))) -eq '1 h 05')
     Check 'duree : inconnue sans passage en cours' (-not $r5.Alert.Duration)
-    $tx = New-ToastXml ([pscustomobject]@{ Account = [pscustomobject]@{ id = 'a<1>'; name = 'Moi & "toi"' }; Session = [pscustomobject]@{ Pid = 42; Cwd = 'C:\x' }; Text = 'fini <b>'; Duration = [TimeSpan]::FromMinutes(3) })
+    $tx = New-ToastXml ([pscustomobject]@{ Account = [pscustomobject]@{ id = 'a<1>'; name = 'Moi & "toi"' }; Session = [pscustomobject]@{ Pid = 42; Cwd = 'C:\x\<projet>'; Name = '' }; Text = 'fini'; Kind = 'done'; Duration = [TimeSpan]::FromMinutes(3) })
     $txOk = $true; try { $tdoc = [xml]$tx } catch { $txOk = $false }
-    Check 'notification Windows : XML valide meme avec < & "' ($txOk -and $tdoc.toast.header.title -eq 'Moi & "toi"' -and $tdoc.toast.visual.binding.text[0] -eq 'fini <b>')
-    Check 'notification Windows : clic et bouton Ouvrir ramenent la session' ($tdoc.toast.launch -eq 'claudeswitch:focus/42' -and $tdoc.toast.actions.action.arguments -eq 'claudeswitch:focus/42' -and $tdoc.toast.visual.binding.text[1] -like '*3 min*C:\x')
+    Check 'notification Windows : XML valide meme avec < & "' ($txOk -and $tdoc.toast.visual.binding.text[2].'#text' -eq 'Moi & "toi"' -and $tdoc.toast.visual.binding.text[2].placement -eq 'attribution')
+    Check 'notification Windows : courte (session, etat, compte) et bouton Ouvrir' ($tdoc.toast.launch -eq 'claudeswitch:focus/42' -and $tdoc.toast.actions.action.arguments -eq 'claudeswitch:focus/42' -and $tdoc.toast.visual.binding.text[0].'#text' -eq '<projet>' -and $tdoc.toast.visual.binding.text[1] -eq 'Terminé en 3 min' -and -not $tdoc.toast.header)
+    Check 'notification : attente et tache tres courte' ((Get-AlertStatus ([pscustomobject]@{ Kind = 'waiting' })) -eq 'Attend ta réponse' -and (Get-AlertStatus ([pscustomobject]@{ Kind = 'done'; Duration = [TimeSpan]::FromSeconds(20) })) -eq 'Terminé')
     # Nom et icone de la notification : pris du raccourci qui porte l'identifiant (le reste du raccourci intact)
     $lnkT = Join-Path $tmp 'Claude Switch.lnk'
     $wsh = New-Object -ComObject WScript.Shell; $sc = $wsh.CreateShortcut($lnkT); $sc.TargetPath = $PsExe; $sc.Arguments = '-File "x y.ps1"'; $sc.Save()

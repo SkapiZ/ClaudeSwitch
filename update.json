@@ -1,11 +1,11 @@
 {
-    "version": "1.14.2",
+    "version": "1.15.0",
     "importance": "normal",
-    "notes": "• L'onglet de chaque terminal prend l'image et la couleur du compte\n• Une pastille de la couleur du compte devant son nom, en bas du terminal\n• Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
+    "notes": "• L'onglet de chaque terminal prend l'image et la couleur du compte, avec une pastille de sa couleur devant son nom en bas\n• Les terminaux déjà ouverts sont proposés dans le menu de Windows Terminal\n• Notifications plus courtes : la session, « Terminé en 12 min » ou « Attend ta réponse », et le compte\n• Plus de bandeau « Nouveautés » après une simple correction\n• Les notifications affichent « Claude Switch » et son icône\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
     "sha256": {
-        "ClaudeSwitch.ps1": "1E1D01834773816499AF43226FD2564BC71B849C4A2D2B02A9ECFA00E08535C6",
+        "ClaudeSwitch.ps1": "F60A0E123EA6AE252305CBD1D615D80E7C0C1E2FD0668FF088BD4290802A282E",
         "ClaudeSwitch.xaml": "A257DADB31E76FB02E304C601A434E26B1E559DF1ED4E29825DBE9841AA9038C",
-        "ClaudeSwitch.lang.json": "5CEF321C985C0192BAD9B8EBA7A4E43002628B2CF191CFCFE5EBAD319CFF5541",
+        "ClaudeSwitch.lang.json": "181C96B359EB96AFAF52CB88C3B7F866B4F931A82D36DBD17EFB99486D732757",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
@@ -28,46 +28,30 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• L'onglet de chaque terminal prend l'image et la couleur du compte\n• Une pastille de la couleur du compte devant son nom, en bas du terminal\n• Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
-        "en": "• Each terminal tab shows the account's picture and color\n• A dot in the account's color before its name, at the bottom of the terminal\n• Terminals you already opened are also offered in the Windows Terminal menu",
-        "es": "• La pestaña de cada terminal muestra la imagen y el color de la cuenta\n• Un punto del color de la cuenta delante de su nombre, abajo en el terminal\n• Los terminales ya abiertos también aparecen en el menú de Windows Terminal",
-        "de": "• Jeder Terminal-Tab zeigt Bild und Farbe des Kontos\n• Ein Punkt in der Farbe des Kontos vor seinem Namen, unten im Terminal\n• Bereits geöffnete Terminals stehen auch im Menü von Windows Terminal",
-        "pt": "• O separador de cada terminal mostra a imagem e a cor da conta\n• Um ponto da cor da conta antes do nome, no fundo do terminal\n• Os terminais já abertos também aparecem no menu do Windows Terminal",
-        "pt-BR": "• A aba de cada terminal mostra a imagem e a cor da conta\n• Um ponto da cor da conta antes do nome, na parte de baixo do terminal\n• Os terminais já abertos também aparecem no menu do Windows Terminal",
-        "it": "• La scheda di ogni terminale mostra l'immagine e il colore dell'account\n• Un pallino del colore dell'account prima del nome, in fondo al terminale\n• I terminali già aperti compaiono anche nel menu di Windows Terminal",
-        "nl": "• Het tabblad van elke terminal toont de afbeelding en kleur van het account\n• Een stip in de kleur van het account voor de naam, onderaan de terminal\n• Terminals die je al opende staan ook in het menu van Windows Terminal"
+        "fr": "• L'onglet de chaque terminal prend l'image et la couleur du compte, avec une pastille de sa couleur devant son nom en bas\n• Les terminaux déjà ouverts sont proposés dans le menu de Windows Terminal\n• Notifications plus courtes : la session, « Terminé en 12 min » ou « Attend ta réponse », et le compte\n• Plus de bandeau « Nouveautés » après une simple correction\n• Les notifications affichent « Claude Switch » et son icône\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
+        "en": "• Each terminal tab shows the account's picture and color, with a dot in its color before its name at the bottom\n• Terminals you already opened are offered in the Windows Terminal menu\n• Shorter notifications: the session, “Done in 12 min” or “Waiting for your reply”, and the account\n• No more “What's new” banner after a simple fix\n• Notifications show “Claude Switch” and its icon\n• The terminal tab keeps the account name instead of “Claude Code”",
+        "es": "• La pestaña de cada terminal muestra la imagen y el color de la cuenta, con un punto de su color delante del nombre abajo\n• Los terminales ya abiertos aparecen en el menú de Windows Terminal\n• Notificaciones más cortas: la sesión, «Terminado en 12 min» o «Espera tu respuesta», y la cuenta\n• Ya no aparece el aviso «Novedades» tras una simple corrección\n• Las notificaciones muestran «Claude Switch» y su icono\n• La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
+        "de": "• Jeder Terminal-Tab zeigt Bild und Farbe des Kontos, unten mit einem Punkt in seiner Farbe vor dem Namen\n• Bereits geöffnete Terminals stehen im Menü von Windows Terminal\n• Kürzere Benachrichtigungen: die Sitzung, „Fertig nach 12 Min.“ oder „Wartet auf deine Antwort“ und das Konto\n• Kein „Neuigkeiten“-Banner mehr nach einer einfachen Korrektur\n• Benachrichtigungen zeigen „Claude Switch“ und sein Symbol\n• Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
+        "pt": "• O separador de cada terminal mostra a imagem e a cor da conta, com um ponto da sua cor antes do nome, em baixo\n• Os terminais já abertos aparecem no menu do Windows Terminal\n• Notificações mais curtas: a sessão, «Concluído em 12 min» ou «À espera da tua resposta», e a conta\n• Deixa de aparecer o aviso «Novidades» após uma simples correção\n• As notificações mostram «Claude Switch» e o seu ícone\n• O separador do terminal mantém o nome da conta em vez de «Claude Code»",
+        "pt-BR": "• A aba de cada terminal mostra a imagem e a cor da conta, com um ponto da cor dela antes do nome, embaixo\n• Os terminais já abertos aparecem no menu do Windows Terminal\n• Notificações mais curtas: a sessão, “Concluído em 12 min” ou “Aguardando sua resposta”, e a conta\n• O aviso “Novidades” não aparece mais depois de uma simples correção\n• As notificações mostram “Claude Switch” e o ícone dele\n• A aba do terminal mantém o nome da conta em vez de “Claude Code”",
+        "it": "• La scheda di ogni terminale mostra l'immagine e il colore dell'account, con un pallino del suo colore prima del nome in basso\n• I terminali già aperti compaiono nel menu di Windows Terminal\n• Notifiche più brevi: la sessione, «Finito in 12 min» o «Aspetta la tua risposta», e l'account\n• Niente più avviso «Novità» dopo una semplice correzione\n• Le notifiche mostrano «Claude Switch» e la sua icona\n• La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
+        "nl": "• Het tabblad van elke terminal toont de afbeelding en kleur van het account, met onderaan een stip in die kleur voor de naam\n• Terminals die je al opende staan in het menu van Windows Terminal\n• Kortere meldingen: de sessie, ‘Klaar in 12 min’ of ‘Wacht op je antwoord’, en het account\n• Geen ‘Nieuw’-balk meer na een eenvoudige correctie\n• Meldingen tonen ‘Claude Switch’ en het pictogram\n• Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
     },
     "history": [
         {
-            "version": "1.14.2",
+            "version": "1.15.0",
             "date": "2026-12-04",
             "importance": "normal",
             "notes": {
-                "fr": "[new] L'onglet de chaque terminal prend l'image et la couleur du compte\n[new] Une pastille de la couleur du compte devant son nom, en bas du terminal\n[new] Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
-                "en": "[new] Each terminal tab shows the account's picture and color\n[new] A dot in the account's color before its name, at the bottom of the terminal\n[new] Terminals you already opened are also offered in the Windows Terminal menu",
-                "es": "[new] La pestaña de cada terminal muestra la imagen y el color de la cuenta\n[new] Un punto del color de la cuenta delante de su nombre, abajo en el terminal\n[new] Los terminales ya abiertos también aparecen en el menú de Windows Terminal",
-                "de": "[new] Jeder Terminal-Tab zeigt Bild und Farbe des Kontos\n[new] Ein Punkt in der Farbe des Kontos vor seinem Namen, unten im Terminal\n[new] Bereits geöffnete Terminals stehen auch im Menü von Windows Terminal",
-                "pt": "[new] O separador de cada terminal mostra a imagem e a cor da conta\n[new] Um ponto da cor da conta antes do nome, no fundo do terminal\n[new] Os terminais já abertos também aparecem no menu do Windows Terminal",
-                "pt-BR": "[new] A aba de cada terminal mostra a imagem e a cor da conta\n[new] Um ponto da cor da conta antes do nome, na parte de baixo do terminal\n[new] Os terminais já abertos também aparecem no menu do Windows Terminal",
-                "it": "[new] La scheda di ogni terminale mostra l'immagine e il colore dell'account\n[new] Un pallino del colore dell'account prima del nome, in fondo al terminale\n[new] I terminali già aperti compaiono anche nel menu di Windows Terminal",
-                "nl": "[new] Het tabblad van elke terminal toont de afbeelding en kleur van het account\n[new] Een stip in de kleur van het account voor de naam, onderaan de terminal\n[new] Terminals die je al opende staan ook in het menu van Windows Terminal"
+                "fr": "[new] L'onglet de chaque terminal prend l'image et la couleur du compte, avec une pastille de sa couleur devant son nom en bas\n[new] Les terminaux déjà ouverts sont proposés dans le menu de Windows Terminal\n[better] Notifications plus courtes : la session, « Terminé en 12 min » ou « Attend ta réponse », et le compte\n[better] Plus de bandeau « Nouveautés » après une simple correction\n[fix] Les notifications affichent « Claude Switch » et son icône\n[fix] L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
+                "en": "[new] Each terminal tab shows the account's picture and color, with a dot in its color before its name at the bottom\n[new] Terminals you already opened are offered in the Windows Terminal menu\n[better] Shorter notifications: the session, “Done in 12 min” or “Waiting for your reply”, and the account\n[better] No more “What's new” banner after a simple fix\n[fix] Notifications show “Claude Switch” and its icon\n[fix] The terminal tab keeps the account name instead of “Claude Code”",
+                "es": "[new] La pestaña de cada terminal muestra la imagen y el color de la cuenta, con un punto de su color delante del nombre abajo\n[new] Los terminales ya abiertos aparecen en el menú de Windows Terminal\n[better] Notificaciones más cortas: la sesión, «Terminado en 12 min» o «Espera tu respuesta», y la cuenta\n[better] Ya no aparece el aviso «Novedades» tras una simple corrección\n[fix] Las notificaciones muestran «Claude Switch» y su icono\n[fix] La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
+                "de": "[new] Jeder Terminal-Tab zeigt Bild und Farbe des Kontos, unten mit einem Punkt in seiner Farbe vor dem Namen\n[new] Bereits geöffnete Terminals stehen im Menü von Windows Terminal\n[better] Kürzere Benachrichtigungen: die Sitzung, „Fertig nach 12 Min.“ oder „Wartet auf deine Antwort“ und das Konto\n[better] Kein „Neuigkeiten“-Banner mehr nach einer einfachen Korrektur\n[fix] Benachrichtigungen zeigen „Claude Switch“ und sein Symbol\n[fix] Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
+                "pt": "[new] O separador de cada terminal mostra a imagem e a cor da conta, com um ponto da sua cor antes do nome, em baixo\n[new] Os terminais já abertos aparecem no menu do Windows Terminal\n[better] Notificações mais curtas: a sessão, «Concluído em 12 min» ou «À espera da tua resposta», e a conta\n[better] Deixa de aparecer o aviso «Novidades» após uma simples correção\n[fix] As notificações mostram «Claude Switch» e o seu ícone\n[fix] O separador do terminal mantém o nome da conta em vez de «Claude Code»",
+                "pt-BR": "[new] A aba de cada terminal mostra a imagem e a cor da conta, com um ponto da cor dela antes do nome, embaixo\n[new] Os terminais já abertos aparecem no menu do Windows Terminal\n[better] Notificações mais curtas: a sessão, “Concluído em 12 min” ou “Aguardando sua resposta”, e a conta\n[better] O aviso “Novidades” não aparece mais depois de uma simples correção\n[fix] As notificações mostram “Claude Switch” e o ícone dele\n[fix] A aba do terminal mantém o nome da conta em vez de “Claude Code”",
+                "it": "[new] La scheda di ogni terminale mostra l'immagine e il colore dell'account, con un pallino del suo colore prima del nome in basso\n[new] I terminali già aperti compaiono nel menu di Windows Terminal\n[better] Notifiche più brevi: la sessione, «Finito in 12 min» o «Aspetta la tua risposta», e l'account\n[better] Niente più avviso «Novità» dopo una semplice correzione\n[fix] Le notifiche mostrano «Claude Switch» e la sua icona\n[fix] La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
+                "nl": "[new] Het tabblad van elke terminal toont de afbeelding en kleur van het account, met onderaan een stip in die kleur voor de naam\n[new] Terminals die je al opende staan in het menu van Windows Terminal\n[better] Kortere meldingen: de sessie, ‘Klaar in 12 min’ of ‘Wacht op je antwoord’, en het account\n[better] Geen ‘Nieuw’-balk meer na een eenvoudige correctie\n[fix] Meldingen tonen ‘Claude Switch’ en het pictogram\n[fix] Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
             }
-        },
-        {
-            "version": "1.14.1",
-            "date": "2026-12-04",
-            "importance": "normal",
-            "notes": {
-                "fr": "[fix] Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n[fix] L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
-                "en": "[fix] Notifications show “Claude Switch” and its icon instead of “ClaudeSwitch.App”\n[fix] The terminal tab keeps the account name instead of “Claude Code”",
-                "es": "[fix] Las notificaciones muestran «Claude Switch» y su icono en lugar de «ClaudeSwitch.App»\n[fix] La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
-                "de": "[fix] Benachrichtigungen zeigen „Claude Switch“ und sein Symbol statt „ClaudeSwitch.App“\n[fix] Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
-                "pt": "[fix] As notificações mostram «Claude Switch» e o seu ícone em vez de «ClaudeSwitch.App»\n[fix] O separador do terminal mantém o nome da conta em vez de «Claude Code»",
-                "pt-BR": "[fix] As notificações mostram “Claude Switch” e o ícone dele em vez de “ClaudeSwitch.App”\n[fix] A aba do terminal mantém o nome da conta em vez de “Claude Code”",
-                "it": "[fix] Le notifiche mostrano «Claude Switch» e la sua icona invece di «ClaudeSwitch.App»\n[fix] La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
-                "nl": "[fix] Meldingen tonen ‘Claude Switch’ en het pictogram in plaats van ‘ClaudeSwitch.App’\n[fix] Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
-            },
-            "ref": "e12aaf3470f469da1d57eb6426053d91b3d25ded"
         },
         {
             "version": "1.14.0",

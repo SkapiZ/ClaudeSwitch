@@ -967,6 +967,14 @@ function ConvertFrom-NoteText([string]$text) {
     }
 }
 # Versions ou l'on peut revenir : plus anciennes que celle installee, avec le commit de leur update.json signe
+# Bandeau "Nouveautes" apres une mise a jour : seulement s'il y a du nouveau (version x.y.0) ou une
+# version importante ; une simple correction (x.y.1, x.y.2...) passe sans rien afficher.
+function Test-NotesWorthShowing($missed) {
+    foreach ($h in @($missed)) {
+        try { if (([version]$h.Version).Build -le 0 -or $h.Importance -ge 1) { return $true } } catch { return $true }
+    }
+    return $false
+}
 function Test-CanGoBack($h) { [bool]($h.Ref -and $AppVersion -and [version]$h.Version -lt [version]$AppVersion) }
 # Importance d'une version (update.json, "importance", signee comme le reste) :
 #   0 normale (par defaut)   1 "important" : recommandee   2 "critical" : urgente (faille, perte de donnees...)
@@ -1213,7 +1221,7 @@ function Get-SessionAlert($prev, $all, $prevBusy = @{}) {
                 $text = T 'notif.done' $s.Name
                 if ($prevBusy[$s.Key]) { $end = $(if ($s.Since) { $s.Since } else { Get-Date }); if ($end -gt $prevBusy[$s.Key]) { $dur = $end - $prevBusy[$s.Key] } }
             }
-            if ($text) { $alert = [pscustomobject]@{ Account = $a; Session = $s; Text = $text; Duration = $dur } }
+            if ($text) { $alert = [pscustomobject]@{ Account = $a; Session = $s; Text = $text; Duration = $dur; Kind = $(if ($s.Status -eq 'waiting') { 'waiting' } else { 'done' }) } }
         }
     }
     return [pscustomobject]@{ Seen = $seen; Busy = $busy; Alert = $alert }
@@ -1337,16 +1345,24 @@ function Format-Duration([TimeSpan]$d) {
     if ($m -lt 60) { return T 'unit.min' $m }
     return T 'unit.hmin' ([int][Math]::Floor($m / 60)) ('{0:00}' -f ($m % 60))
 }
+# Notification courte, lisible d'un coup d'oeil : la session en gras, ce qui s'est passe, le compte en petit
+function Get-AlertTitle($alert) {
+    if ($alert.Session.Name) { return [string]$alert.Session.Name }
+    if ($alert.Session.Cwd) { return (Split-Path ([string]$alert.Session.Cwd) -Leaf) }
+    return [string]$alert.Text
+}
+function Get-AlertStatus($alert) {
+    if ($alert.Kind -eq 'waiting') { return T 'notif.s.waiting' }
+    if ($alert.Duration -and $alert.Duration.TotalSeconds -ge 60) { return T 'notif.s.donein' (Format-Duration $alert.Duration) }
+    return T 'notif.s.done'
+}
 function New-ToastXml($alert) {
     $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
     $go = "claudeswitch:focus/$([int]$alert.Session.Pid)"
-    $sub = @()
-    if ($alert.Duration) { $sub += T 'notif.took' (Format-Duration $alert.Duration) }
-    if ($alert.Session.Cwd) { $sub += $alert.Session.Cwd }
     $x = '<toast launch="' + (& $e $go) + '" activationType="protocol">'
-    $x += '<header id="' + (& $e $alert.Account.id) + '" title="' + (& $e $alert.Account.name) + '" arguments="claudeswitch:open" activationType="protocol"/>'
-    $x += '<visual><binding template="ToastGeneric"><text>' + (& $e $alert.Text) + '</text>'
-    if ($sub.Count) { $x += '<text>' + (& $e ($sub -join ' · ')) + '</text>' }
+    $x += '<visual><binding template="ToastGeneric"><text hint-maxLines="1">' + (& $e (Get-AlertTitle $alert)) + '</text>'
+    $x += '<text>' + (& $e (Get-AlertStatus $alert)) + '</text>'
+    $x += '<text placement="attribution">' + (& $e $alert.Account.name) + '</text>'
     $x += '</binding></visual><actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
     return $x
 }
@@ -1788,9 +1804,7 @@ namespace ClaudeSwitchUi {
         if ($script:Toasts) {
             try { Show-CodeToast $r.Alert; return } catch { Write-Log "Notification Windows : $_" ; $script:Toasts = $false }
         }
-        $txt = $r.Alert.Text
-        if ($r.Alert.Duration) { $txt += "`n" + (T 'notif.took' (Format-Duration $r.Alert.Duration)) }
-        $ni.ShowBalloonTip(6000, $r.Alert.Account.name, $txt, 'Info')
+        $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
     }
     $ni.Add_BalloonTipClicked({ if ($script:NotifPid) { try { [void](Show-SessionWindow $script:NotifPid) } catch { Write-Log "Fenetre de la session : $_" } } })
 
@@ -3299,7 +3313,9 @@ $script:NotesSince = $lastSeen
 if ($lastSeen -ne $AppVersion) {
     # Plusieurs versions sautees (PC eteint, mises a jour ignorees) : on les resume toutes
     $missed = @(Get-VersionNotes $lastSeen)
-    if ($lastSeen -and ($missed.Count -gt 1)) {
+    if (-not (Test-NotesWorthShowing $missed)) {
+        # Petites corrections seulement : pas de bandeau (elles restent dans les notes de patch)
+    } elseif ($lastSeen -and ($missed.Count -gt 1)) {
         $script:WhatsNew = $true
         # Juste un titre et le lien vers les notes de patch : le detail est sur leur page
         $ui.UpdateText.Text = T 'whatsnew.since' $lastSeen
