@@ -479,6 +479,15 @@ try {
     $tg = Get-CompSnapTarget 1860 500 $wa0
     Check 'compagnon : pres du bord droit = aimante a droite' ($tg.Dock -eq 'right' -and $tg.TX -eq 1880 -and $tg.TY -eq 500)
     Check 'compagnon : pres du bas = aimante en bas' ((Get-CompSnapTarget 700 990 $wa0).Dock -eq 'bottom')
+    $tg = Get-CompSnapTarget 1870 1000 $wa0
+    Check 'compagnon : pres du coin = aimante dans le coin' ($tg.Dock -eq 'bottom-right' -and $tg.TX -eq 1880 -and $tg.TY -eq 1000 -and $tg.DX -lt 0 -and $tg.DY -lt 0)
+    Set-CompDock $tg.Dock $tg.DX $tg.DY
+    Check 'compagnon : dans un coin, l''eventail part en diagonale vers l''interieur' ((@((Get-CompFanLayout 4 -1e9 1e9).Points | ForEach-Object { $_.X - $cmp.BX + $_.Y - $cmp.BY }) | Measure-Object -Sum).Sum -lt -300)
+    Set-CompSide 'left'
+    Check 'compagnon : regard qui lit quand ca travaille, qui guette quand ca attend' ((Get-CompGaze 'busy' 0).Y -gt 0 -and [Math]::Abs((Get-CompGaze 'busy' 1000).X - (Get-CompGaze 'busy' 0).X) -gt 0.5 -and (Get-CompGaze 'idle' 5).X -eq 0)
+    $script:CompSess = @{ c2 = @([pscustomobject]@{ Status = 'waiting'; Name = 'site'; Desktop = $false; Since = (Get-Date); Key = 'k' }) }
+    $cmp.MoodUntil = [datetime]::MinValue; Update-CompMood
+    Check 'compagnon : une session attend ta reponse = il guette (yeux grands ouverts)' ($cmp.Mood -eq 'waiting' -and $cmp.EyeLevel -gt 1)
     Set-CompMood 'dizzy'
     Check 'compagnon : tete qui tourne (yeux en spirale)' ($cmp.DizzyEyes.Visibility -eq 'Visible' -and $cmp.EyeL.Visibility -ne 'Visible')
     Set-CompMood 'idle'
