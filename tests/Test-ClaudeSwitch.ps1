@@ -57,7 +57,7 @@ try {
     $xamlKeys = @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.xaml') -Raw -Encoding UTF8), '@@([\w.]+)@@') | ForEach-Object { $_.Groups[1].Value })
     $unknown = @($xamlKeys | Where-Object { $frKeys -notcontains $_ })
     Check 'textes de la fenetre tous traduits' ($xamlKeys.Count -gt 20 -and $unknown.Count -eq 0) ($unknown -join ', ')
-    $codeKeys = @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1') -Raw -Encoding UTF8), "\bT '([\w.]+)'") | ForEach-Object { $_.Groups[1].Value })
+    $codeKeys = @(Get-ChildItem (Join-Path $PSScriptRoot '..') -Filter 'ClaudeSwitch*.ps1' | ForEach-Object { [regex]::Matches((Get-Content $_.FullName -Raw -Encoding UTF8), "\bT '([\w.]+)'") } | ForEach-Object { $_.Groups[1].Value })
     $codeKeys += @([regex]::Matches((Get-Content (Join-Path $PSScriptRoot '..\Install.ps1') -Raw -Encoding UTF8), "'(inst\.[\w.]+)'") | ForEach-Object { $_.Groups[1].Value })
     $unknown = @($codeKeys | Where-Object { $frKeys -notcontains $_ })
     Check 'messages du code tous traduits' ($codeKeys.Count -gt 50 -and $unknown.Count -eq 0) ($unknown -join ', ')
@@ -435,13 +435,20 @@ try {
     Write-Host 'Verification d''une mise a jour avant installation'
     $upd = Join-Path $tmp 'upd'
     New-Item -ItemType Directory -Force -Path $upd | Out-Null
-    foreach ($f in 'ClaudeSwitch.ps1', 'ClaudeSwitch.xaml') { Copy-Item (Join-Path $PSScriptRoot "..\$f") $upd }
+    foreach ($f in @('ClaudeSwitch.ps1', 'ClaudeSwitch.xaml') + $AppParts) { Copy-Item (Join-Path $PSScriptRoot "..\$f") $upd }
     Check 'version saine acceptee' ((Throws { Test-UpdateFiles $upd }) -eq '')
     $code = Get-Content (Join-Path $upd 'ClaudeSwitch.ps1') -Raw
     [IO.File]::WriteAllText((Join-Path $upd 'ClaudeSwitch.ps1'), ($code -replace '(?m)^\$Palette ', 'throw "panne au demarrage"; $Palette '), (New-Object Text.UTF8Encoding($true)))
     Check 'version qui plante au demarrage refusee' ((Throws { Test-UpdateFiles $upd }) -like '*ne démarre pas*')
     [IO.File]::WriteAllText((Join-Path $upd 'ClaudeSwitch.ps1'), ($code + "`nfunction {"), (New-Object Text.UTF8Encoding($true)))
     Check 'script abime refuse' ((Throws { Test-UpdateFiles $upd }) -like '*abîmé*')
+    [IO.File]::WriteAllText((Join-Path $upd 'ClaudeSwitch.ps1'), $code, (New-Object Text.UTF8Encoding($true)))
+    $part = Join-Path $upd $AppParts[0]; $partCode = Get-Content $part -Raw
+    [IO.File]::WriteAllText($part, ($partCode + "`nfunction {"), (New-Object Text.UTF8Encoding($true)))
+    Check 'morceau de l''app abime refuse' ((Throws { Test-UpdateFiles $upd }) -like '*abîmé*')
+    Remove-Item $part
+    Check 'morceau de l''app manquant refuse' ((Throws { Test-UpdateFiles $upd }) -like '*ne démarre pas*')
+    Check 'morceaux de l''app livres avec les mises a jour' (@($AppParts | Where-Object { @($realManifest.files) -notcontains $_ }).Count -eq 0)
 
     Write-Host 'Compagnon flottant'
     $script:CompNoAnim = $true
@@ -504,6 +511,9 @@ try {
     Show-CompMenu
     Check 'compagnon : clic droit = petit menu a 4 choix (dont ne pas deranger)' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 4)
     Hide-CompMenu
+    Show-CompSay 'x' '#FFB38A' 6 'alert'; $big = $cmp.SpeechText.FontSize; $bord = $cmp.Speech.BorderThickness.Left
+    Show-CompSay 'x' '#8CEBD7' 6 'low'
+    Check 'compagnon : une alerte parle plus gros, avec un bord de couleur' ($big -gt $cmp.SpeechText.FontSize -and $bord -gt 0 -and $cmp.Speech.BorderThickness.Left -eq 0)
     $pw = New-TrayPanel
     Check 'panneau de l''icone : une ligne par compte + 3 actions' (@($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] }).Count -ge (@($script:State.accounts).Count + 3))
     $pw.Close()

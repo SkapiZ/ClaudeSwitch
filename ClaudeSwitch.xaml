@@ -495,6 +495,7 @@
                     <TextBlock Text="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
             <!-- Terminaux ouverts par le bouton de chaque compte : modele et effort de Claude Code -->
@@ -584,7 +585,23 @@
             </Border>
             <TextBlock Text="@@sec.health@@" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Group}">
-              <StackPanel x:Name="HealthList"/>
+              <StackPanel>
+                <StackPanel x:Name="HealthList"/>
+                <WrapPanel Margin="0,10,0,0">
+                  <Button x:Name="BtnLog" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="0,0,8,0" ToolTip="@@nav.log.tip@@">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
+                      <TextBlock Text="@@set.openlog@@"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="BtnFolder" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" ToolTip="@@link.folder@@">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
+                      <TextBlock Text="@@set.openfolder@@"/>
+                    </StackPanel>
+                  </Button>
+                </WrapPanel>
+              </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
               <TextBlock Text="Claude Switch " Foreground="#5C5470" FontSize="12"/>
@@ -697,8 +714,13 @@
               <TextBlock Text="@@guide.how.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
               <StackPanel x:Name="GuideHowList"/>
             </StackPanel>
-            <!-- 3. Confidentialite + Claude Code -->
+            <!-- 3. Le reste : sessions, quota, compagnon, cosmetique, reglages -->
             <StackPanel x:Name="GuideStep3" Visibility="Collapsed">
+              <TextBlock Text="@@guide.more.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
+              <StackPanel x:Name="GuideMoreList"/>
+            </StackPanel>
+            <!-- 4. Confidentialite + Claude Code -->
+            <StackPanel x:Name="GuideStep4" Visibility="Collapsed">
               <TextBlock Text="@@guide.privacy.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
               <StackPanel x:Name="GuidePrivacyList"/>
               <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="14,12" Margin="0,8,0,0">
@@ -724,8 +746,8 @@
                 </StackPanel>
               </Border>
             </StackPanel>
-            <!-- 4. Compte actuel (premier lancement seulement) -->
-            <StackPanel x:Name="GuideStep4" Visibility="Collapsed">
+            <!-- 5. Compte actuel (premier lancement seulement) -->
+            <StackPanel x:Name="GuideStep5" Visibility="Collapsed">
               <TextBlock Text="@@guide.account.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
               <TextBlock Text="@@guide.account.text@@" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" LineHeight="20" Margin="0,8,0,18"/>
               <Border x:Name="GuideNoClaude" Visibility="Collapsed" Background="#3A2530" BorderBrush="#FF7A8A" BorderThickness="1" CornerRadius="12" Padding="12,9" Margin="0,0,0,16">
@@ -770,8 +792,6 @@
             <Button x:Name="NavStyle" Style="{StaticResource NavTab}" Tag="&#xE790;" Content="@@nav.style@@"/>
             <Button x:Name="NavNotes" Style="{StaticResource NavTab}" Tag="&#xE789;" Content="@@nav.notes@@" ToolTip="@@notes.title@@"/>
             <Button x:Name="NavGuide" Style="{StaticResource NavTab}" Tag="&#xE897;" Content="@@link.guide@@"/>
-            <Button x:Name="BtnLog" Style="{StaticResource NavTab}" Tag="&#xE9D9;" Content="@@link.log@@" ToolTip="@@nav.log.tip@@"/>
-            <Button x:Name="BtnFolder" Style="{StaticResource NavTab}" Tag="&#xE8B7;" Content="@@nav.folder@@" ToolTip="@@link.folder@@"/>
           </UniformGrid>
         </Grid>
       </Border>
