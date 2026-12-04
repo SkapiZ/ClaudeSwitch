@@ -493,7 +493,9 @@ function Set-DirLink([string]$link, [string]$master, [string]$label) {
 
 function Sync-CodeShared([string]$fromDir, [string]$toDir) {
     New-Item -ItemType Directory -Force -Path $toDir | Out-Null
-    $files = $(if (Get-Setting 'shareCode' $true) { $SharedCodeFiles } else { @() })
+    # Avec un compte principal choisi, ses fichiers sont recopies dans un seul sens (Sync-SharedSettings) :
+    # pas de "le plus recent gagne" a la bascule, qui ferait remonter la modification d'un autre compte
+    $files = $(if ((Get-Setting 'shareCode' $true) -and -not (Get-SettingsMaster)) { $SharedCodeFiles } else { @() })
     foreach ($f in $files) {
         $src = Join-Path $fromDir $f; $dst = Join-Path $toDir $f
         if (-not (Test-Path $src) -or $src -eq $dst) { continue }
@@ -1366,14 +1368,128 @@ function New-ToastXml($alert) {
     $x += '</binding></visual><actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
     return $x
 }
-function Show-CodeToast($alert) {
+function Send-ToastXml([string]$xml, [string]$group) {
     [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
     [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
     $doc = New-Object Windows.Data.Xml.Dom.XmlDocument
-    $doc.LoadXml((New-ToastXml $alert))
+    $doc.LoadXml($xml)
     $t = New-Object Windows.UI.Notifications.ToastNotification $doc
-    $t.Group = [string]$alert.Account.id
+    $t.Group = $group
     [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($ToastAppId).Show($t)
+}
+function Show-CodeToast($alert) { Send-ToastXml (New-ToastXml $alert) ([string]$alert.Account.id) }
+
+# --- Quota : alertes et compte qui a le plus de marge ---
+$QuotaHigh = 90
+# Charge d'un compte : la plus haute des deux fenetres connues ($null si rien de connu)
+function Get-QuotaLoad($q) {
+    if (-not $q) { return $null }
+    $v = @($q.FiveHour, $q.Week | Where-Object { $null -ne $_ })
+    if (-not $v.Count) { return $null }
+    return [int]($v | Measure-Object -Maximum).Maximum
+}
+# "5 h 72 % · semaine 10 %" (menu de l'icone)
+function Format-QuotaShort($q) {
+    if (-not $q) { return '' }
+    $p = @()
+    if ($null -ne $q.FiveHour) { $p += (T 'quota.fh') + ' ' + (T 'quota.pct' $q.FiveHour) }
+    if ($null -ne $q.Week) { $p += (T 'quota.week') + ' ' + (T 'quota.pct' $q.Week) }
+    return ($p -join ' · ')
+}
+# Le compte qui a le plus de marge (sauf $exceptId), parmi ceux dont le quota est connu et sous la limite
+function Get-BestAccount($quotas, [string]$exceptId = '') {
+    $best = $null; $bestLoad = 101
+    foreach ($a in @($script:State.accounts)) {
+        if ($a.id -eq $exceptId) { continue }
+        $l = Get-QuotaLoad $quotas[$a.id]
+        if ($null -ne $l -and $l -lt $QuotaHigh -and $l -lt $bestLoad) { $best = $a; $bestLoad = $l }
+    }
+    return $best
+}
+# Alertes de quota (icone pres de l'horloge) : un compte passe a 90 % ou plus d'une fenetre (5 h ou
+# semaine), puis son quota revient (heure de remise a zero passee). $prev = etat du passage precedent
+# (id -> High, Window, Reset), $null au premier passage : on note seulement.
+function Get-QuotaAlerts($prev, $quotas, [datetime]$now = (Get-Date)) {
+    $state = @{}; $alerts = @()
+    foreach ($a in @($script:State.accounts)) {
+        $q = $quotas[$a.id]
+        $win = $null; $pct = $null; $reset = $null
+        if ($q -and $null -ne $q.Week -and $q.Week -ge $QuotaHigh) { $win = 'week'; $pct = $q.Week; $reset = $q.WeekReset }
+        elseif ($q -and $null -ne $q.FiveHour -and $q.FiveHour -ge $QuotaHigh) { $win = 'fh'; $pct = $q.FiveHour; $reset = $q.FiveHourReset }
+        $p = $(if ($prev) { $prev[$a.id] } else { $null })
+        $s = @{ High = [bool]$win; Window = $win; Reset = $reset }
+        if (-not $win -and $p -and $p.High) {
+            # Toujours sous la limite tant que l'heure de remise a zero n'est pas passee
+            if ($p.Reset -and $now -lt $p.Reset) { $s = $p }
+            elseif ($p.Reset) { $alerts += [pscustomobject]@{ Account = $a; Kind = 'back'; Window = $p.Window; Pct = $null; Reset = $null } }
+        }
+        if ($win -and $prev -and -not ($p -and $p.High -and $p.Window -eq $win)) {
+            $alerts += [pscustomobject]@{ Account = $a; Kind = 'high'; Window = $win; Pct = $pct; Reset = $reset }
+        }
+        $state[$a.id] = $s
+    }
+    return [pscustomobject]@{ State = $state; Alerts = $alerts }
+}
+function Get-QuotaAlertText($alert, $quotas) {
+    if ($alert.Kind -eq 'back') { return [pscustomobject]@{ Title = (T 'quota.alert.back'); Body = '' } }
+    $title = T "quota.alert.$($alert.Window)" $alert.Pct
+    $body = @()
+    if ($alert.Reset) {
+        $ci = [Globalization.CultureInfo]::GetCultureInfo($script:Lang)
+        $fmt = $(if ($alert.Reset.Date -eq (Get-Date).Date) { 't' } else { 'ddd HH:mm' })
+        $body += T 'quota.alert.reset' $alert.Reset.ToString($fmt, $ci)
+    }
+    $b = Get-BestAccount $quotas $alert.Account.id
+    if ($b) { $body += T 'quota.alert.best' $b.name }
+    return [pscustomobject]@{ Title = $title; Body = ($body -join ' · ') }
+}
+function New-QuotaToastXml($alert, $quotas) {
+    $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
+    $tx = Get-QuotaAlertText $alert $quotas
+    $x = '<toast launch="claudeswitch:open" activationType="protocol"><visual><binding template="ToastGeneric">'
+    $x += '<text hint-maxLines="1">' + (& $e $tx.Title) + '</text>'
+    if ($tx.Body) { $x += '<text>' + (& $e $tx.Body) + '</text>' }
+    $x += '<text placement="attribution">' + (& $e $alert.Account.name) + '</text>'
+    $x += '</binding></visual></toast>'
+    return $x
+}
+
+# --- Reglages Claude Code partages : ceux d'un compte principal recopies sur les autres ---
+# Autorisations, modele, variables (settings.json), consignes personnelles (CLAUDE.md), raccourcis.
+# Aucun ne contient la connexion. Sens unique, quand le fichier du principal est plus recent et
+# different ($force : au choix du principal, meme si l'autre est plus recent). L'ancien est sauvegarde.
+$SharedSettingFiles = $SharedCodeFiles
+function Get-SettingsMaster { $id = [string](Get-Setting 'settingsMaster' ''); if ($id) { return (Get-Acc $id) } }
+function Sync-SharedSettings([switch]$Force) {
+    $m = Get-SettingsMaster
+    if (-not $m) { return 0 }
+    $from = (Get-CodeDir $m).TrimEnd('\')
+    $n = 0
+    foreach ($a in @($script:State.accounts)) {
+        $to = (Get-CodeDir $a).TrimEnd('\')
+        if ($a.id -eq $m.id -or $to -eq $from) { continue }
+        $bak = $null
+        foreach ($f in $SharedSettingFiles) {
+            $src = Join-Path $from $f
+            if (-not (Test-Path -LiteralPath $src)) { continue }
+            $dst = Join-Path $to $f
+            if (Test-Path -LiteralPath $dst) {
+                if (-not $Force -and (Get-Item -LiteralPath $dst).LastWriteTimeUtc -ge (Get-Item -LiteralPath $src).LastWriteTimeUtc) { continue }
+                if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($src)) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($dst))) { continue }
+                if (-not $bak) {
+                    $bak = Join-Path $BackupRoot ("reglages-$($a.id)-" + (Stamp))
+                    for ($i = 2; Test-Path $bak; $i++) { $bak = Join-Path $BackupRoot ("reglages-$($a.id)-$i-" + (Stamp)) }
+                    New-Item -ItemType Directory -Force -Path $bak | Out-Null
+                }
+                Copy-Item -LiteralPath $dst (Join-Path $bak $f) -Force
+            }
+            New-Item -ItemType Directory -Force -Path $to | Out-Null
+            Copy-Item -LiteralPath $src $dst -Force
+            Write-Log "Reglages Claude Code : $f de $($m.name) recopie sur $($a.name)"
+            $n++
+        }
+    }
+    return $n
 }
 
 # --- Terminal Claude Code par compte ---
@@ -1806,6 +1922,30 @@ namespace ClaudeSwitchUi {
         }
         $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
     }
+    # Quota de chaque compte : alerte a 90 %, puis quand il revient (toutes les 30 s, lectures en cache)
+    $script:QuotaPrev = $null
+    $script:TrayQuota = @{}
+    function Get-AllQuotas {
+        $qs = @{}
+        foreach ($a in @($script:State.accounts)) { $q = Get-AccountQuota $a; if ($q) { $qs[$a.id] = $q } }
+        return $qs
+    }
+    function Update-QuotaWatch {
+        $qs = Get-AllQuotas
+        $script:TrayQuota = $qs
+        $r = Get-QuotaAlerts $script:QuotaPrev $qs
+        $script:QuotaPrev = $r.State
+        if (-not (Get-Setting 'notifyQuota' $true)) { return }
+        foreach ($al in @($r.Alerts)) {
+            Write-Log "Quota : $($al.Account.name) $($al.Kind) $($al.Window) $($al.Pct)"
+            if ($script:Toasts) {
+                try { Send-ToastXml (New-QuotaToastXml $al $qs) "quota-$($al.Account.id)"; continue } catch { Write-Log "Notification Windows : $_"; $script:Toasts = $false }
+            }
+            $tx = Get-QuotaAlertText $al $qs
+            $script:NotifPid = 0
+            $ni.ShowBalloonTip(6000, "$($al.Account.name) : $($tx.Title)", $(if ($tx.Body) { $tx.Body } else { ' ' }), 'Info')
+        }
+    }
     $ni.Add_BalloonTipClicked({ if ($script:NotifPid) { try { [void](Show-SessionWindow $script:NotifPid) } catch { Write-Log "Fenetre de la session : $_" } } })
 
     # Le menu est reconstruit a chaque ouverture : il suit les changements faits dans la fenetre
@@ -1814,6 +1954,10 @@ namespace ClaudeSwitchUi {
         Set-Lang   # la langue a pu changer dans la fenetre
         foreach ($old in @($menu.Items)) { if ($old.Image) { $old.Image.Dispose() } }
         $menu.Items.Clear()
+        # Quota a droite de chaque compte ; celui qui a le plus de marge est signale
+        try { $script:TrayQuota = Get-AllQuotas } catch {}
+        $best = $null
+        if (@($script:State.accounts | Where-Object { $null -ne (Get-QuotaLoad $script:TrayQuota[$_.id]) }).Count -ge 2) { $best = Get-BestAccount $script:TrayQuota }
         foreach ($a in @($script:State.accounts)) {
             $item = New-Object Windows.Forms.ToolStripMenuItem($a.name)
             $item.Image = New-TrayAvatar $a 44
@@ -1822,10 +1966,29 @@ namespace ClaudeSwitchUi {
             $sess = @($script:TraySess[$a.id] | Where-Object { $_ })
             $parts = @(foreach ($st in $SessionStates) { $n = @($sess | Where-Object { $_.Status -eq $st }).Count; if ($n) { Get-SessionLabel $st $n } })
             if ($parts.Count) { $item.Text += '   · ' + ($parts -join ', ') }
+            if ($best -and $best.id -eq $a.id) { $item.Text += '   · ' + (T 'tray.best') }
+            $qt = Format-QuotaShort $script:TrayQuota[$a.id]
+            if ($qt) { $item.ShortcutKeyDisplayString = $qt }
             if ($a.email) { $item.ToolTipText = $a.email }
             $item.Enabled = -not $script:Switching
             $item.Add_Click({ param($s, $e) Invoke-TraySwitch $s.Tag })
             [void]$menu.Items.Add($item)
+        }
+        # Terminaux Claude Code en cours, en attente ou qui viennent de finir : clic = fenetre devant
+        $tsess = @(foreach ($a in @($script:State.accounts)) {
+            foreach ($s in @(Get-CardSessions @($script:TraySess[$a.id] | Where-Object { $_ -and -not $_.Desktop }))) { [pscustomobject]@{ Acc = $a; S = $s } }
+        }) | Select-Object -First 8
+        if (@($tsess).Count) {
+            [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
+            $hd = $menu.Items.Add((T 'tray.sessions')); $hd.Enabled = $false
+            foreach ($x in @($tsess)) {
+                $si = New-Object Windows.Forms.ToolStripMenuItem([string]$x.S.Name)
+                $si.Image = New-TrayAvatar $x.Acc 44
+                $si.ShortcutKeyDisplayString = (T "status.$($x.S.Status)") + ' · ' + $x.Acc.name
+                $si.Tag = [int]$x.S.Pid
+                $si.Add_Click({ param($s, $e) try { [void](Show-SessionWindow $s.Tag) } catch { Write-Log "Fenetre de la session : $_" } })
+                [void]$menu.Items.Add($si)
+            }
         }
         if ($script:State.accounts.Count -eq 0) { $e0 = $menu.Items.Add((T 'tray.noaccounts')); $e0.Enabled = $false }
         [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
@@ -1857,6 +2020,9 @@ namespace ClaudeSwitchUi {
         if (-not $script:Switching -and (Sync-State)) { Update-TrayLook; Update-Hotkey }
         $script:SessTick = ($script:SessTick + 1) % 2
         if ($script:SessTick -eq 0) { try { Update-CodeWatch } catch { Write-Log "Suivi des sessions Claude Code : $_" } }
+        $script:SlowTick = ($script:SlowTick + 1) % 60
+        if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
+        if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
     })
     Update-TrayLook
     Update-Hotkey
@@ -2935,6 +3101,9 @@ function Render-Accounts {
     $ui.ToggleNotify.IsChecked = [bool](Get-Setting 'notifyCode' $true)
     Show-TermPrefs
     $ui.ToggleNotify.IsEnabled = Get-TraySetting; $ui.ToggleNotify.Opacity = $(if ($ui.ToggleNotify.IsEnabled) { 1 } else { 0.5 })
+    $ui.ToggleNotifyQuota.IsChecked = [bool](Get-Setting 'notifyQuota' $true)
+    $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
+    Show-SharedMaster
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
     $cur = Get-Acc $script:State.desktopActive
@@ -3233,6 +3402,39 @@ foreach ($pair in @(@($ui.BtnTermModel, 'termModel', $TermModels), @($ui.BtnTerm
     })
 }
 
+$ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State })
+
+# Reglages Claude Code partages : choix du compte principal
+function Show-SharedMaster {
+    $m = Get-SettingsMaster
+    $ui.BtnSharedMaster.Content = $(if ($m) { $m.name } else { T 'set.shared.none' })
+}
+$ui.BtnSharedMaster.Add_Click({ param($s, $e)
+    $cur = [string](Get-Setting 'settingsMaster' '')
+    $m = New-Object Windows.Controls.ContextMenu
+    $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    foreach ($o in @([pscustomobject]@{ id = ''; name = (T 'set.shared.none') }) + @($script:State.accounts)) {
+        $mi = New-Object Windows.Controls.MenuItem
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Header = [string]$o.name + $(if ([string]$o.id -eq $cur) { '   ✓' } else { '' })
+        $mi.Tag = [string]$o.id
+        $mi.Add_Click({ param($s2, $e2)
+            $id = [string]$s2.Tag
+            [void](Sync-State)
+            $acc = Get-Acc $id
+            if ($acc -and [Windows.MessageBox]::Show((T 'shared.confirm' $acc.name), 'Claude Switch', 'YesNo', 'Question') -ne 'Yes') { return }
+            [void](Get-Setting 'settingsMaster' ''); $script:State.settings.settingsMaster = $id; Save-State
+            Show-SharedMaster
+            if ($acc) {
+                try { [void](Sync-SharedSettings -Force); Show-Result (T 'shared.done' $acc.name) $true }
+                catch { Write-Log "Reglages partages : $_"; Show-Result $_.Exception.Message $false }
+            }
+        })
+        [void]$m.Items.Add($mi)
+    }
+    $m.PlacementTarget = $s; $m.IsOpen = $true
+})
+
 $ui.BtnLang.Add_Click({ param($s, $e)
     $m = New-Object Windows.Controls.ContextMenu
     $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])
@@ -3268,6 +3470,7 @@ $ui.ToggleTray.Add_Click({
     Save-State
     Show-Hotkey
     $ui.ToggleNotify.IsEnabled = $script:State.settings.tray; $ui.ToggleNotify.Opacity = $(if ($script:State.settings.tray) { 1 } else { 0.5 })
+    $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
     try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
 })
 $Window.Add_KeyDown({ param($s, $e)
@@ -3333,6 +3536,8 @@ if ($lastSeen -ne $AppVersion) {
     }
     [void](Sync-State); [void](Get-Setting 'lastSeenVersion' ''); $script:State.settings.lastSeenVersion = $AppVersion; Save-State
 }
+# Reglages Claude Code partages : rattrape une modification du compte principal faite depuis
+try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" }
 
 # Une mise a jour n'a pas demarre et l'ancienne version a ete remise : on le dit une fois
 if (Test-Path $SkipFile) {

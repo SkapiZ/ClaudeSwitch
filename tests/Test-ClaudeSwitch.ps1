@@ -618,6 +618,55 @@ try {
     $script:State.desktopActive = $keepAct; $script:State.dataDir = $keepDir
     Remove-Item (Join-Path $DeskStash 'qb2'), $qRoot -Recurse -Force -ErrorAction SilentlyContinue
 
+    Write-Host 'Alertes de quota et compte qui a le plus de marge'
+    $n0 = Get-Date
+    $qs = @{ $A.id = [pscustomobject]@{ FiveHour = 50; Week = 20; FiveHourReset = $n0.AddHours(1); WeekReset = $null }; $B.id = [pscustomobject]@{ FiveHour = 10; Week = 30; FiveHourReset = $null; WeekReset = $null } }
+    $g0 = Get-QuotaAlerts $null $qs $n0
+    Check 'quota : premier passage, on note seulement' (@($g0.Alerts).Count -eq 0)
+    $qs[$A.id] = [pscustomobject]@{ FiveHour = 93; Week = 20; FiveHourReset = $n0.AddHours(1); WeekReset = $null }
+    $g1 = Get-QuotaAlerts $g0.State $qs $n0
+    Check 'quota : alerte a 90 % de la fenetre 5 h' (@($g1.Alerts).Count -eq 1 -and $g1.Alerts[0].Kind -eq 'high' -and $g1.Alerts[0].Window -eq 'fh' -and $g1.Alerts[0].Pct -eq 93 -and $g1.Alerts[0].Account.id -eq $A.id)
+    $qtx = Get-QuotaAlertText $g1.Alerts[0] $qs
+    Check 'quota : texte court, heure de retour et compte qui a de la marge' ($qtx.Title -eq '93 % du quota 5 h utilisé' -and $qtx.Body -like 'Revient à *· Plus de marge : Bob') ("$($qtx.Title) / $($qtx.Body)")
+    $qxOk = $true; try { $qdoc = [xml](New-QuotaToastXml $g1.Alerts[0] $qs) } catch { $qxOk = $false }
+    Check 'quota : notification valide, compte en petit' ($qxOk -and $qdoc.toast.visual.binding.text[-1].'#text' -eq 'Alice' -and $qdoc.toast.launch -eq 'claudeswitch:open')
+    $g2 = Get-QuotaAlerts $g1.State $qs $n0.AddMinutes(1)
+    Check 'quota : une seule alerte tant que ca dure' (@($g2.Alerts).Count -eq 0)
+    $qs.Remove($A.id)
+    $g3 = Get-QuotaAlerts $g2.State $qs $n0.AddMinutes(30)
+    Check 'quota : pas de retour annonce avant l''heure' (@($g3.Alerts).Count -eq 0 -and $g3.State[$A.id].High)
+    $g4 = Get-QuotaAlerts $g3.State $qs $n0.AddHours(2)
+    Check 'quota : retour annonce apres la remise a zero' (@($g4.Alerts).Count -eq 1 -and $g4.Alerts[0].Kind -eq 'back' -and -not $g4.State[$A.id].High)
+    $qs[$A.id] = [pscustomobject]@{ FiveHour = 5; Week = 95; FiveHourReset = $null; WeekReset = $null }
+    Check 'quota : semaine a 90 % -> alerte semaine' (@((Get-QuotaAlerts $g4.State $qs $n0).Alerts | Where-Object { $_.Window -eq 'week' }).Count -eq 1)
+    Check 'plus de marge : le compte le moins charge, sous la limite' ((Get-BestAccount $qs).id -eq $B.id -and $null -eq (Get-BestAccount $qs $B.id))
+    Check 'menu : quota court' ((Format-QuotaShort ([pscustomobject]@{ FiveHour = 72; Week = 10 })) -eq '5 h 72 % · semaine 10 %' -and (Format-QuotaShort $null) -eq '')
+
+    Write-Host 'Reglages Claude Code recopies depuis un compte principal'
+    $mDir = Join-Path $tmp 'maitre'; $sDir = Join-Path $tmp 'second'
+    New-Item -ItemType Directory -Force -Path $mDir, $sDir | Out-Null
+    $keepA = $A.codeDir; $keepB = $B.codeDir
+    (Get-Acc $A.id).codeDir = $mDir; (Get-Acc $B.id).codeDir = $sDir
+    Set-Content (Join-Path $mDir 'CLAUDE.md') 'consignes principales'
+    Set-Content (Join-Path $sDir 'CLAUDE.md') 'anciennes'
+    (Get-Item (Join-Path $sDir 'CLAUDE.md')).LastWriteTime = (Get-Date).AddHours(-1)
+    $script:State.settings | Add-Member -NotePropertyName settingsMaster -NotePropertyValue '' -Force
+    Check 'partage : aucun compte principal -> rien' ((Sync-SharedSettings) -eq 0)
+    $script:State.settings.settingsMaster = $A.id
+    $nCopied = Sync-SharedSettings
+    Check 'partage : fichier du principal recopie' ($nCopied -ge 1 -and (Get-Content (Join-Path $sDir 'CLAUDE.md') -Raw).Trim() -eq 'consignes principales')
+    $bakS = @(Get-ChildItem $BackupRoot -Directory -Filter "reglages-$($B.id)-*")
+    Check 'partage : ancien fichier gardé dans les sauvegardes' ($bakS.Count -eq 1 -and (Get-Content (Join-Path $bakS[0].FullName 'CLAUDE.md') -Raw).Trim() -eq 'anciennes')
+    Check 'partage : deuxieme passage sans effet' ((Sync-SharedSettings) -eq 0)
+    Set-Content (Join-Path $sDir 'CLAUDE.md') 'change sur le second'
+    Check 'partage : modification plus recente du second gardee' ((Sync-SharedSettings) -eq 0 -and (Get-Content (Join-Path $sDir 'CLAUDE.md') -Raw).Trim() -eq 'change sur le second')
+    Sync-CodeShared $sDir $mDir
+    Check 'partage : la bascule ne fait pas remonter le second vers le principal' ((Get-Content (Join-Path $mDir 'CLAUDE.md') -Raw).Trim() -eq 'consignes principales')
+    [void](Sync-SharedSettings -Force)
+    Check 'partage : au choix du principal, ses reglages remplacent' ((Get-Content (Join-Path $sDir 'CLAUDE.md') -Raw).Trim() -eq 'consignes principales')
+    $script:State.settings.settingsMaster = ''
+    (Get-Acc $A.id).codeDir = $keepA; (Get-Acc $B.id).codeDir = $keepB
+
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
     Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))
