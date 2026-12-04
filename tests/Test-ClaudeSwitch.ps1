@@ -498,6 +498,11 @@ try {
     $txOk = $true; try { $tdoc = [xml]$tx } catch { $txOk = $false }
     Check 'notification Windows : XML valide meme avec < & "' ($txOk -and $tdoc.toast.header.title -eq 'Moi & "toi"' -and $tdoc.toast.visual.binding.text[0] -eq 'fini <b>')
     Check 'notification Windows : clic et bouton Ouvrir ramenent la session' ($tdoc.toast.launch -eq 'claudeswitch:focus/42' -and $tdoc.toast.actions.action.arguments -eq 'claudeswitch:focus/42' -and $tdoc.toast.visual.binding.text[1] -like '*3 min*C:\x')
+    # Nom et icone de la notification : pris du raccourci qui porte l'identifiant (le reste du raccourci intact)
+    $lnkT = Join-Path $tmp 'Claude Switch.lnk'
+    $wsh = New-Object -ComObject WScript.Shell; $sc = $wsh.CreateShortcut($lnkT); $sc.TargetPath = $PsExe; $sc.Arguments = '-File "x y.ps1"'; $sc.Save()
+    $idOk = $true; try { Set-ShortcutAppId $lnkT $ToastAppId } catch { $idOk = $false }
+    Check 'notification Windows : identifiant pose sur le raccourci' ($idOk -and (Get-ShortcutAppId $lnkT) -eq $ToastAppId -and $wsh.CreateShortcut($lnkT).Arguments -eq '-File "x y.ps1"')
 
     Write-Host 'Terminal Claude Code par compte'
     $ts = New-TerminalScript ([pscustomobject]@{ id = 'x'; name = "L'atelier"; email = 'a@b.c'; codeDir = "C:\dos'sier" }) "C:\pro'jet" 'C:\cli\claude.exe'
@@ -505,6 +510,7 @@ try {
     Check 'terminal : script valide meme avec des apostrophes' (@($tsErr).Count -eq 0 -and $ts -match [regex]::Escape("CLAUDE_CONFIG_DIR = 'C:\dos''sier'") -and $ts -match [regex]::Escape("Set-Location -LiteralPath 'C:\pro''jet'"))
     $ts2 = New-TerminalScript ([pscustomobject]@{ id = 'y'; name = 'Perso'; email = ''; codeDir = '' }) 'C:\p' 'C:\cli\claude.exe'
     Check 'terminal : compte du dossier par defaut -> variable retiree' ($ts2 -match 'Remove-Item Env:\\CLAUDE_CONFIG_DIR' -and $ts2 -notmatch 'CLAUDE_CONFIG_DIR =')
+    Check 'terminal : Claude Code ne remplace pas le titre (nom du compte)' ($ts2 -match [regex]::Escape("CLAUDE_CODE_DISABLE_TERMINAL_TITLE = '1'"))
     # Lance depuis une session Claude : ses variables ne doivent pas suivre (sinon "sous-session" sans historique)
     $tdirE = Join-Path $tmp 'term-env'; New-Item -ItemType Directory -Force -Path $tdirE | Out-Null
     $fakeCli = Join-Path $tdirE 'faux-claude.cmd'; Set-Content $fakeCli "@set > `"$tdirE\env.txt`"" -Encoding ASCII

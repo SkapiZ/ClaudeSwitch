@@ -1,9 +1,9 @@
 {
-    "version": "1.14.0",
+    "version": "1.14.1",
     "importance": "normal",
-    "notes": "• Réglages : modèle et effort de Claude Code dans les terminaux (par exemple Opus en effort moyen)\n• Quota en direct pour les comptes qui ont un terminal ouvert, avec l'heure de remise à zéro (survol de la ligne)\n• La ligne du bas du terminal montre le compte, le modèle et le quota",
+    "notes": "• Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
     "sha256": {
-        "ClaudeSwitch.ps1": "DF2326B2E32453A77E78AD4741020C6EF21D4EACF94730D8B76575061638A35A",
+        "ClaudeSwitch.ps1": "8BD0691455176F605DABD2645F6C2B6AECA6BAED02364C0DF18124216693AEDE",
         "ClaudeSwitch.xaml": "A257DADB31E76FB02E304C601A434E26B1E559DF1ED4E29825DBE9841AA9038C",
         "ClaudeSwitch.lang.json": "5CEF321C985C0192BAD9B8EBA7A4E43002628B2CF191CFCFE5EBAD319CFF5541",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Réglages : modèle et effort de Claude Code dans les terminaux (par exemple Opus en effort moyen)\n• Quota en direct pour les comptes qui ont un terminal ouvert, avec l'heure de remise à zéro (survol de la ligne)\n• La ligne du bas du terminal montre le compte, le modèle et le quota",
-        "en": "• Settings: Claude Code model and effort in terminals (for example Opus at medium effort)\n• Live quota for accounts with an open terminal, with the reset time (hover the line)\n• The bottom line of the terminal shows the account, the model and the quota",
-        "es": "• Ajustes: modelo y esfuerzo de Claude Code en los terminales (por ejemplo Opus con esfuerzo medio)\n• Cuota en directo para las cuentas con un terminal abierto, con la hora de reinicio (al pasar el ratón)\n• La línea inferior del terminal muestra la cuenta, el modelo y la cuota",
-        "de": "• Einstellungen: Modell und Aufwand von Claude Code in Terminals (zum Beispiel Opus mit mittlerem Aufwand)\n• Live-Kontingent für Konten mit offenem Terminal, mit Zeitpunkt des Zurücksetzens (Maus über die Zeile)\n• Die untere Zeile des Terminals zeigt Konto, Modell und Kontingent",
-        "pt": "• Definições: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n• Quota em direto para as contas com um terminal aberto, com a hora de reposição (passar o rato na linha)\n• A linha de baixo do terminal mostra a conta, o modelo e a quota",
-        "pt-BR": "• Ajustes: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n• Cota ao vivo para as contas com um terminal aberto, com o horário em que zera (passe o mouse na linha)\n• A linha de baixo do terminal mostra a conta, o modelo e a cota",
-        "it": "• Impostazioni: modello e impegno di Claude Code nei terminali (per esempio Opus con impegno medio)\n• Quota in tempo reale per gli account con un terminale aperto, con l'ora di azzeramento (passa sopra la riga)\n• La riga in basso del terminale mostra account, modello e quota",
-        "nl": "• Instellingen: model en inspanning van Claude Code in terminals (bijvoorbeeld Opus met gemiddelde inspanning)\n• Live quotum voor accounts met een open terminal, met het tijdstip van resetten (beweeg over de regel)\n• De onderste regel van de terminal toont het account, het model en het quotum"
+        "fr": "• Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
+        "en": "• Notifications show “Claude Switch” and its icon instead of “ClaudeSwitch.App”\n• The terminal tab keeps the account name instead of “Claude Code”",
+        "es": "• Las notificaciones muestran «Claude Switch» y su icono en lugar de «ClaudeSwitch.App»\n• La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
+        "de": "• Benachrichtigungen zeigen „Claude Switch“ und sein Symbol statt „ClaudeSwitch.App“\n• Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
+        "pt": "• As notificações mostram «Claude Switch» e o seu ícone em vez de «ClaudeSwitch.App»\n• O separador do terminal mantém o nome da conta em vez de «Claude Code»",
+        "pt-BR": "• As notificações mostram “Claude Switch” e o ícone dele em vez de “ClaudeSwitch.App”\n• A aba do terminal mantém o nome da conta em vez de “Claude Code”",
+        "it": "• Le notifiche mostrano «Claude Switch» e la sua icona invece di «ClaudeSwitch.App»\n• La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
+        "nl": "• Meldingen tonen ‘Claude Switch’ en het pictogram in plaats van ‘ClaudeSwitch.App’\n• Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
     },
     "history": [
+        {
+            "version": "1.14.1",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n[fix] L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
+                "en": "[fix] Notifications show “Claude Switch” and its icon instead of “ClaudeSwitch.App”\n[fix] The terminal tab keeps the account name instead of “Claude Code”",
+                "es": "[fix] Las notificaciones muestran «Claude Switch» y su icono en lugar de «ClaudeSwitch.App»\n[fix] La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
+                "de": "[fix] Benachrichtigungen zeigen „Claude Switch“ und sein Symbol statt „ClaudeSwitch.App“\n[fix] Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
+                "pt": "[fix] As notificações mostram «Claude Switch» e o seu ícone em vez de «ClaudeSwitch.App»\n[fix] O separador do terminal mantém o nome da conta em vez de «Claude Code»",
+                "pt-BR": "[fix] As notificações mostram “Claude Switch” e o ícone dele em vez de “ClaudeSwitch.App”\n[fix] A aba do terminal mantém o nome da conta em vez de “Claude Code”",
+                "it": "[fix] Le notifiche mostrano «Claude Switch» e la sua icona invece di «ClaudeSwitch.App»\n[fix] La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
+                "nl": "[fix] Meldingen tonen ‘Claude Switch’ en het pictogram in plaats van ‘ClaudeSwitch.App’\n[fix] Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
+            }
+        },
         {
             "version": "1.14.0",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[new] Ajustes: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n[new] Cota ao vivo para as contas com um terminal aberto, com o horário em que zera (passe o mouse na linha)\n[better] A linha de baixo do terminal mostra a conta, o modelo e a cota",
                 "it": "[new] Impostazioni: modello e impegno di Claude Code nei terminali (per esempio Opus con impegno medio)\n[new] Quota in tempo reale per gli account con un terminale aperto, con l'ora di azzeramento (passa sopra la riga)\n[better] La riga in basso del terminale mostra account, modello e quota",
                 "nl": "[new] Instellingen: model en inspanning van Claude Code in terminals (bijvoorbeeld Opus met gemiddelde inspanning)\n[new] Live quotum voor accounts met een open terminal, met het tijdstip van resetten (beweeg over de regel)\n[better] De onderste regel van de terminal toont het account, het model en het quotum"
-            }
+            },
+            "ref": "a7efe3f4b0836128ae62faedf07501de81074eb4"
         },
         {
             "version": "1.13.1",

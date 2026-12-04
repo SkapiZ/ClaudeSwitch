@@ -1285,7 +1285,52 @@ function Register-Notifications {
     Set-ItemProperty $p -Name '(default)' -Value 'URL:Claude Switch'
     Set-ItemProperty $p -Name 'URL Protocol' -Value ''
     Set-ItemProperty "$p\shell\open\command" -Name '(default)' -Value "`"$PsExe`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" -Focus `"%1`""
+    # Windows 11 ignore souvent le nom du registre et affiche "ClaudeSwitch.App" sans icone : il prend
+    # le nom et l'icone du raccourci du menu Demarrer qui porte le meme identifiant.
+    $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Claude Switch.lnk'
+    if (Test-Path -LiteralPath $lnk) {
+        try { if ((Get-ShortcutAppId $lnk) -ne $ToastAppId) { Set-ShortcutAppId $lnk $ToastAppId } }
+        catch { Write-Log "Identifiant du raccourci : $_" }
+    }
 }
+function Initialize-ShortcutApi {
+    if ('CsLnk.Tool' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace CsLnk {
+  [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class ShellLink {}
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("0000010b-0000-0000-C000-000000000046")]
+  interface IPersistFile { void GetClassID(out Guid c); [PreserveSig] int IsDirty();
+    void Load([MarshalAs(UnmanagedType.LPWStr)] string f, uint m);
+    void Save([MarshalAs(UnmanagedType.LPWStr)] string f, bool r);
+    void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string f); void GetCurFile(out IntPtr f); }
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PropKey { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)] public struct PropVariant {
+    [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr p2; }
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+  interface IPropertyStore { void GetCount(out uint c); void GetAt(uint i, out PropKey k);
+    void GetValue(ref PropKey k, out PropVariant v); void SetValue(ref PropKey k, ref PropVariant v); void Commit(); }
+  public static class Tool {
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant v);
+    static PropKey Key() { var k = new PropKey(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = 5; return k; }
+    public static string Get(string lnk) {
+      var o = new ShellLink(); ((IPersistFile)o).Load(lnk, 0);
+      var k = Key(); PropVariant v; ((IPropertyStore)o).GetValue(ref k, out v);
+      string r = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : null; PropVariantClear(ref v); Marshal.ReleaseComObject(o); return r;
+    }
+    public static void Set(string lnk, string id) {
+      var o = new ShellLink(); ((IPersistFile)o).Load(lnk, 2);
+      var k = Key(); var v = new PropVariant(); v.vt = 31; v.p = Marshal.StringToCoTaskMemUni(id);
+      var s = (IPropertyStore)o; s.SetValue(ref k, ref v); s.Commit();
+      ((IPersistFile)o).Save(lnk, true); PropVariantClear(ref v); Marshal.ReleaseComObject(o);
+    }
+  }
+}
+'@
+}
+function Get-ShortcutAppId([string]$lnk) { Initialize-ShortcutApi; return [CsLnk.Tool]::Get($lnk) }
+function Set-ShortcutAppId([string]$lnk, [string]$id) { Initialize-ShortcutApi; [CsLnk.Tool]::Set($lnk, $id) }
 function Format-Duration([TimeSpan]$d) {
     $m = [int][Math]::Round($d.TotalMinutes)
     if ($m -lt 1) { return T 'notif.lessmin' }
@@ -1389,6 +1434,8 @@ function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs
     # Terminal demarre par elle) : ce terminal se croirait une sous-session (pas d'historique, mauvais compte).
     # On ne garde que celles que l'utilisateur a lui-meme definies dans Windows.
     $l += "foreach (`$v in @(Get-ChildItem Env: | Where-Object { `$_.Name -match '$ClaudeEnvPattern' })) { if (-not [Environment]::GetEnvironmentVariable(`$v.Name, 'User') -and -not [Environment]::GetEnvironmentVariable(`$v.Name, 'Machine')) { Remove-Item (`"Env:\`" + `$v.Name) } }"
+    # Claude Code remplace sinon le titre par "Claude Code" : on garde le nom du compte
+    $l += "`$env:CLAUDE_CODE_DISABLE_TERMINAL_TITLE = '1'"
     if ($acc.codeDir) { $l += "`$env:CLAUDE_CONFIG_DIR = $(& $q $acc.codeDir)" } else { $l += "Remove-Item Env:\CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue" }
     $l += "Set-Location -LiteralPath $(& $q $dir)"
     $hint = $(if ($acc.email) { T 'term.hint.email' $acc.name $acc.email } else { T 'term.hint' $acc.name })
@@ -1410,7 +1457,7 @@ function Start-AccountTerminal($acc, [string]$dir) {
     if ($wt) {
         # Windows Terminal : ";" separe ses commandes, on n'en laisse aucun
         $title = ('Claude Code - ' + $acc.name) -replace '[;"]', ' '
-        Start-Process $wt.Source -ArgumentList "-w new --title `"$title`" -d `"$dir`" `"$PsExe`" $psArgs"
+        Start-Process $wt.Source -ArgumentList "-w new --title `"$title`" --suppressApplicationTitle -d `"$dir`" `"$PsExe`" $psArgs"
     } else {
         Start-Process $PsExe -ArgumentList $psArgs -WorkingDirectory $dir
     }
