@@ -1402,8 +1402,12 @@ function Get-StatusLineSettings($acc) {
     $code = @'
 # Ligne d'etat des terminaux ouverts par Claude Switch (ecrit par l'app) : affiche le compte et son quota,
 # et le note pour la carte du compte. Claude Code donne rate_limits a sa ligne d'etat (abonnements Pro/Max).
-param([string]$Out, [string]$Name, [string]$L5, [string]$LW)
+param([string]$Out, [string]$Name, [string]$L5, [string]$LW, [string]$Color)
 [Console]::InputEncoding = [Text.Encoding]::UTF8; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# Pastille de la couleur du compte devant son nom (une image n'est pas possible dans un terminal)
+if ($Color -match '^#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})$') {
+    $e = [char]27; $Name = "$e[38;2;$([Convert]::ToInt32($Matches[1], 16));$([Convert]::ToInt32($Matches[2], 16));$([Convert]::ToInt32($Matches[3], 16))m$([char]0x25CF)$e[0m $Name"
+}
 try { $j = [Console]::In.ReadToEnd() | ConvertFrom-Json } catch { $Name; return }
 $parts = @($Name)
 if ($j.model.display_name) { $parts += [string]$j.model.display_name }
@@ -1422,7 +1426,7 @@ $parts -join ' · '
 '@
     if (-not (Test-Path $sl) -or [IO.File]::ReadAllText($sl) -ne $code) { [IO.File]::WriteAllText($sl, $code, (New-Object Text.UTF8Encoding($true))) }
     $q = { param($t) ([string]$t) -replace '"', "'" }
-    $cmd = "`"$PsExe`" -NoProfile -ExecutionPolicy Bypass -File `"$sl`" `"$(Get-TermUsageFile $acc)`" `"$(& $q $acc.name)`" `"$(T 'quota.fh')`" `"$(T 'quota.week')`""
+    $cmd = "`"$PsExe`" -NoProfile -ExecutionPolicy Bypass -File `"$sl`" `"$(Get-TermUsageFile $acc)`" `"$(& $q $acc.name)`" `"$(T 'quota.fh')`" `"$(T 'quota.week')`" `"$($acc.color)`""
     $file = Join-Path $tdir "settings-$($acc.id).json"
     [IO.File]::WriteAllText($file, (@{ statusLine = @{ type = 'command'; command = $cmd } } | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding($false)))
     return $file
@@ -1444,6 +1448,28 @@ function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs
     $l += "& $(& $q $cli)" + (@($cliArgs | ForEach-Object { ' ' + (& $q $_) }) -join '')
     return ($l -join "`r`n") + "`r`n"
 }
+# Profils Windows Terminal (un par compte deja ouvert en terminal) : l'onglet prend l'image et la couleur
+# du compte, et le menu de Windows Terminal propose d'ouvrir ces terminaux directement.
+$WtFragmentDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\ClaudeSwitch'
+function Get-TerminalProfileName($acc) { return ('Claude Switch - ' + $acc.name) -replace '["]', ' ' }
+function Update-TerminalProfiles($acc, [string]$launcher) {
+    $tdir = Join-Path $Root 'terminal'
+    $list = @()
+    foreach ($a in @($script:State.accounts) + @($acc)) {
+        if (-not $a -or @($list | Where-Object { $_.id -eq $a.id }).Count) { continue }
+        $l = $(if ($a.id -eq $acc.id) { $launcher } else { Join-Path $tdir "$($a.id).ps1" })
+        if (-not (Test-Path -LiteralPath $l)) { continue }
+        $p = [ordered]@{ name = (Get-TerminalProfileName $a); commandline = "`"$PsExe`" -NoExit -NoLogo -ExecutionPolicy Bypass -File `"$l`""; suppressApplicationTitle = $true }
+        if ($a.avatar -and (Test-Path -LiteralPath $a.avatar)) { $p.icon = [string]$a.avatar } else { $p.icon = (Join-Path $AppDir 'ClaudeSwitch.png') }
+        if ($a.color -match '^#[0-9A-Fa-f]{6}$') { $p.tabColor = [string]$a.color }
+        $list += [pscustomobject]@{ id = $a.id; p = $p }
+    }
+    New-Item -ItemType Directory -Force -Path $WtFragmentDir | Out-Null
+    $json = (@{ profiles = @($list | ForEach-Object { $_.p }) } | ConvertTo-Json -Depth 4)
+    $f = Join-Path $WtFragmentDir 'comptes.json'
+    if (-not (Test-Path $f) -or [IO.File]::ReadAllText($f) -ne $json) { [IO.File]::WriteAllText($f, $json, (New-Object Text.UTF8Encoding($false))) }
+    return (Get-TerminalProfileName $acc)
+}
 function Start-AccountTerminal($acc, [string]$dir) {
     $cli = Find-ClaudeCli
     if (-not $cli) { throw (T 'term.nocli') }
@@ -1457,7 +1483,10 @@ function Start-AccountTerminal($acc, [string]$dir) {
     if ($wt) {
         # Windows Terminal : ";" separe ses commandes, on n'en laisse aucun
         $title = ('Claude Code - ' + $acc.name) -replace '[;"]', ' '
-        Start-Process $wt.Source -ArgumentList "-w new --title `"$title`" --suppressApplicationTitle -d `"$dir`" `"$PsExe`" $psArgs"
+        $prof = ''
+        try { $p = Update-TerminalProfiles $acc $launcher; if ($p) { $prof = "-p `"$p`" " } } catch { Write-Log "Profils Windows Terminal : $_" }
+        $color = $(if ($acc.color -match '^#[0-9A-Fa-f]{6}$') { "--tabColor `"$($acc.color)`" " } else { '' })
+        Start-Process $wt.Source -ArgumentList "-w new $prof--title `"$title`" --suppressApplicationTitle $color-d `"$dir`" `"$PsExe`" $psArgs"
     } else {
         Start-Process $PsExe -ArgumentList $psArgs -WorkingDirectory $dir
     }

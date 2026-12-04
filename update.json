@@ -1,14 +1,14 @@
 {
-    "version": "1.14.1",
+    "version": "1.14.2",
     "importance": "normal",
-    "notes": "• Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
+    "notes": "• L'onglet de chaque terminal prend l'image et la couleur du compte\n• Une pastille de la couleur du compte devant son nom, en bas du terminal\n• Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
     "sha256": {
-        "ClaudeSwitch.ps1": "8BD0691455176F605DABD2645F6C2B6AECA6BAED02364C0DF18124216693AEDE",
+        "ClaudeSwitch.ps1": "1E1D01834773816499AF43226FD2564BC71B849C4A2D2B02A9ECFA00E08535C6",
         "ClaudeSwitch.xaml": "A257DADB31E76FB02E304C601A434E26B1E559DF1ED4E29825DBE9841AA9038C",
         "ClaudeSwitch.lang.json": "5CEF321C985C0192BAD9B8EBA7A4E43002628B2CF191CFCFE5EBAD319CFF5541",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
-        "Install.ps1": "1503444B22398947E98E9AC4869FF962109B258268D40C431F0922C855367404",
+        "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
         "Rollback.ps1": "431348117A739FF852178808D9E8CDE01CAB36BF1B01EA8B45EBFD20D5029E87",
         "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
         "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Les notifications affichent « Claude Switch » et son icône au lieu de « ClaudeSwitch.App »\n• L'onglet du terminal garde le nom du compte au lieu de « Claude Code »",
-        "en": "• Notifications show “Claude Switch” and its icon instead of “ClaudeSwitch.App”\n• The terminal tab keeps the account name instead of “Claude Code”",
-        "es": "• Las notificaciones muestran «Claude Switch» y su icono en lugar de «ClaudeSwitch.App»\n• La pestaña del terminal conserva el nombre de la cuenta en lugar de «Claude Code»",
-        "de": "• Benachrichtigungen zeigen „Claude Switch“ und sein Symbol statt „ClaudeSwitch.App“\n• Der Terminal-Tab behält den Kontonamen statt „Claude Code“",
-        "pt": "• As notificações mostram «Claude Switch» e o seu ícone em vez de «ClaudeSwitch.App»\n• O separador do terminal mantém o nome da conta em vez de «Claude Code»",
-        "pt-BR": "• As notificações mostram “Claude Switch” e o ícone dele em vez de “ClaudeSwitch.App”\n• A aba do terminal mantém o nome da conta em vez de “Claude Code”",
-        "it": "• Le notifiche mostrano «Claude Switch» e la sua icona invece di «ClaudeSwitch.App»\n• La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
-        "nl": "• Meldingen tonen ‘Claude Switch’ en het pictogram in plaats van ‘ClaudeSwitch.App’\n• Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
+        "fr": "• L'onglet de chaque terminal prend l'image et la couleur du compte\n• Une pastille de la couleur du compte devant son nom, en bas du terminal\n• Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
+        "en": "• Each terminal tab shows the account's picture and color\n• A dot in the account's color before its name, at the bottom of the terminal\n• Terminals you already opened are also offered in the Windows Terminal menu",
+        "es": "• La pestaña de cada terminal muestra la imagen y el color de la cuenta\n• Un punto del color de la cuenta delante de su nombre, abajo en el terminal\n• Los terminales ya abiertos también aparecen en el menú de Windows Terminal",
+        "de": "• Jeder Terminal-Tab zeigt Bild und Farbe des Kontos\n• Ein Punkt in der Farbe des Kontos vor seinem Namen, unten im Terminal\n• Bereits geöffnete Terminals stehen auch im Menü von Windows Terminal",
+        "pt": "• O separador de cada terminal mostra a imagem e a cor da conta\n• Um ponto da cor da conta antes do nome, no fundo do terminal\n• Os terminais já abertos também aparecem no menu do Windows Terminal",
+        "pt-BR": "• A aba de cada terminal mostra a imagem e a cor da conta\n• Um ponto da cor da conta antes do nome, na parte de baixo do terminal\n• Os terminais já abertos também aparecem no menu do Windows Terminal",
+        "it": "• La scheda di ogni terminale mostra l'immagine e il colore dell'account\n• Un pallino del colore dell'account prima del nome, in fondo al terminale\n• I terminali già aperti compaiono anche nel menu di Windows Terminal",
+        "nl": "• Het tabblad van elke terminal toont de afbeelding en kleur van het account\n• Een stip in de kleur van het account voor de naam, onderaan de terminal\n• Terminals die je al opende staan ook in het menu van Windows Terminal"
     },
     "history": [
+        {
+            "version": "1.14.2",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] L'onglet de chaque terminal prend l'image et la couleur du compte\n[new] Une pastille de la couleur du compte devant son nom, en bas du terminal\n[new] Les terminaux déjà ouverts sont aussi proposés dans le menu de Windows Terminal",
+                "en": "[new] Each terminal tab shows the account's picture and color\n[new] A dot in the account's color before its name, at the bottom of the terminal\n[new] Terminals you already opened are also offered in the Windows Terminal menu",
+                "es": "[new] La pestaña de cada terminal muestra la imagen y el color de la cuenta\n[new] Un punto del color de la cuenta delante de su nombre, abajo en el terminal\n[new] Los terminales ya abiertos también aparecen en el menú de Windows Terminal",
+                "de": "[new] Jeder Terminal-Tab zeigt Bild und Farbe des Kontos\n[new] Ein Punkt in der Farbe des Kontos vor seinem Namen, unten im Terminal\n[new] Bereits geöffnete Terminals stehen auch im Menü von Windows Terminal",
+                "pt": "[new] O separador de cada terminal mostra a imagem e a cor da conta\n[new] Um ponto da cor da conta antes do nome, no fundo do terminal\n[new] Os terminais já abertos também aparecem no menu do Windows Terminal",
+                "pt-BR": "[new] A aba de cada terminal mostra a imagem e a cor da conta\n[new] Um ponto da cor da conta antes do nome, na parte de baixo do terminal\n[new] Os terminais já abertos também aparecem no menu do Windows Terminal",
+                "it": "[new] La scheda di ogni terminale mostra l'immagine e il colore dell'account\n[new] Un pallino del colore dell'account prima del nome, in fondo al terminale\n[new] I terminali già aperti compaiono anche nel menu di Windows Terminal",
+                "nl": "[new] Het tabblad van elke terminal toont de afbeelding en kleur van het account\n[new] Een stip in de kleur van het account voor de naam, onderaan de terminal\n[new] Terminals die je al opende staan ook in het menu van Windows Terminal"
+            }
+        },
         {
             "version": "1.14.1",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[fix] As notificações mostram “Claude Switch” e o ícone dele em vez de “ClaudeSwitch.App”\n[fix] A aba do terminal mantém o nome da conta em vez de “Claude Code”",
                 "it": "[fix] Le notifiche mostrano «Claude Switch» e la sua icona invece di «ClaudeSwitch.App»\n[fix] La scheda del terminale mantiene il nome dell'account invece di «Claude Code»",
                 "nl": "[fix] Meldingen tonen ‘Claude Switch’ en het pictogram in plaats van ‘ClaudeSwitch.App’\n[fix] Het terminaltabblad houdt de accountnaam in plaats van ‘Claude Code’"
-            }
+            },
+            "ref": "e12aaf3470f469da1d57eb6426053d91b3d25ded"
         },
         {
             "version": "1.14.0",

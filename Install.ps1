@@ -45,6 +45,8 @@ if ($Uninstall) {
     [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User')
     # Notifications Windows : nom, icone et adresse claudeswitch: enregistres par l'app
     foreach ($k in 'HKCU:\Software\Classes\AppUserModelId\ClaudeSwitch.App', 'HKCU:\Software\Classes\claudeswitch') { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
+    # Profils Windows Terminal des comptes (image et couleur des onglets)
+    Remove-Item (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\ClaudeSwitch') -Recurse -Force -ErrorAction SilentlyContinue
     # Le dossier de l'app est retire juste apres la fin de ce script (il peut etre celui qui tourne)
     if ((Test-Path $dir) -and -not (Test-Path (Join-Path $dir '.git'))) {
         Start-Process cmd.exe -ArgumentList "/c timeout /t 2 /nobreak >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden

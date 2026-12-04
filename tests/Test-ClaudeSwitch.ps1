@@ -548,6 +548,19 @@ try {
     Check 'quota : fenetre 5 h deja remise a zero -> plus de chiffre 5 h' ($null -eq (Get-AccountQuota $tsAcc (Get-Date).AddHours(3)).FiveHour)
     $slOut2 = Invoke-StatusLine $slCmd '{"model":{"display_name":"Opus"}}'
     Check 'ligne d''etat : sans rate_limits (avant la 1re reponse), pas d''erreur' (($slOut2 -join '') -eq "Quota 'test' · Opus" -and (Get-AccountQuota $tsAcc).Week -eq 41)
+    $tsAcc | Add-Member -NotePropertyName color -NotePropertyValue '#8CEBD7' -Force
+    $slCmdC = (Get-Content (@(Get-TerminalArgs $tsAcc)[-1]) -Raw | ConvertFrom-Json).statusLine.command
+    $slOut3 = (Invoke-StatusLine $slCmdC '{"model":{"display_name":"Opus"}}') -join ''
+    Check 'ligne d''etat : pastille de la couleur du compte devant le nom' ($slOut3 -eq ([char]27 + '[38;2;140;235;215m' + [char]0x25CF + [char]27 + "[0m Quota 'test' · Opus")) $slOut3
+    # Onglet Windows Terminal : image et couleur du compte (profils dans un fragment, comptes deja ouverts)
+    $WtFragmentDir = Join-Path $tmp 'wt-fragments'
+    $tlA = Join-Path $tmp 'launch-a.ps1'; Set-Content $tlA '#'
+    $avT = Join-Path $tmp 'av.png'; Set-Content $avT 'x'
+    $tsAcc | Add-Member -NotePropertyName avatar -NotePropertyValue $avT -Force
+    $pn = Update-TerminalProfiles $tsAcc $tlA
+    $frag = Get-Content (Join-Path $WtFragmentDir 'comptes.json') -Raw | ConvertFrom-Json
+    $fp = @($frag.profiles | Where-Object { $_.name -eq $pn })
+    Check 'terminal : profil Windows Terminal avec image et couleur du compte' ($fp.Count -eq 1 -and $fp[0].icon -eq $avT -and $fp[0].tabColor -eq '#8CEBD7' -and $fp[0].commandline -like "*-File `"$tlA`"")
     Check 'remise a zero : secondes, millisecondes ou date ISO' ((ConvertFrom-ResetTime 1738425600).Year -eq 2025 -and (ConvertFrom-ResetTime 1738425600000).Year -eq 2025 -and (ConvertFrom-ResetTime '2025-02-01T16:00:00Z').Year -eq 2025 -and $null -eq (ConvertFrom-ResetTime ''))
     Set-Content (Join-Path $tsAcc.codeDir 'settings.json') '{ "statusLine": { "type": "command", "command": "moi" } }'
     Check 'ligne d''etat de l''utilisateur jamais remplacee' (-not (@(Get-TerminalArgs $tsAcc) -contains '--settings'))
