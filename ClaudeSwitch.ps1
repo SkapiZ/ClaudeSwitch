@@ -1016,6 +1016,146 @@ function Test-UpdateHashes([string]$dir, $manifest) {
     }
 }
 
+# ---------------------------------------------------------------------
+#  Suivi des sessions Claude Code : en cours / attend ta reponse / termine
+# ---------------------------------------------------------------------
+# Claude Code ecrit lui-meme l'etat de chacune de ses sessions ouvertes (terminal, VS Code, onglet
+# Code de l'app) dans <dossier Claude Code>\sessions\<pid>.json : status = busy (travaille),
+# waiting (attend une reponse ou une autorisation, raison dans waitingFor), idle (attend un message).
+# Rien a installer : on lit ces fichiers. C'est un format interne de Claude Code, non documente :
+# tout est lu avec prudence (champ absent ou inconnu = session simplement ouverte, sans badge).
+# Un fichier peut survivre a son processus (arret brutal) : la session ne compte que si le processus
+# vit encore avec la meme heure de demarrage (son numero a pu etre repris par un autre programme).
+$DoneMinutes = 15         # "termine" reste affiche 15 min ; ensuite la session est juste ouverte
+$script:SessCache = @{}   # fichier -> derniere lecture reussie (un fichier en cours d'ecriture garde l'ancienne)
+
+function ConvertFrom-UnixMs($v) {
+    try { if ($v) { return [DateTimeOffset]::FromUnixTimeMilliseconds([long]$v).LocalDateTime } } catch {}
+    return $null
+}
+
+function Read-SessionFile($f) {
+    # Toujours relu (quelques petits fichiers) : la date d'un fichier ne change pas forcement entre
+    # deux ecritures rapprochees
+    try {
+        $j = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $script:SessCache[$f.FullName] = $j
+        return $j
+    } catch { return $script:SessCache[$f.FullName] }
+}
+
+# Sessions vivantes d'un dossier Claude Code. Status : busy, waiting, done (fini il y a moins de
+# $DoneMinutes min), open (ouverte, rien de neuf).
+function Get-CodeSessions([string]$dir) {
+    $files = @(Get-ChildItem (Join-Path $dir 'sessions') -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match '^\d+$' })
+    if (-not $files.Count) { return @() }
+    $raw = @($files | ForEach-Object { Read-SessionFile $_ } | Where-Object { $_ -and $_.pid -and $_.spare -ne $true })
+    if (-not $raw.Count) { return @() }
+    $procs = @{}
+    foreach ($p in @(Get-Process -Id @($raw | ForEach-Object { [int]$_.pid }) -ErrorAction SilentlyContinue)) { $procs[$p.Id] = $p }
+    $now = Get-Date
+    $out = @()
+    foreach ($j in $raw) {
+        $p = $procs[[int]$j.pid]
+        if (-not $p) { continue }
+        $ft = $(if ($j.procStartFt) { [string]$j.procStartFt } else { [string]$j.procStart })
+        if ($ft) {
+            $same = $true
+            try { $same = [Math]::Abs($p.StartTime.ToFileTimeUtc() - [long]$ft) -lt 20000000 } catch {}   # 2 s
+            if (-not $same) { continue }
+        }
+        $since = ConvertFrom-UnixMs $j.statusUpdatedAt
+        $started = ConvertFrom-UnixMs $j.startedAt
+        $st = switch ([string]$j.status) { 'busy' { 'busy' } 'waiting' { 'waiting' } default { 'open' } }
+        # "Termine" : la session a deja travaille (pas juste ouverte) et vient de finir
+        if ($j.status -eq 'idle' -and $since -and $started -and ($since - $started).TotalSeconds -gt 10 -and ($now - $since).TotalMinutes -lt $DoneMinutes) { $st = 'done' }
+        $name = [string]$j.name
+        if (-not $name -and $j.cwd) { $name = Split-Path ([string]$j.cwd) -Leaf }
+        $out += [pscustomobject]@{
+            Pid = [int]$j.pid; Key = "$($j.pid)-$ft"; Status = $st; WaitingFor = [string]$j.waitingFor
+            Name = $name; Cwd = [string]$j.cwd; Since = $since; Desktop = ([string]$j.entrypoint -eq 'claude-desktop')
+        }
+    }
+    return $out
+}
+
+# Sessions de chaque compte : @{ id du compte = @(sessions) }. Un dossier n'est compte qu'une fois.
+function Get-AllCodeSessions {
+    $res = @{}; $done = @{}
+    foreach ($a in @($script:State.accounts)) {
+        $dir = (Get-CodeDir $a).TrimEnd('\').ToLower()
+        if ($done[$dir]) { $res[$a.id] = @(); continue }
+        $done[$dir] = $true
+        $res[$a.id] = @(Get-CodeSessions (Get-CodeDir $a))
+    }
+    return $res
+}
+
+# Ordre d'affichage : ce qui demande l'utilisateur d'abord
+$SessionStates = @('waiting', 'done', 'busy')
+
+function Get-SessionLabel([string]$status, [int]$n) {
+    $t = T "status.$status"
+    if ($n -gt 1) { $t += " ×$n" }
+    return $t
+}
+
+function Get-SessionLine($s) {
+    $l = "$($s.Name) : " + (T "status.$($s.Status)")
+    if ($s.Desktop) { $l += ' ' + (T 'status.desktop') }
+    if ($s.Since -and $s.Status -ne 'open') { $l += ' · ' + $s.Since.ToString('HH:mm') }
+    return $l
+}
+
+# Notification a montrer (icone pres de l'horloge) : une session vient de finir ou se met a attendre
+# une reponse. $prev = etats du passage precedent (cle de session -> etat), $null au premier passage :
+# on note seulement ce qui est deja la. Pas pour l'onglet Code de l'app Claude (elle previent deja).
+# S'il y en a plusieurs, la derniere (une notification remplace la precedente).
+function Get-SessionAlert($prev, $all) {
+    $seen = @{}; $alert = $null
+    foreach ($a in @($script:State.accounts)) {
+        foreach ($s in @($all[$a.id] | Where-Object { $_ })) {
+            $seen[$s.Key] = $s.Status
+            if ($null -eq $prev -or $s.Desktop) { continue }
+            $p = $prev[$s.Key]
+            $text = $null
+            if ($s.Status -eq 'waiting' -and $p -ne 'waiting') { $text = T 'notif.waiting' $s.Name }
+            elseif ($p -eq 'busy' -and $s.Status -in 'done', 'open') { $text = T 'notif.done' $s.Name }
+            if ($text) { $alert = [pscustomobject]@{ Account = $a; Session = $s; Text = $text } }
+        }
+    }
+    return [pscustomobject]@{ Seen = $seen; Alert = $alert }
+}
+
+# Ramene devant la fenetre ou tourne une session : on remonte claude -> shell -> terminal jusqu'au
+# premier processus qui a une fenetre (Windows Terminal : la fenetre, pas l'onglet precis).
+function Show-SessionWindow([int]$procId) {
+    if (-not ('CS.Focus' -as [type])) {
+        Add-Type -Name Focus -Namespace CS -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+'@
+    }
+    $h = [IntPtr]::Zero
+    $id = $procId
+    for ($i = 0; $i -lt 8 -and $id -gt 4; $i++) {
+        $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+        if (-not $p -or $p.ProcessName -in 'explorer', 'svchost', 'services') { break }
+        if ($id -ne $procId -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $h = $p.MainWindowHandle; break }
+        $id = [int](Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue).ParentProcessId
+    }
+    # Terminal ouvert par Windows (Executer, explorateur) puis confie a Windows Terminal : le terminal
+    # n'est pas un parent. S'il n'y a qu'une fenetre Windows Terminal, c'est forcement elle.
+    if ($h -eq [IntPtr]::Zero) {
+        $wt = @(Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero })
+        if ($wt.Count -eq 1) { $h = $wt[0].MainWindowHandle }
+    }
+    if ($h -eq [IntPtr]::Zero) { return $false }
+    if ([CS.Focus]::IsIconic($h)) { [void][CS.Focus]::ShowWindowAsync($h, 9) }
+    return [CS.Focus]::SetForegroundWindow($h)
+}
+
 if ($LoadOnly) { return }
 
 # ---------------------------------------------------------------------
@@ -1273,6 +1413,24 @@ namespace ClaudeSwitchUi {
         }
     }
 
+    # Sessions Claude Code : notification quand une session passe de "en cours" a "fini", ou se met
+    # a attendre une reponse. Pas pour celles de l'onglet Code de l'app Claude : l'app previent deja.
+    # Au premier passage on ne fait que noter l'etat (pas de notification pour ce qui etait deja la).
+    $script:SessPrev = $null
+    $script:TraySess = @{}
+    $script:NotifPid = 0
+    function Update-CodeWatch {
+        $all = Get-AllCodeSessions
+        $script:TraySess = $all
+        $r = Get-SessionAlert $script:SessPrev $all
+        $script:SessPrev = $r.Seen
+        if ($r.Alert -and (Get-Setting 'notifyCode' $true)) {
+            $script:NotifPid = $r.Alert.Session.Pid
+            $ni.ShowBalloonTip(6000, $r.Alert.Account.name, $r.Alert.Text, 'Info')
+        }
+    }
+    $ni.Add_BalloonTipClicked({ if ($script:NotifPid) { try { [void](Show-SessionWindow $script:NotifPid) } catch { Write-Log "Fenetre de la session : $_" } } })
+
     # Le menu est reconstruit a chaque ouverture : il suit les changements faits dans la fenetre
     $menu.Add_Opening({
         [void](Sync-State)
@@ -1284,6 +1442,9 @@ namespace ClaudeSwitchUi {
             $item.Image = New-TrayAvatar $a 44
             $item.Tag = $a.id
             if ($a.id -eq $script:State.desktopActive) { $item.Font = New-Object Drawing.Font($menu.Font, [Drawing.FontStyle]::Bold); $item.Text = "$($a.name)   ✓" }
+            $sess = @($script:TraySess[$a.id] | Where-Object { $_ })
+            $parts = @(foreach ($st in $SessionStates) { $n = @($sess | Where-Object { $_.Status -eq $st }).Count; if ($n) { Get-SessionLabel $st $n } })
+            if ($parts.Count) { $item.Text += '   · ' + ($parts -join ', ') }
             if ($a.email) { $item.ToolTipText = $a.email }
             $item.Enabled = -not $script:Switching
             $item.Add_Click({ param($s, $e) Invoke-TraySwitch $s.Tag })
@@ -1317,6 +1478,8 @@ namespace ClaudeSwitchUi {
             return
         }
         if (-not $script:Switching -and (Sync-State)) { Update-TrayLook; Update-Hotkey }
+        $script:SessTick = ($script:SessTick + 1) % 2
+        if ($script:SessTick -eq 0) { try { Update-CodeWatch } catch { Write-Log "Suivi des sessions Claude Code : $_" } }
     })
     Update-TrayLook
     Update-Hotkey
@@ -2084,6 +2247,18 @@ function New-Card($acc) {
         $bc.ToolTip = T 'card.code.tip'
         [void]$badges.Children.Add($bc)
     }
+    # Sessions Claude Code du compte : un badge par etat, clic = ramene la fenetre de la plus recente
+    $sess = @($script:CodeSess[$acc.id] | Where-Object { $_ })
+    foreach ($st in $SessionStates) {
+        $list = @($sess | Where-Object { $_.Status -eq $st } | Sort-Object Since -Descending)
+        if (-not $list.Count) { continue }
+        $colors = @{ waiting = @('#FFB38A', '#1A1622'); done = @('#8CEBD7', '#1A1622'); busy = @('#3A3352', '#CFC6E0') }[$st]
+        $bs = New-Badge (Get-SessionLabel $st $list.Count) $colors[0] $colors[1]
+        $bs.Tag = "pid:$($list[0].Pid)"
+        $bs.Cursor = [Windows.Input.Cursors]::Hand
+        $bs.ToolTip = (@($list | ForEach-Object { Get-SessionLine $_ }) + '' + (T 'status.click')) -join "`n"
+        [void]$badges.Children.Add($bs)
+    }
     [Windows.Controls.Grid]::SetColumn($badges, 2); [void]$g.Children.Add($badges)
 
     # Menu ...
@@ -2106,6 +2281,15 @@ function New-Card($acc) {
     $card.Child = $g
     $card.Add_MouseLeftButtonUp({ param($s, $e)
         if ($e.OriginalSource -is [Windows.Controls.Primitives.ButtonBase]) { return }
+        # Clic sur un badge de session : sa fenetre, pas de bascule
+        $el = $e.OriginalSource
+        while ($el -and $el -ne $s) {
+            if ($el -is [Windows.FrameworkElement] -and "$($el.Tag)" -match '^pid:(\d+)$') {
+                if (-not (Show-SessionWindow ([int]$Matches[1]))) { Write-Log "Fenetre de la session $($Matches[1]) introuvable" }
+                return
+            }
+            $el = $(if ($el -is [Windows.Media.Visual]) { [Windows.Media.VisualTreeHelper]::GetParent($el) } else { $el.Parent })
+        }
         Start-SwitchUi (Get-Acc $s.Tag)
     })
     return $card
@@ -2135,7 +2319,13 @@ function Confirm-Remove($acc) {
     try { Remove-Account $acc; Render-Accounts } catch { [Windows.MessageBox]::Show("$_", 'Claude Switch') | Out-Null }
 }
 
+function Update-CodeSess {
+    try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
+    $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" }) -join ',') })) -join ';'
+}
+
 function Render-Accounts {
+    Update-CodeSess
     $ui.AccountList.Children.Clear()
     $n = 0
     foreach ($a in @($script:State.accounts)) {
@@ -2150,6 +2340,8 @@ function Render-Accounts {
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
+    $ui.ToggleNotify.IsChecked = [bool](Get-Setting 'notifyCode' $true)
+    $ui.ToggleNotify.IsEnabled = Get-TraySetting; $ui.ToggleNotify.Opacity = $(if ($ui.ToggleNotify.IsEnabled) { 1 } else { 0.5 })
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
     $cur = Get-Acc $script:State.desktopActive
@@ -2442,12 +2634,14 @@ $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecke
 $ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck } })
 $ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
 $ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
+$ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State })
 $ui.ToggleTray.Add_Click({
     [void](Sync-State)
     [void](Get-TraySetting)
     $script:State.settings.tray = [bool]$ui.ToggleTray.IsChecked
     Save-State
     Show-Hotkey
+    $ui.ToggleNotify.IsEnabled = $script:State.settings.tray; $ui.ToggleNotify.Opacity = $(if ($script:State.settings.tray) { 1 } else { 0.5 })
     try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
 })
 $Window.Add_KeyDown({ param($s, $e)
@@ -2476,7 +2670,14 @@ $stateTimer.Interval = [TimeSpan]::FromSeconds(1)
 $stateTimer.Add_Tick({
     if ($script:Switching -or $script:CapturingHotkey) { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
-    if ($ui.ViewAccounts.Visibility -eq 'Visible' -and (Sync-State)) { Render-Accounts }
+    if ($ui.ViewAccounts.Visibility -ne 'Visible') { return }
+    if (Sync-State) { Render-Accounts; return }
+    # Etat des sessions Claude Code : toutes les 2 s, cartes redessinees seulement s'il a change
+    $script:SessTick = -not $script:SessTick
+    if (-not $script:SessTick) { return }
+    $old = $script:CodeSessSig
+    Update-CodeSess
+    if ($script:CodeSessSig -ne $old) { Render-Accounts }
 })
 
 # --- Quoi de neuf : apres une mise a jour, on affiche une fois les nouveautes ---

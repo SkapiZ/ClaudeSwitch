@@ -434,6 +434,15 @@
                 </StackPanel>
               </CheckBox>
             </Border>
+            <TextBlock Text="@@sec.sessions@@" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Group}">
+              <CheckBox x:Name="ToggleNotify" Style="{StaticResource Switch}">
+                <StackPanel>
+                  <TextBlock Text="@@set.notify@@" Foreground="#F2EEF8"/>
+                  <TextBlock Text="@@set.notify.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                </StackPanel>
+              </CheckBox>
+            </Border>
             <TextBlock Text="@@sec.access@@" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Group}">
               <StackPanel>

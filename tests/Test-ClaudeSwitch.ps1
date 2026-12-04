@@ -391,6 +391,59 @@ try {
     [IO.File]::WriteAllText((Join-Path $upd 'ClaudeSwitch.ps1'), ($code + "`nfunction {"), (New-Object Text.UTF8Encoding($true)))
     Check 'script abime refuse' ((Throws { Test-UpdateFiles $upd }) -like '*abîmé*')
 
+    Write-Host 'Suivi des sessions Claude Code'
+    $sd = Join-Path $tmp 'code-suivi'
+    $sdir = Join-Path $sd 'sessions'
+    New-Item -ItemType Directory -Force -Path $sdir | Out-Null
+    $me = Get-Process -Id $PID
+    $myFt = [string]$me.StartTime.ToFileTimeUtc()
+    $nowMs = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+    $deadPid = 4000000; while (Get-Process -Id $deadPid -ErrorAction SilentlyContinue) { $deadPid += 4 }
+    function Write-Sess([string]$file, $o) { [IO.File]::WriteAllText((Join-Path $sdir $file), ($o | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false))) }
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; cwd = 'C:\projets\site'; status = 'busy'; startedAt = $nowMs - 600000; statusUpdatedAt = $nowMs - 5000; entrypoint = 'cli' }
+    Write-Sess "$deadPid.json" @{ pid = $deadPid; procStart = $myFt; status = 'busy' }
+    Check 'session vivante lue, processus disparu ignore' ((@(Get-CodeSessions $sd)).Count -eq 1)
+    $s1 = @(Get-CodeSessions $sd)[0]
+    Check 'session : etat, nom du dossier, pid' ($s1.Status -eq 'busy' -and $s1.Name -eq 'site' -and $s1.Pid -eq $PID -and -not $s1.Desktop)
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = '116444736000000000'; status = 'busy' }
+    Check 'numero repris par un autre programme : ignore' ((@(Get-CodeSessions $sd)).Count -eq 0)
+    Write-Sess "$PID.json" @{ pid = $PID; procStartFt = $myFt; name = 'Ma tache'; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 120000; entrypoint = 'claude-desktop' }
+    $s1 = @(Get-CodeSessions $sd)[0]
+    Check 'fini il y a 2 min : termine (nom donne, onglet Code de l''app)' ($s1.Status -eq 'done' -and $s1.Name -eq 'Ma tache' -and $s1.Desktop)
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
+    Check 'fini il y a 30 min : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3000; statusUpdatedAt = $nowMs - 2000 }
+    Check 'juste ouverte, rien fait : pas termine' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'waiting'; waitingFor = 'dialog open'; statusUpdatedAt = $nowMs }
+    Check 'attend une reponse' (@(Get-CodeSessions $sd)[0].Status -eq 'waiting')
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'truc-inconnu' }
+    Check 'etat inconnu : ouverte, sans erreur' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    Write-Sess "$PID.json" @{ pid = $PID; spare = $true; status = 'busy' }
+    Check 'processus de reserve ignore' ((@(Get-CodeSessions $sd)).Count -eq 0)
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy' }
+    [void](Get-CodeSessions $sd)
+    $f = Join-Path $sdir "$PID.json"
+    [IO.File]::WriteAllText($f, '{"pid": ', (New-Object Text.UTF8Encoding($false)))
+    Check 'fichier en cours d''ecriture : derniere lecture gardee' (@(Get-CodeSessions $sd)[0].Status -eq 'busy')
+    Set-Content (Join-Path $sdir "$PID.abc.key") 'x'; Set-Content (Join-Path $sdir 'autre.json') '{}'
+    Check 'autres fichiers ignores' ((@(Get-CodeSessions $sd)).Count -eq 1)
+    Check 'dossier sans sessions' ((@(Get-CodeSessions (Join-Path $tmp 'nulle-part'))).Count -eq 0)
+    Check 'libelle avec nombre' ((Get-SessionLabel 'busy' 2) -eq 'En cours ×2' -and (Get-SessionLabel 'done' 1) -eq 'Terminé')
+    function New-FakeSess([string]$key, [string]$st, [bool]$desk = $false) { [pscustomobject]@{ Pid = 1; Key = $key; Status = $st; Name = "tache-$key"; Desktop = $desk } }
+    $r0 = Get-SessionAlert $null @{ $A.id = @(New-FakeSess 'k1' 'busy'); $B.id = @(New-FakeSess 'k2' 'waiting') }
+    Check 'notification : rien au premier passage' (-not $r0.Alert -and $r0.Seen['k1'] -eq 'busy')
+    $r1 = Get-SessionAlert $r0.Seen @{ $A.id = @(New-FakeSess 'k1' 'busy'); $B.id = @(New-FakeSess 'k2' 'waiting') }
+    Check 'notification : rien si rien ne change' (-not $r1.Alert)
+    $r2 = Get-SessionAlert $r1.Seen @{ $A.id = @(New-FakeSess 'k1' 'done'); $B.id = @(New-FakeSess 'k2' 'waiting') }
+    Check 'notification : tache finie, avec le compte' ($r2.Alert -and $r2.Alert.Account.id -eq $A.id -and $r2.Alert.Text -eq 'Claude a fini : tache-k1')
+    $r3 = Get-SessionAlert $r2.Seen @{ $A.id = @(New-FakeSess 'k1' 'waiting'); $B.id = @() }
+    Check 'notification : attend une reponse' ($r3.Alert.Text -like 'Claude attend ta réponse*' -and -not $r3.Seen.ContainsKey('k2'))
+    $r4 = Get-SessionAlert @{ k1 = 'busy' } @{ $A.id = @(New-FakeSess 'k1' 'done' $true) }
+    Check 'notification : pas pour l''onglet Code de l''app' (-not $r4.Alert)
+    $r5 = Get-SessionAlert @{ k1 = 'busy' } @{ $A.id = @(New-FakeSess 'k1' 'open') }
+    Check 'notification : tache courte finie (ouverte) aussi' ([bool]$r5.Alert)
+    Check 'textes des etats traduits' (-not @($SessionStates + 'open' | Where-Object { (T "status.$_") -eq "status.$_" }).Count)
+
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
     Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))
