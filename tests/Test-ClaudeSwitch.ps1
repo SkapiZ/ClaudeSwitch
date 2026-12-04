@@ -484,6 +484,30 @@ try {
     Check 'notification : pas pour l''onglet Code de l''app' (-not $r4.Alert)
     $r5 = Get-SessionAlert @{ k1 = 'busy' } @{ $A.id = @(New-FakeSess 'k1' 'open') }
     Check 'notification : tache courte finie (ouverte) aussi' ([bool]$r5.Alert)
+    # Duree du travail : du passage "en cours" a la fin
+    $t0 = (Get-Date).AddMinutes(-30)
+    $sb = [pscustomobject]@{ Pid = 7; Key = 'kd'; Status = 'busy'; Name = 'long'; Desktop = $false; Since = $t0 }
+    $d1 = Get-SessionAlert @{} @{ $A.id = @($sb) } @{}
+    $d1b = Get-SessionAlert $d1.Seen @{ $A.id = @([pscustomobject]@{ Pid = 7; Key = 'kd'; Status = 'busy'; Name = 'long'; Desktop = $false; Since = $t0.AddMinutes(5) }) } $d1.Busy
+    Check 'duree : debut du travail garde tant que la session travaille' ($d1b.Busy['kd'] -eq $t0)
+    $d2 = Get-SessionAlert $d1b.Seen @{ $A.id = @([pscustomobject]@{ Pid = 7; Key = 'kd'; Status = 'done'; Name = 'long'; Desktop = $false; Since = $t0.AddMinutes(12) }) } $d1b.Busy
+    Check 'duree : "apres 12 min de travail"' ($d2.Alert.Duration.TotalMinutes -eq 12 -and (T 'notif.took' (Format-Duration $d2.Alert.Duration)) -eq 'après 12 min de travail' -and -not $d2.Busy.ContainsKey('kd'))
+    Check 'duree : format' ((Format-Duration ([TimeSpan]::FromSeconds(20))) -eq (T 'notif.lessmin') -and (Format-Duration ([TimeSpan]::FromMinutes(65))) -eq '1 h 05')
+    Check 'duree : inconnue sans passage en cours' (-not $r5.Alert.Duration)
+    $tx = New-ToastXml ([pscustomobject]@{ Account = [pscustomobject]@{ id = 'a<1>'; name = 'Moi & "toi"' }; Session = [pscustomobject]@{ Pid = 42; Cwd = 'C:\x' }; Text = 'fini <b>'; Duration = [TimeSpan]::FromMinutes(3) })
+    $txOk = $true; try { $tdoc = [xml]$tx } catch { $txOk = $false }
+    Check 'notification Windows : XML valide meme avec < & "' ($txOk -and $tdoc.toast.header.title -eq 'Moi & "toi"' -and $tdoc.toast.visual.binding.text[0] -eq 'fini <b>')
+    Check 'notification Windows : clic et bouton Ouvrir ramenent la session' ($tdoc.toast.launch -eq 'claudeswitch:focus/42' -and $tdoc.toast.actions.action.arguments -eq 'claudeswitch:focus/42' -and $tdoc.toast.visual.binding.text[1] -like '*3 min*C:\x')
+
+    Write-Host 'Terminal Claude Code par compte'
+    $ts = New-TerminalScript ([pscustomobject]@{ id = 'x'; name = "L'atelier"; email = 'a@b.c'; codeDir = "C:\dos'sier" }) "C:\pro'jet" 'C:\cli\claude.exe'
+    $tsErr = $null; [void][Management.Automation.Language.Parser]::ParseInput($ts, [ref]$null, [ref]$tsErr)
+    Check 'terminal : script valide meme avec des apostrophes' (@($tsErr).Count -eq 0 -and $ts -match [regex]::Escape("CLAUDE_CONFIG_DIR = 'C:\dos''sier'") -and $ts -match [regex]::Escape("Set-Location -LiteralPath 'C:\pro''jet'"))
+    $ts2 = New-TerminalScript ([pscustomobject]@{ id = 'y'; name = 'Perso'; email = ''; codeDir = '' }) 'C:\p' 'C:\cli\claude.exe'
+    Check 'terminal : compte du dossier par defaut -> variable retiree' ($ts2 -match 'Remove-Item Env:\\CLAUDE_CONFIG_DIR' -and $ts2 -notmatch 'CLAUDE_CONFIG_DIR =')
+    $ta = [pscustomobject]@{ id = 'z' }
+    foreach ($dd in 'C:\1', 'C:\2', 'C:\3', 'C:\4', 'C:\5', 'C:\6', 'C:\3') { Add-TerminalDir $ta $dd }
+    Check 'terminal : 5 derniers dossiers, le plus recent d''abord, sans doublon' ((@($ta.termDirs) -join ',') -eq 'C:\3,C:\6,C:\5,C:\4,C:\2')
     Check 'textes des etats traduits' (-not @($SessionStates + 'open' | Where-Object { (T "status.$_") -eq "status.$_" }).Count)
     Check 'textes des lieux traduits' (-not @('app', 'term', 'vscode' | Where-Object { (T "status.where.$_") -eq "status.where.$_" }).Count)
     Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; cwd = 'C:\x\y'; entrypoint = 'claude-vscode' }

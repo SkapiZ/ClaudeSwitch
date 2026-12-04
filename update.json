@@ -1,14 +1,14 @@
 {
-    "version": "1.12.0",
+    "version": "1.13.0",
     "importance": "normal",
-    "notes": "• Quota de chaque compte sur sa carte (5 h et semaine), d'après le dernier relevé de Claude Desktop\n• Les sessions Claude Code prennent toute la largeur de la carte : leurs noms sont moins coupés\n• Après une mise à jour, juste un bandeau court avec un lien vers les notes de patch",
+    "notes": "• Bouton terminal sur chaque compte : Claude Code s'ouvre sur ce compte, dans le dossier choisi, sans changer de compte dans Claude Desktop\n• La connexion de chaque compte est gardée : une seule connexion par compte\n• Notifications au nom de Claude Switch, avec un bouton Ouvrir et rangées par compte\n• La notification dit combien de temps Claude a travaillé\n• Pas de notification si la fenêtre de la session est déjà devant toi",
     "sha256": {
-        "ClaudeSwitch.ps1": "689BA5BBB71C1631890B2D0302E0B0421FEB3256E6255D287FB812B18F17CD8D",
+        "ClaudeSwitch.ps1": "AE6605AE675EE9E09519BCC52DD678B2AFF4E0D5282B0A596CF504BDA116160B",
         "ClaudeSwitch.xaml": "F4BB760A1424216265761F128A6927D1711FFF19AC70F7769FFCE8AD424776B0",
-        "ClaudeSwitch.lang.json": "BC9004EF936F83EBDB8635006F7749A5710EA714A7E327F8632EACC91AEBD01E",
+        "ClaudeSwitch.lang.json": "2E05A56E22B1CBEB97C2BBD08E05395AE0B9E89509B0200291CCD748E79AC0F8",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
-        "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
+        "Install.ps1": "1503444B22398947E98E9AC4869FF962109B258268D40C431F0922C855367404",
         "Rollback.ps1": "431348117A739FF852178808D9E8CDE01CAB36BF1B01EA8B45EBFD20D5029E87",
         "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
         "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Quota de chaque compte sur sa carte (5 h et semaine), d'après le dernier relevé de Claude Desktop\n• Les sessions Claude Code prennent toute la largeur de la carte : leurs noms sont moins coupés\n• Après une mise à jour, juste un bandeau court avec un lien vers les notes de patch",
-        "en": "• Each account's quota on its card (5h and weekly), from Claude Desktop's latest reading\n• Claude Code sessions use the full width of the card: their names are cut off less\n• After an update, just a short banner with a link to the patch notes",
-        "es": "• Cuota de cada cuenta en su tarjeta (5 h y semanal), según la última lectura de Claude Desktop\n• Las sesiones de Claude Code ocupan todo el ancho de la tarjeta: sus nombres se cortan menos\n• Tras una actualización, solo un aviso corto con un enlace a las notas de versión",
-        "de": "• Kontingent jedes Kontos auf seiner Karte (5 Std. und Woche), aus der letzten Messung von Claude Desktop\n• Claude-Code-Sitzungen nutzen die ganze Kartenbreite: ihre Namen werden seltener abgeschnitten\n• Nach einem Update nur ein kurzer Hinweis mit Link zu den Versionshinweisen",
-        "pt": "• Quota de cada conta no seu cartão (5 h e semanal), segundo a última leitura do Claude Desktop\n• As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n• Depois de uma atualização, só um aviso curto com uma ligação para as notas de versão",
-        "pt-BR": "• Cota de cada conta no cartão dela (5 h e semanal), pela última leitura do Claude Desktop\n• As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n• Depois de uma atualização, só um aviso curto com um link para as notas de versão",
-        "it": "• Quota di ogni account sulla sua scheda (5 h e settimanale), dall'ultima rilevazione di Claude Desktop\n• Le sessioni di Claude Code occupano tutta la larghezza della scheda: i nomi vengono tagliati meno\n• Dopo un aggiornamento, solo un breve avviso con un link alle note di rilascio",
-        "nl": "• Quotum van elk account op zijn kaart (5 u en week), volgens de laatste meting van Claude Desktop\n• Claude Code-sessies gebruiken de hele breedte van de kaart: namen worden minder afgekapt\n• Na een update alleen een korte melding met een link naar de release-opmerkingen"
+        "fr": "• Bouton terminal sur chaque compte : Claude Code s'ouvre sur ce compte, dans le dossier choisi, sans changer de compte dans Claude Desktop\n• La connexion de chaque compte est gardée : une seule connexion par compte\n• Notifications au nom de Claude Switch, avec un bouton Ouvrir et rangées par compte\n• La notification dit combien de temps Claude a travaillé\n• Pas de notification si la fenêtre de la session est déjà devant toi",
+        "en": "• Terminal button on each account: Claude Code opens on that account, in the folder you choose, without switching accounts in Claude Desktop\n• Each account's login is kept: sign in only once per account\n• Notifications in the name of Claude Switch, with an Open button and grouped by account\n• The notification says how long Claude worked\n• No notification if the session's window is already in front of you",
+        "es": "• Botón de terminal en cada cuenta: Claude Code se abre con esa cuenta, en la carpeta elegida, sin cambiar de cuenta en Claude Desktop\n• Se guarda la sesión de cada cuenta: solo hay que iniciar sesión una vez por cuenta\n• Notificaciones a nombre de Claude Switch, con un botón Abrir y agrupadas por cuenta\n• La notificación indica cuánto tiempo trabajó Claude\n• Sin notificación si la ventana de la sesión ya está delante",
+        "de": "• Terminal-Schaltfläche auf jedem Konto: Claude Code öffnet sich mit diesem Konto im gewählten Ordner, ohne das Konto in Claude Desktop zu wechseln\n• Die Anmeldung jedes Kontos bleibt erhalten: nur einmal pro Konto anmelden\n• Benachrichtigungen im Namen von Claude Switch, mit Öffnen-Schaltfläche und nach Konto gruppiert\n• Die Benachrichtigung zeigt, wie lange Claude gearbeitet hat\n• Keine Benachrichtigung, wenn das Fenster der Sitzung schon vorne ist",
+        "pt": "• Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem mudar de conta no Claude Desktop\n• A sessão de cada conta fica guardada: só é preciso iniciar sessão uma vez por conta\n• Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n• A notificação diz quanto tempo o Claude trabalhou\n• Sem notificação se a janela da sessão já estiver à tua frente",
+        "pt-BR": "• Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem trocar de conta no Claude Desktop\n• O login de cada conta fica salvo: só é preciso entrar uma vez por conta\n• Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n• A notificação diz quanto tempo o Claude trabalhou\n• Sem notificação se a janela da sessão já estiver na sua frente",
+        "it": "• Pulsante terminale su ogni account: Claude Code si apre con quell'account, nella cartella scelta, senza cambiare account in Claude Desktop\n• L'accesso di ogni account resta salvato: basta accedere una volta per account\n• Notifiche a nome di Claude Switch, con un pulsante Apri e raggruppate per account\n• La notifica dice per quanto tempo Claude ha lavorato\n• Nessuna notifica se la finestra della sessione è già davanti a te",
+        "nl": "• Terminalknop op elk account: Claude Code opent met dat account, in de gekozen map, zonder van account te wisselen in Claude Desktop\n• De aanmelding van elk account blijft bewaard: één keer aanmelden per account\n• Meldingen op naam van Claude Switch, met een knop Openen en gegroepeerd per account\n• De melding zegt hoe lang Claude heeft gewerkt\n• Geen melding als het venster van de sessie al voor je staat"
     },
     "history": [
+        {
+            "version": "1.13.0",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Bouton terminal sur chaque compte : Claude Code s'ouvre sur ce compte, dans le dossier choisi, sans changer de compte dans Claude Desktop\n[new] La connexion de chaque compte est gardée : une seule connexion par compte\n[better] Notifications au nom de Claude Switch, avec un bouton Ouvrir et rangées par compte\n[better] La notification dit combien de temps Claude a travaillé\n[better] Pas de notification si la fenêtre de la session est déjà devant toi",
+                "en": "[new] Terminal button on each account: Claude Code opens on that account, in the folder you choose, without switching accounts in Claude Desktop\n[new] Each account's login is kept: sign in only once per account\n[better] Notifications in the name of Claude Switch, with an Open button and grouped by account\n[better] The notification says how long Claude worked\n[better] No notification if the session's window is already in front of you",
+                "es": "[new] Botón de terminal en cada cuenta: Claude Code se abre con esa cuenta, en la carpeta elegida, sin cambiar de cuenta en Claude Desktop\n[new] Se guarda la sesión de cada cuenta: solo hay que iniciar sesión una vez por cuenta\n[better] Notificaciones a nombre de Claude Switch, con un botón Abrir y agrupadas por cuenta\n[better] La notificación indica cuánto tiempo trabajó Claude\n[better] Sin notificación si la ventana de la sesión ya está delante",
+                "de": "[new] Terminal-Schaltfläche auf jedem Konto: Claude Code öffnet sich mit diesem Konto im gewählten Ordner, ohne das Konto in Claude Desktop zu wechseln\n[new] Die Anmeldung jedes Kontos bleibt erhalten: nur einmal pro Konto anmelden\n[better] Benachrichtigungen im Namen von Claude Switch, mit Öffnen-Schaltfläche und nach Konto gruppiert\n[better] Die Benachrichtigung zeigt, wie lange Claude gearbeitet hat\n[better] Keine Benachrichtigung, wenn das Fenster der Sitzung schon vorne ist",
+                "pt": "[new] Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem mudar de conta no Claude Desktop\n[new] A sessão de cada conta fica guardada: só é preciso iniciar sessão uma vez por conta\n[better] Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n[better] A notificação diz quanto tempo o Claude trabalhou\n[better] Sem notificação se a janela da sessão já estiver à tua frente",
+                "pt-BR": "[new] Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem trocar de conta no Claude Desktop\n[new] O login de cada conta fica salvo: só é preciso entrar uma vez por conta\n[better] Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n[better] A notificação diz quanto tempo o Claude trabalhou\n[better] Sem notificação se a janela da sessão já estiver na sua frente",
+                "it": "[new] Pulsante terminale su ogni account: Claude Code si apre con quell'account, nella cartella scelta, senza cambiare account in Claude Desktop\n[new] L'accesso di ogni account resta salvato: basta accedere una volta per account\n[better] Notifiche a nome di Claude Switch, con un pulsante Apri e raggruppate per account\n[better] La notifica dice per quanto tempo Claude ha lavorato\n[better] Nessuna notifica se la finestra della sessione è già davanti a te",
+                "nl": "[new] Terminalknop op elk account: Claude Code opent met dat account, in de gekozen map, zonder van account te wisselen in Claude Desktop\n[new] De aanmelding van elk account blijft bewaard: één keer aanmelden per account\n[better] Meldingen op naam van Claude Switch, met een knop Openen en gegroepeerd per account\n[better] De melding zegt hoe lang Claude heeft gewerkt\n[better] Geen melding als het venster van de sessie al voor je staat"
+            }
+        },
         {
             "version": "1.12.0",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[new] Cota de cada conta no cartão dela (5 h e semanal), pela última leitura do Claude Desktop\n[better] As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n[better] Depois de uma atualização, só um aviso curto com um link para as notas de versão",
                 "it": "[new] Quota di ogni account sulla sua scheda (5 h e settimanale), dall'ultima rilevazione di Claude Desktop\n[better] Le sessioni di Claude Code occupano tutta la larghezza della scheda: i nomi vengono tagliati meno\n[better] Dopo un aggiornamento, solo un breve avviso con un link alle note di rilascio",
                 "nl": "[new] Quotum van elk account op zijn kaart (5 u en week), volgens de laatste meting van Claude Desktop\n[better] Claude Code-sessies gebruiken de hele breedte van de kaart: namen worden minder afgekapt\n[better] Na een update alleen een korte melding met een link naar de release-opmerkingen"
-            }
+            },
+            "ref": "869f439acf3f593ef0a975ac8046af9955681709"
         },
         {
             "version": "1.11.0",

@@ -8,7 +8,7 @@
 #  ClaudeSwitch.ps1 -Tray           -> icone pres de l'horloge (menu des comptes)
 #  . ClaudeSwitch.ps1 -LoadOnly     -> charge les fonctions sans rien lancer (tests)
 # =====================================================================
-param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly)
+param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly, [string]$Focus)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
@@ -1178,32 +1178,61 @@ function Get-CardSessions($sess) {
 # une reponse. $prev = etats du passage precedent (cle de session -> etat), $null au premier passage :
 # on note seulement ce qui est deja la. Pas pour l'onglet Code de l'app Claude (elle previent deja).
 # S'il y en a plusieurs, la derniere (une notification remplace la precedente).
-function Get-SessionAlert($prev, $all) {
-    $seen = @{}; $alert = $null
+# $prevBusy (cle -> debut du travail) donne la duree : "a fini apres 12 min".
+function Get-SessionAlert($prev, $all, $prevBusy = @{}) {
+    $seen = @{}; $busy = @{}; $alert = $null
+    if (-not $prevBusy) { $prevBusy = @{} }
     foreach ($a in @($script:State.accounts)) {
         foreach ($s in @($all[$a.id] | Where-Object { $_ })) {
             $seen[$s.Key] = $s.Status
+            # Debut du travail : quand la session est passee "en cours" (garde tant qu'elle y reste)
+            if ($s.Status -eq 'busy') { $busy[$s.Key] = $(if ($prevBusy[$s.Key]) { $prevBusy[$s.Key] } elseif ($s.Since) { $s.Since } else { Get-Date }) }
             if ($null -eq $prev -or $s.Desktop) { continue }
             $p = $prev[$s.Key]
-            $text = $null
+            $text = $null; $dur = $null
             if ($s.Status -eq 'waiting' -and $p -ne 'waiting') { $text = T 'notif.waiting' $s.Name }
-            elseif ($p -eq 'busy' -and $s.Status -in 'done', 'open') { $text = T 'notif.done' $s.Name }
-            if ($text) { $alert = [pscustomobject]@{ Account = $a; Session = $s; Text = $text } }
+            elseif ($p -eq 'busy' -and $s.Status -in 'done', 'open') {
+                $text = T 'notif.done' $s.Name
+                if ($prevBusy[$s.Key]) { $end = $(if ($s.Since) { $s.Since } else { Get-Date }); if ($end -gt $prevBusy[$s.Key]) { $dur = $end - $prevBusy[$s.Key] } }
+            }
+            if ($text) { $alert = [pscustomobject]@{ Account = $a; Session = $s; Text = $text; Duration = $dur } }
         }
     }
-    return [pscustomobject]@{ Seen = $seen; Alert = $alert }
+    return [pscustomobject]@{ Seen = $seen; Busy = $busy; Alert = $alert }
 }
 
 # Ramene devant la fenetre ou tourne une session : on remonte claude -> shell -> terminal jusqu'au
 # premier processus qui a une fenetre (Windows Terminal : la fenetre, pas l'onglet precis).
-function Show-SessionWindow([int]$procId) {
+function Initialize-FocusApi {
     if (-not ('CS.Focus' -as [type])) {
         Add-Type -Name Focus -Namespace CS -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 '@
     }
+}
+function Show-SessionWindow([int]$procId) {
+    Initialize-FocusApi
+    $h = Find-SessionWindow $procId
+    if ($h -eq [IntPtr]::Zero) { return $false }
+    if ([CS.Focus]::IsIconic($h)) { [void][CS.Focus]::ShowWindowAsync($h, 9) }
+    return [CS.Focus]::SetForegroundWindow($h)
+}
+# La session est-elle sous les yeux ? (sa fenetre est au premier plan et aucune autre session n'y tourne :
+# dans Windows Terminal, plusieurs onglets partagent une fenetre et on ne sait pas lequel est affiche)
+function Test-SessionInFront($s, $all) {
+    Initialize-FocusApi
+    $fg = [CS.Focus]::GetForegroundWindow()
+    $h = Find-SessionWindow $s.Pid
+    if ($h -eq [IntPtr]::Zero -or $h -ne $fg) { return $false }
+    foreach ($list in @($all.Values)) {
+        foreach ($o in @($list | Where-Object { $_ -and $_.Pid -ne $s.Pid -and -not $_.Desktop })) { if ((Find-SessionWindow $o.Pid) -eq $h) { return $false } }
+    }
+    return $true
+}
+function Find-SessionWindow([int]$procId) {
     $h = [IntPtr]::Zero
     $id = $procId
     for ($i = 0; $i -lt 8 -and $id -gt 4; $i++) {
@@ -1218,9 +1247,114 @@ function Show-SessionWindow([int]$procId) {
         $wt = @(Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero })
         if ($wt.Count -eq 1) { $h = $wt[0].MainWindowHandle }
     }
-    if ($h -eq [IntPtr]::Zero) { return $false }
-    if ([CS.Focus]::IsIconic($h)) { [void][CS.Focus]::ShowWindowAsync($h, 9) }
-    return [CS.Focus]::SetForegroundWindow($h)
+    return $h
+}
+
+# --- Notifications Windows (Claude Code a fini / attend ta reponse) ---
+# Vraie notification Windows au nom de Claude Switch (son icone, un bouton Ouvrir, regroupees par compte
+# dans le centre de notifications). Le clic passe par l'adresse claudeswitch:focus/<pid> : Windows relance
+# Claude Switch avec -Focus, qui ramene la fenetre de la session puis s'arrete. Seule la copie installee
+# s'enregistre (nom, icone, adresse) ; ailleurs, ou si Windows refuse, ancienne bulle de l'icone.
+$ToastAppId = 'ClaudeSwitch.App'
+function Register-Notifications {
+    $cls = 'HKCU:\Software\Classes'
+    $k = "$cls\AppUserModelId\$ToastAppId"
+    New-Item -Path $k -Force | Out-Null
+    Set-ItemProperty $k -Name DisplayName -Value 'Claude Switch'
+    Set-ItemProperty $k -Name IconUri -Value (Join-Path $AppDir 'ClaudeSwitch.png')
+    $p = "$cls\claudeswitch"
+    New-Item -Path "$p\shell\open\command" -Force | Out-Null
+    Set-ItemProperty $p -Name '(default)' -Value 'URL:Claude Switch'
+    Set-ItemProperty $p -Name 'URL Protocol' -Value ''
+    Set-ItemProperty "$p\shell\open\command" -Name '(default)' -Value "`"$PsExe`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" -Focus `"%1`""
+}
+function Format-Duration([TimeSpan]$d) {
+    $m = [int][Math]::Round($d.TotalMinutes)
+    if ($m -lt 1) { return T 'notif.lessmin' }
+    if ($m -lt 60) { return T 'unit.min' $m }
+    return T 'unit.hmin' ([int][Math]::Floor($m / 60)) ('{0:00}' -f ($m % 60))
+}
+function New-ToastXml($alert) {
+    $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
+    $go = "claudeswitch:focus/$([int]$alert.Session.Pid)"
+    $sub = @()
+    if ($alert.Duration) { $sub += T 'notif.took' (Format-Duration $alert.Duration) }
+    if ($alert.Session.Cwd) { $sub += $alert.Session.Cwd }
+    $x = '<toast launch="' + (& $e $go) + '" activationType="protocol">'
+    $x += '<header id="' + (& $e $alert.Account.id) + '" title="' + (& $e $alert.Account.name) + '" arguments="claudeswitch:open" activationType="protocol"/>'
+    $x += '<visual><binding template="ToastGeneric"><text>' + (& $e $alert.Text) + '</text>'
+    if ($sub.Count) { $x += '<text>' + (& $e ($sub -join ' · ')) + '</text>' }
+    $x += '</binding></visual><actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
+    return $x
+}
+function Show-CodeToast($alert) {
+    [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+    $doc = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $doc.LoadXml((New-ToastXml $alert))
+    $t = New-Object Windows.UI.Notifications.ToastNotification $doc
+    $t.Group = [string]$alert.Account.id
+    [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($ToastAppId).Show($t)
+}
+
+# --- Terminal Claude Code par compte ---
+# Ouvre Claude Code dans un terminal sur le dossier Claude Code d'un compte (CLAUDE_CONFIG_DIR propre a
+# ce terminal) : sans basculer Claude Desktop, et a cote d'autres terminaux sur d'autres comptes.
+# La connexion est gardee par Claude Code dans ce dossier : une seule fois par compte.
+function Find-ClaudeCli {
+    $c = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c) { return $c.Source }
+    $native = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+    if (Test-Path $native) { return $native }
+    # Celui fourni avec Claude Desktop (le plus recent)
+    $best = $null; $bestV = $null
+    foreach ($f in @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Claude-Data\*\claude-code\*\*\claude.exe') -ErrorAction SilentlyContinue)) {
+        $v = $null; if (-not [version]::TryParse($f.Directory.Parent.Name, [ref]$v)) { continue }
+        if (-not $bestV -or $v -gt $bestV) { $best = $f.FullName; $bestV = $v }
+    }
+    return $best
+}
+function New-TerminalScript($acc, [string]$dir, [string]$cli) {
+    $q = { param($t) "'" + ([string]$t -replace "'", "''") + "'" }
+    $l = @("`$Host.UI.RawUI.WindowTitle = $(& $q ('Claude Code · ' + $acc.name))")
+    if ($acc.codeDir) { $l += "`$env:CLAUDE_CONFIG_DIR = $(& $q $acc.codeDir)" } else { $l += "Remove-Item Env:\CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue" }
+    $l += "Set-Location -LiteralPath $(& $q $dir)"
+    $hint = $(if ($acc.email) { T 'term.hint.email' $acc.name $acc.email } else { T 'term.hint' $acc.name })
+    $l += "Write-Host $(& $q $hint) -ForegroundColor DarkGray"
+    $l += "& $(& $q $cli)"
+    return ($l -join "`r`n") + "`r`n"
+}
+function Start-AccountTerminal($acc, [string]$dir) {
+    $cli = Find-ClaudeCli
+    if (-not $cli) { throw (T 'term.nocli') }
+    if (-not (Test-Path -LiteralPath $dir)) { throw (T 'term.nodir' $dir) }
+    if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
+    $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
+    $launcher = Join-Path $tdir "$($acc.id).ps1"
+    [IO.File]::WriteAllText($launcher,(New-TerminalScript $acc $dir $cli), (New-Object Text.UTF8Encoding($true)))
+    $psArgs = "-NoExit -NoLogo -ExecutionPolicy Bypass -File `"$launcher`""
+    $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
+    if ($wt) {
+        # Windows Terminal : ";" separe ses commandes, on n'en laisse aucun
+        $title = ('Claude Code - ' + $acc.name) -replace '[;"]', ' '
+        Start-Process $wt.Source -ArgumentList "-w new --title `"$title`" -d `"$dir`" `"$PsExe`" $psArgs"
+    } else {
+        Start-Process $PsExe -ArgumentList $psArgs -WorkingDirectory $dir
+    }
+    Write-Log "Terminal Claude Code : $($acc.name) dans $dir"
+}
+# Derniers dossiers ouverts dans un terminal pour ce compte (le plus recent d'abord, 5 au plus)
+function Add-TerminalDir($acc, [string]$dir) {
+    $list = @($dir) + @(@($acc.termDirs) | Where-Object { $_ -and $_ -ne $dir }) | Select-Object -First 5
+    $acc | Add-Member -NotePropertyName termDirs -NotePropertyValue @($list) -Force
+}
+
+# Clic sur une notification : ramener la fenetre de la session, puis s'arreter
+if ($Focus) {
+    if ($Focus -match 'focus/(\d+)') {
+        try { [void](Show-SessionWindow ([int]$Matches[1])) } catch { Write-Log "Fenetre de la session : $_" }
+        exit
+    }
 }
 
 if ($LoadOnly) { return }
@@ -1486,15 +1620,28 @@ namespace ClaudeSwitchUi {
     $script:SessPrev = $null
     $script:TraySess = @{}
     $script:NotifPid = 0
+    $script:SessBusy = @{}
+    # Vraie notification Windows : seulement depuis la copie installee (l'adresse du clic pointe vers elle)
+    $script:Toasts = $false
+    if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
+        try { Register-Notifications; $script:Toasts = $true } catch { Write-Log "Notifications Windows : $_" }
+    }
     function Update-CodeWatch {
         $all = Get-AllCodeSessions
         $script:TraySess = $all
-        $r = Get-SessionAlert $script:SessPrev $all
+        $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
         $script:SessPrev = $r.Seen
-        if ($r.Alert -and (Get-Setting 'notifyCode' $true)) {
-            $script:NotifPid = $r.Alert.Session.Pid
-            $ni.ShowBalloonTip(6000, $r.Alert.Account.name, $r.Alert.Text, 'Info')
+        $script:SessBusy = $r.Busy
+        if (-not $r.Alert -or -not (Get-Setting 'notifyCode' $true)) { return }
+        # Deja sous tes yeux : pas la peine de te prevenir
+        try { if (Test-SessionInFront $r.Alert.Session $all) { return } } catch {}
+        $script:NotifPid = $r.Alert.Session.Pid
+        if ($script:Toasts) {
+            try { Show-CodeToast $r.Alert; return } catch { Write-Log "Notification Windows : $_" ; $script:Toasts = $false }
         }
+        $txt = $r.Alert.Text
+        if ($r.Alert.Duration) { $txt += "`n" + (T 'notif.took' (Format-Duration $r.Alert.Duration)) }
+        $ni.ShowBalloonTip(6000, $r.Alert.Account.name, $txt, 'Info')
     }
     $ni.Add_BalloonTipClicked({ if ($script:NotifPid) { try { [void](Show-SessionWindow $script:NotifPid) } catch { Write-Log "Fenetre de la session : $_" } } })
 
@@ -2493,7 +2640,19 @@ function New-Card($acc) {
     foreach ($mi in $mEdit, $mUp, $mDel) { $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi) }
     $more.ContextMenu = $menu
     $more.Add_Click({ param($s, $e) $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true; $e.Handled = $true })
-    [Windows.Controls.Grid]::SetColumn($more, 3); [void]$g.Children.Add($more)
+
+    # Terminal Claude Code sur ce compte (sans basculer Claude Desktop)
+    $term = New-Object Windows.Controls.Button
+    $term.Style = $Window.FindResource('IconBtn'); $term.Content = [string][char]0xE756; $term.Margin = '6,0,0,0'
+    $term.ToolTip = T 'card.terminal'; $term.Tag = $acc.id
+    $term.Add_Click({ param($s, $e)
+        $e.Handled = $true
+        $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag)
+        $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
+    })
+    $btns = New-Object Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.VerticalAlignment = 'Center'
+    [void]$btns.Children.Add($term); [void]$btns.Children.Add($more)
+    [Windows.Controls.Grid]::SetColumn($btns, 3); [void]$g.Children.Add($btns)
 
     $card.Child = $g
     $card.Add_MouseLeftButtonUp({ param($s, $e)
@@ -2527,6 +2686,47 @@ function Move-AccountUp([string]$id) {
     if ($i -gt 0) { $tmp = $list[$i - 1]; $list[$i - 1] = $list[$i]; $list[$i] = $tmp }
     $script:State.accounts = @($list)
     Save-State; Render-Accounts
+}
+
+# Terminal Claude Code d'un compte : $dir vide = choisir le dossier
+function Open-AccountTerminal([string]$id, [string]$dir) {
+    [void](Sync-State)
+    $acc = Get-Acc $id
+    if (-not $acc) { Render-Accounts; return }
+    if (-not $dir) {
+        Add-Type -AssemblyName System.Windows.Forms
+        $dlg = New-Object Windows.Forms.FolderBrowserDialog
+        $dlg.Description = T 'term.pick' $acc.name
+        $dlg.ShowNewFolderButton = $true
+        $last = @(@($acc.termDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })[0]
+        $dlg.SelectedPath = $(if ($last) { $last } else { Join-Path $env:USERPROFILE 'Downloads' })
+        if ($dlg.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { return }
+        $dir = $dlg.SelectedPath
+    }
+    try {
+        Start-AccountTerminal $acc $dir
+        Add-TerminalDir $acc $dir
+        Save-State
+    } catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+}
+# Menu du bouton terminal d'une carte : derniers dossiers, puis "Autre dossier..."
+function New-TerminalMenu($acc) {
+    $menu = New-Object Windows.Controls.ContextMenu
+    $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    $items = @()
+    foreach ($d in @(@($acc.termDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) {
+        $hd = New-Object Windows.Controls.TextBlock; $hd.Text = $d   # TextBlock : un "_" du chemin reste un "_"
+        $items += , @($hd, $d)
+    }
+    $other = New-Object Windows.Controls.TextBlock; $other.Text = $(if ($items.Count) { T 'term.other' } else { T 'term.choose' })
+    $items += , @($other, '')
+    foreach ($it in $items) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $it[0]; $mi.Tag = "$($acc.id)|$($it[1])"
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Add_Click({ param($s, $e) $p = ([string]$s.Tag).Split([char]'|', 2); Open-AccountTerminal $p[0] $p[1] })
+        [void]$menu.Items.Add($mi)
+    }
+    return $menu
 }
 
 function Confirm-Remove($acc) {
