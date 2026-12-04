@@ -273,6 +273,40 @@
       </Setter>
     </Style>
 
+    <Style x:Key="SliderPart" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"/>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="IsMoveToPointEnabled" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Grid Background="Transparent">
+              <Border Height="4" CornerRadius="2" Background="{StaticResource Line}" VerticalAlignment="Center"/>
+              <Track x:Name="PART_Track">
+                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SliderPart}" Background="{StaticResource Accent}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SliderPart}" Background="Transparent" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Cursor="Hand">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb"><Ellipse Width="15" Height="15" Fill="{StaticResource Accent}" Stroke="#1A1622" StrokeThickness="2"/></ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Section" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Accent}"/>
       <Setter Property="FontSize" Value="11"/>
@@ -575,7 +609,7 @@
           <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,2,10,0"/>
           <TextBlock Text="@@style.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
         </StackPanel>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="StyleScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel>
             <TextBlock Text="@@style.companion@@" Style="{StaticResource Section}"/>
             <TextBlock Text="@@style.companion.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
@@ -588,15 +622,47 @@
             <WrapPanel x:Name="StyleList"/>
             <TextBlock Text="@@style.glow@@" Style="{StaticResource Section}"/>
             <WrapPanel x:Name="GlowList"/>
-            <TextBlock Text="@@style.dock@@" Style="{StaticResource Section}"/>
-            <TextBlock Text="@@style.dock.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
-            <WrapPanel x:Name="DockList"/>
             <TextBlock Text="@@style.theme@@" Style="{StaticResource Section}"/>
             <TextBlock Text="@@style.theme.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
             <WrapPanel x:Name="ThemeList"/>
             <TextBlock Text="@@style.back@@" Style="{StaticResource Section}"/>
             <TextBlock Text="@@style.back.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
-            <WrapPanel x:Name="BackList" Margin="0,0,0,8"/>
+            <WrapPanel x:Name="BackList"/>
+            <Border x:Name="GradPanel" Background="{StaticResource Surface}" CornerRadius="12" Padding="12,10,12,4" Margin="0,4,0,8" Visibility="Collapsed">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="54"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <TextBlock Text="@@style.grad.from@@" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0"/>
+                <WrapPanel x:Name="GradFrom" Grid.Column="1"/>
+                <TextBlock Text="@@style.grad.to@@" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0"/>
+                <WrapPanel x:Name="GradTo" Grid.Row="1" Grid.Column="1"/>
+              </Grid>
+            </Border>
+            <Border x:Name="ImgPanel" Background="{StaticResource Surface}" CornerRadius="12" Padding="12,8,12,8" Margin="0,4,0,8" Visibility="Collapsed">
+              <StackPanel>
+                <Grid Margin="0,2">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="@@style.img.veil@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                  <Slider x:Name="ImgVeil" Grid.Column="1" Minimum="0" Maximum="95"/>
+                </Grid>
+                <Grid Margin="0,2">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="@@style.img.zoom@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                  <Slider x:Name="ImgZoom" Grid.Column="1" Minimum="100" Maximum="300"/>
+                </Grid>
+                <Grid Margin="0,2">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="@@style.img.x@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                  <Slider x:Name="ImgX" Grid.Column="1" Minimum="0" Maximum="100"/>
+                </Grid>
+                <Grid Margin="0,2">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="@@style.img.y@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                  <Slider x:Name="ImgY" Grid.Column="1" Minimum="0" Maximum="100"/>
+                </Grid>
+                <Button x:Name="BtnBackImg" Style="{StaticResource GhostBtn}" HorizontalAlignment="Left" Padding="12,5" FontSize="12" Margin="0,6,0,2" Content="@@style.img.change@@"/>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </Grid>

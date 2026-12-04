@@ -455,7 +455,7 @@ try {
     Check 'compagnon : la fenetre se construit' ((Throws { $script:cmp0 = New-Companion }) -eq '') (Throws { [void](New-Companion) })
     $cmp = $script:Comp
     Update-Companion
-    Check 'compagnon : couleur du compte actif, pastille et humeur "reflechit" quand une session travaille' ($cmp.Shell.Stroke.Color.ToString() -eq '#FFFF8CC8' -and $cmp.Dot.Visibility -eq 'Visible' -and $cmp.Mood -eq 'busy' -and $cmp.Spinner.Visibility -eq 'Visible')
+    Check 'compagnon : couleur du compte actif, pastille et humeur "reflechit" quand une session travaille' ($cmp.BaseColor -eq '#FF8CC8' -and $cmp.Shell.Stroke.Color -eq (Get-MixColor '#FF8CC8' '#1A1622' 0.5) -and $cmp.Dot.Visibility -eq 'Visible' -and $cmp.Mood -eq 'busy' -and $cmp.Spinner.Visibility -eq 'Visible')
     $lay = Get-CompFanLayout 6 -1e9 1e9
     $ys = @($lay.Points | ForEach-Object { [int]$_.Y }); $xs = @($lay.Points | ForEach-Object { $_.X })
     Check 'compagnon : eventail en arc, bulles distinctes, tournees vers l''interieur (range a droite)' ((@($ys | Sort-Object -Unique).Count -eq 6) -and -not @($xs | Where-Object { $_ -ge $cmp.BX }).Count -and (($ys -join ',') -eq ((@($ys | Sort-Object)) -join ',')))
@@ -470,8 +470,24 @@ try {
     Set-CompSide 'top'
     Check 'compagnon : range en haut, l''eventail part vers le bas' (-not @((Get-CompFanLayout 4 -1e9 1e9).Points | Where-Object { $_.Y -le $cmp.BY }).Count)
     Set-CompSide 'left'
-    $script:State.settings | Add-Member -Force companionGlow 'off'; Set-CompColor $cmp '#8CEBD7'
-    Check 'compagnon : halo "aucun"' ($cmp.Glow.Visibility -eq 'Collapsed')
+    $script:State.settings | Add-Member -Force companionHalo $false; Set-CompColor $cmp '#8CEBD7'
+    Check 'compagnon : halo eteint' ($cmp.Glow.Visibility -eq 'Collapsed')
+    $script:State.settings.PSObject.Properties.Remove('companionHalo')
+    Check 'compagnon : corps de la couleur du compte' ($cmp.Shell.Fill -is [Windows.Media.RadialGradientBrush] -and $cmp.Shell.Fill.GradientStops[1].Color -eq (Get-MixColor '#8CEBD7' '#FFFFFF' 0.12))
+    $wa0 = @{ L = 0.0; T = 0.0; R = 1920.0; B = 1040.0 }
+    Check 'compagnon : pose au milieu de l''ecran = reste libre' ((Get-CompSnapTarget 900 500 $wa0).Dock -eq 'free')
+    $tg = Get-CompSnapTarget 1860 500 $wa0
+    Check 'compagnon : pres du bord droit = aimante a droite' ($tg.Dock -eq 'right' -and $tg.TX -eq 1880 -and $tg.TY -eq 500)
+    Check 'compagnon : pres du bas = aimante en bas' ((Get-CompSnapTarget 700 990 $wa0).Dock -eq 'bottom')
+    Set-CompMood 'dizzy'
+    Check 'compagnon : tete qui tourne (yeux en spirale)' ($cmp.DizzyEyes.Visibility -eq 'Visible' -and $cmp.EyeL.Visibility -ne 'Visible')
+    Set-CompMood 'idle'
+    Show-CompMenu
+    Check 'compagnon : clic droit = petit menu a 3 choix' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 3)
+    Hide-CompMenu
+    $pw = New-TrayPanel
+    Check 'panneau de l''icone : une ligne par compte + 3 actions' (@($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] }).Count -ge (@($script:State.accounts).Count + 3))
+    $pw.Close()
     $script:State.settings | Add-Member -Force companionGlow 'rainbow'; Set-CompColor $cmp '#8CEBD7'
     Check 'compagnon : halo arc-en-ciel' ($cmp.Glow.Visibility -eq 'Visible' -and $cmp.Glow.Fill -is [Windows.Media.SolidColorBrush])
     $script:State.settings.PSObject.Properties.Remove('companionGlow'); Set-CompColor $cmp '#8CEBD7'
@@ -484,9 +500,11 @@ try {
     Check 'compagnon : bulle du compte avec anneau de quota et pastille d''etat' (@($it.Children | Where-Object { $_ -is [Windows.Controls.Canvas] }).Count -eq 1 -and @($it.Children | Where-Object { $_ -is [Windows.Controls.Grid] }).Count -eq 1)
     foreach ($st in $CompStyles) { Set-CompStyle $cmp $st }
     Set-CompStyle $cmp 'robot'
-    Check 'compagnon : allure robot = tete carree + antenne, sans tete ronde' ($cmp.ShellBox.Visibility -eq 'Visible' -and $cmp.Antenna.Visibility -eq 'Visible' -and $cmp.Shell.Visibility -ne 'Visible')
+    Check 'compagnon : allure robot = tete carree + antenne' ($cmp.Shell.Data.ToString() -ne [Windows.Media.Geometry]::Parse($CompShapes.blob).ToString() -and $cmp.Antenna.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible')
+    Set-CompStyle $cmp 'pixel'
+    Check 'compagnon : allure pixel = yeux carres' ($cmp.EyeLS.Visibility -eq 'Visible' -and $cmp.EyeLO.Visibility -ne 'Visible')
     Set-CompStyle $cmp 'inconnue'
-    Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.Shell.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible')
+    Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.EyeLO.Visibility -eq 'Visible')
     Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)
     Close-CompFan
     Check 'compagnon : eventail referme' ($cmp.Fan.Children.Count -eq 0 -and $cmp.Card.Visibility -ne 'Visible')
