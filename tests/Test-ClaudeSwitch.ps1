@@ -497,6 +497,41 @@ try {
         [pscustomobject]@{ Name = 'w1'; Status = 'waiting'; Since = $t0.AddHours(-1) }, $null))
     Check 'carte : attend, puis termine (recent d''abord), puis en cours ; ouvertes cachees' ((($cs | ForEach-Object Name) -join ',') -eq 'w1,d2,d1,b1')
 
+    Write-Host 'Quota de chaque compte'
+    $qRoot = Join-Path $tmp 'quota'; $qLive = Join-Path $qRoot 'live'; $qCode = Join-Path $qRoot 'code'
+    New-Item -ItemType Directory -Force -Path $qLive, $qCode, (Join-Path $DeskStash 'qb2') | Out-Null
+    $qa = [pscustomobject]@{ id = 'qa1'; codeDir = $qCode }
+    $qb = [pscustomobject]@{ id = 'qb2'; codeDir = (Join-Path $qRoot 'vide') }
+    $keepAct = $script:State.desktopActive; $keepDir = $script:State.dataDir
+    $script:State.desktopActive = 'qa1'; $script:State.dataDir = $qLive
+    $nowQ = Get-Date; $msQ = { param($min) [DateTimeOffset]::new($nowQ.AddMinutes(-$min)).ToUnixTimeMilliseconds() }
+    $hist = { param($dir, $samples, $ver = 2) [IO.File]::WriteAllText((Join-Path $dir 'plan-usage-history.json'), (@{ version = $ver; samples = $samples } | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false))) }
+    & $hist $qLive @(@{ t = (& $msQ 30); org = 'aaaaaaaa-0000-0000-0000-000000000001'; u = @{ fh = 10; sd = 20 } }, @{ t = (& $msQ 10); org = 'bbbbbbbb-0000-0000-0000-000000000002'; u = @{ fh = 50; sd = 60 } })
+    Set-Content (Join-Path $qCode '.claude.json') '{ "numStartups": 3, "oauthAccount": { "emailAddress": "x@example.com", "organizationUuid": "aaaaaaaa-0000-0000-0000-000000000001" } }'
+    $qr = Get-AccountQuota $qa $nowQ
+    Check 'quota : releves de l''organisation du compte seulement' ($qr -and $qr.FiveHour -eq 10 -and $qr.Week -eq 20)
+    Remove-Item (Join-Path $qCode '.claude.json')
+    $qr = Get-AccountQuota $qa $nowQ
+    Check 'quota : organisation inconnue -> dernier releve' ($qr.FiveHour -eq 50 -and $qr.Week -eq 60)
+    & $hist (Join-Path $DeskStash 'qb2') @(@{ t = (& $msQ 360); org = 'o'; u = @{ fh = 80; sd = 91.6 } })
+    $qr = Get-AccountQuota $qb $nowQ
+    Check 'quota : compte range (inactif) lu dans son dossier' ($qr -and $qr.Week -eq 92)
+    Check 'quota : releve de plus de 5 h -> plus de chiffre 5 h' ($null -eq $qr.FiveHour)
+    & $hist (Join-Path $DeskStash 'qb2') @(@{ t = (& $msQ (8 * 1440)); org = 'o'; u = @{ fh = 80; sd = 90 } })
+    Check 'quota : releve de plus de 7 jours -> rien' ($null -eq (Get-AccountQuota $qb $nowQ))
+    & $hist $qLive @(@{ t = (& $msQ 5); org = 'o'; u = @{ fh = 1; sd = 2 } }) 3
+    Check 'quota : format inconnu -> rien' ($null -eq (Get-AccountQuota $qa $nowQ))
+    & $hist $qLive @(@{ t = (& $msQ 5); org = 'o'; u = @{ fh = 1; sd = 2 } })
+    [void](Get-AccountQuota $qa $nowQ)
+    Set-Content (Join-Path $qLive 'plan-usage-history.json') '{ "version": 2, "samples": [ { "t": 1'
+    $qr = Get-AccountQuota $qa $nowQ
+    Check 'quota : fichier en cours d''ecriture -> derniere lecture gardee' ($qr.FiveHour -eq 1 -and $qr.Week -eq 2)
+    Remove-Item (Join-Path $qLive 'plan-usage-history.json')
+    Check 'quota : pas de fichier -> rien' ($null -eq (Get-AccountQuota $qa $nowQ))
+    Check 'quota : "il y a"' ((Format-Ago $nowQ.AddMinutes(-5) $nowQ) -eq (T 'unit.min' 5) -and (Format-Ago $nowQ.AddMinutes(-190) $nowQ) -eq (T 'unit.h' 3) -and (Format-Ago $nowQ.AddDays(-3) $nowQ) -eq (T 'unit.d' 3) -and (Format-Ago $nowQ $nowQ) -eq (T 'unit.min' 1))
+    $script:State.desktopActive = $keepAct; $script:State.dataDir = $keepDir
+    Remove-Item (Join-Path $DeskStash 'qb2'), $qRoot -Recurse -Force -ErrorAction SilentlyContinue
+
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
     Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))

@@ -1,11 +1,11 @@
 {
-    "version": "1.11.0",
+    "version": "1.12.0",
     "importance": "normal",
-    "notes": "• Notes de patch en liste, avec Nouveau, Amélioré ou Corrigé devant chaque changement\n• « Revenir à cette version » dans les notes de patch, si une mise à jour ne te plaît pas\n• Une seule fenêtre Claude Switch à la fois : la relancer ramène celle déjà ouverte\n• La fenêtre se déplace aussi en l'attrapant tout en haut\n• « terminal », « VS Code » ou « app Claude » n'est plus coupé sous les comptes",
+    "notes": "• Quota de chaque compte sur sa carte (5 h et semaine), d'après le dernier relevé de Claude Desktop\n• Les sessions Claude Code prennent toute la largeur de la carte : leurs noms sont moins coupés\n• Après une mise à jour, juste un bandeau court avec un lien vers les notes de patch",
     "sha256": {
-        "ClaudeSwitch.ps1": "474A5ADA386EEAAA531E0FE35655128F3F7A714ACEB2D414CA20B207C68397EF",
+        "ClaudeSwitch.ps1": "689BA5BBB71C1631890B2D0302E0B0421FEB3256E6255D287FB812B18F17CD8D",
         "ClaudeSwitch.xaml": "F4BB760A1424216265761F128A6927D1711FFF19AC70F7769FFCE8AD424776B0",
-        "ClaudeSwitch.lang.json": "81E803BD8EFFF9766C1820E31E642B0398E158681BCC3524741A854D8D0E60E6",
+        "ClaudeSwitch.lang.json": "BC9004EF936F83EBDB8635006F7749A5710EA714A7E327F8632EACC91AEBD01E",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "CF440088D33BF3EAF5337AB2D2AD33211D141386527A342A207C387072362FD6",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Notes de patch en liste, avec Nouveau, Amélioré ou Corrigé devant chaque changement\n• « Revenir à cette version » dans les notes de patch, si une mise à jour ne te plaît pas\n• Une seule fenêtre Claude Switch à la fois : la relancer ramène celle déjà ouverte\n• La fenêtre se déplace aussi en l'attrapant tout en haut\n• « terminal », « VS Code » ou « app Claude » n'est plus coupé sous les comptes",
-        "en": "• Patch notes as a list, with New, Improved or Fixed in front of each change\n• \"Go back to this version\" in the patch notes, if you don't like an update\n• Only one Claude Switch window at a time: opening it again brings back the open one\n• The window can also be dragged from its very top\n• \"terminal\", \"VS Code\" or \"Claude app\" is no longer cut off under the accounts",
-        "es": "• Notas de versión en lista, con Nuevo, Mejorado o Corregido delante de cada cambio\n• «Volver a esta versión» en las notas de versión, si una actualización no te gusta\n• Una sola ventana de Claude Switch a la vez: abrirla otra vez trae la que ya está abierta\n• La ventana también se mueve agarrándola por arriba del todo\n• «terminal», «VS Code» o «app Claude» ya no aparece cortado bajo las cuentas",
-        "de": "• Versionshinweise als Liste, mit Neu, Verbessert oder Behoben vor jeder Änderung\n• „Zu dieser Version zurück“ in den Versionshinweisen, falls dir ein Update nicht gefällt\n• Nur noch ein Claude-Switch-Fenster: erneutes Öffnen holt das offene nach vorne\n• Das Fenster lässt sich auch ganz oben greifen und verschieben\n• „Terminal“, „VS Code“ oder „Claude-App“ wird unter den Konten nicht mehr abgeschnitten",
-        "pt": "• Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada alteração\n• «Voltar a esta versão» nas notas de versão, se uma atualização não te agradar\n• Uma só janela do Claude Switch de cada vez: abri-la de novo traz a que já está aberta\n• A janela também se move ao agarrá-la mesmo no topo\n• «terminal», «VS Code» ou «app Claude» já não aparece cortado por baixo das contas",
-        "pt-BR": "• Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada mudança\n• \"Voltar para esta versão\" nas notas de versão, se uma atualização não te agradar\n• Só uma janela do Claude Switch por vez: abrir de novo traz a que já está aberta\n• A janela também pode ser arrastada pelo topo\n• \"terminal\", \"VS Code\" ou \"app Claude\" não aparece mais cortado embaixo das contas",
-        "it": "• Note di rilascio in elenco, con Nuovo, Migliorato o Corretto davanti a ogni modifica\n• «Torna a questa versione» nelle note di rilascio, se un aggiornamento non ti piace\n• Una sola finestra di Claude Switch alla volta: riaprirla riporta quella già aperta\n• La finestra si sposta anche afferrandola proprio in alto\n• «terminale», «VS Code» o «app Claude» non è più tagliato sotto gli account",
-        "nl": "• Release-opmerkingen als lijst, met Nieuw, Verbeterd of Opgelost voor elke wijziging\n• ‘Terug naar deze versie’ in de release-opmerkingen, als een update je niet bevalt\n• Maar één Claude Switch-venster tegelijk: opnieuw openen haalt het open venster naar voren\n• Het venster is ook helemaal bovenaan te verslepen\n• ‘terminal’, ‘VS Code’ of ‘Claude-app’ wordt onder de accounts niet meer afgekapt"
+        "fr": "• Quota de chaque compte sur sa carte (5 h et semaine), d'après le dernier relevé de Claude Desktop\n• Les sessions Claude Code prennent toute la largeur de la carte : leurs noms sont moins coupés\n• Après une mise à jour, juste un bandeau court avec un lien vers les notes de patch",
+        "en": "• Each account's quota on its card (5h and weekly), from Claude Desktop's latest reading\n• Claude Code sessions use the full width of the card: their names are cut off less\n• After an update, just a short banner with a link to the patch notes",
+        "es": "• Cuota de cada cuenta en su tarjeta (5 h y semanal), según la última lectura de Claude Desktop\n• Las sesiones de Claude Code ocupan todo el ancho de la tarjeta: sus nombres se cortan menos\n• Tras una actualización, solo un aviso corto con un enlace a las notas de versión",
+        "de": "• Kontingent jedes Kontos auf seiner Karte (5 Std. und Woche), aus der letzten Messung von Claude Desktop\n• Claude-Code-Sitzungen nutzen die ganze Kartenbreite: ihre Namen werden seltener abgeschnitten\n• Nach einem Update nur ein kurzer Hinweis mit Link zu den Versionshinweisen",
+        "pt": "• Quota de cada conta no seu cartão (5 h e semanal), segundo a última leitura do Claude Desktop\n• As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n• Depois de uma atualização, só um aviso curto com uma ligação para as notas de versão",
+        "pt-BR": "• Cota de cada conta no cartão dela (5 h e semanal), pela última leitura do Claude Desktop\n• As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n• Depois de uma atualização, só um aviso curto com um link para as notas de versão",
+        "it": "• Quota di ogni account sulla sua scheda (5 h e settimanale), dall'ultima rilevazione di Claude Desktop\n• Le sessioni di Claude Code occupano tutta la larghezza della scheda: i nomi vengono tagliati meno\n• Dopo un aggiornamento, solo un breve avviso con un link alle note di rilascio",
+        "nl": "• Quotum van elk account op zijn kaart (5 u en week), volgens de laatste meting van Claude Desktop\n• Claude Code-sessies gebruiken de hele breedte van de kaart: namen worden minder afgekapt\n• Na een update alleen een korte melding met een link naar de release-opmerkingen"
     },
     "history": [
+        {
+            "version": "1.12.0",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Quota de chaque compte sur sa carte (5 h et semaine), d'après le dernier relevé de Claude Desktop\n[better] Les sessions Claude Code prennent toute la largeur de la carte : leurs noms sont moins coupés\n[better] Après une mise à jour, juste un bandeau court avec un lien vers les notes de patch",
+                "en": "[new] Each account's quota on its card (5h and weekly), from Claude Desktop's latest reading\n[better] Claude Code sessions use the full width of the card: their names are cut off less\n[better] After an update, just a short banner with a link to the patch notes",
+                "es": "[new] Cuota de cada cuenta en su tarjeta (5 h y semanal), según la última lectura de Claude Desktop\n[better] Las sesiones de Claude Code ocupan todo el ancho de la tarjeta: sus nombres se cortan menos\n[better] Tras una actualización, solo un aviso corto con un enlace a las notas de versión",
+                "de": "[new] Kontingent jedes Kontos auf seiner Karte (5 Std. und Woche), aus der letzten Messung von Claude Desktop\n[better] Claude-Code-Sitzungen nutzen die ganze Kartenbreite: ihre Namen werden seltener abgeschnitten\n[better] Nach einem Update nur ein kurzer Hinweis mit Link zu den Versionshinweisen",
+                "pt": "[new] Quota de cada conta no seu cartão (5 h e semanal), segundo a última leitura do Claude Desktop\n[better] As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n[better] Depois de uma atualização, só um aviso curto com uma ligação para as notas de versão",
+                "pt-BR": "[new] Cota de cada conta no cartão dela (5 h e semanal), pela última leitura do Claude Desktop\n[better] As sessões do Claude Code ocupam toda a largura do cartão: os nomes ficam menos cortados\n[better] Depois de uma atualização, só um aviso curto com um link para as notas de versão",
+                "it": "[new] Quota di ogni account sulla sua scheda (5 h e settimanale), dall'ultima rilevazione di Claude Desktop\n[better] Le sessioni di Claude Code occupano tutta la larghezza della scheda: i nomi vengono tagliati meno\n[better] Dopo un aggiornamento, solo un breve avviso con un link alle note di rilascio",
+                "nl": "[new] Quotum van elk account op zijn kaart (5 u en week), volgens de laatste meting van Claude Desktop\n[better] Claude Code-sessies gebruiken de hele breedte van de kaart: namen worden minder afgekapt\n[better] Na een update alleen een korte melding met een link naar de release-opmerkingen"
+            }
+        },
         {
             "version": "1.11.0",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[new] Notas de versão em lista, com Novo, Melhorado ou Corrigido antes de cada mudança\n[new] \"Voltar para esta versão\" nas notas de versão, se uma atualização não te agradar\n[better] Só uma janela do Claude Switch por vez: abrir de novo traz a que já está aberta\n[fix] A janela também pode ser arrastada pelo topo\n[fix] \"terminal\", \"VS Code\" ou \"app Claude\" não aparece mais cortado embaixo das contas",
                 "it": "[new] Note di rilascio in elenco, con Nuovo, Migliorato o Corretto davanti a ogni modifica\n[new] «Torna a questa versione» nelle note di rilascio, se un aggiornamento non ti piace\n[better] Una sola finestra di Claude Switch alla volta: riaprirla riporta quella già aperta\n[fix] La finestra si sposta anche afferrandola proprio in alto\n[fix] «terminale», «VS Code» o «app Claude» non è più tagliato sotto gli account",
                 "nl": "[new] Release-opmerkingen als lijst, met Nieuw, Verbeterd of Opgelost voor elke wijziging\n[new] ‘Terug naar deze versie’ in de release-opmerkingen, als een update je niet bevalt\n[better] Maar één Claude Switch-venster tegelijk: opnieuw openen haalt het open venster naar voren\n[fix] Het venster is ook helemaal bovenaan te verslepen\n[fix] ‘terminal’, ‘VS Code’ of ‘Claude-app’ wordt onder de accounts niet meer afgekapt"
-            }
+            },
+            "ref": "b09ab34589194672538264c6dd192b709b4a3256"
         },
         {
             "version": "1.10.0",

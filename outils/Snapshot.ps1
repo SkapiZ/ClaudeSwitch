@@ -15,8 +15,17 @@ function New-FakeRoot([object[]]$accounts) {
         accounts = $accounts; desktopActive = $(if ($accounts) { $accounts[0].id } else { '' }); codeActive = $(if ($accounts) { $accounts[0].id } else { '' }); dataDir = ''
         settings = [pscustomobject]@{ switchCode = $true; closeAfter = $false; tray = $false; updateCheck = $false; lastSeenVersion = '99.0.0' }
     }
+    if ($accounts) { $state.dataDir = Join-Path $root 'live'; New-Item -ItemType Directory -Force -Path $state.dataDir | Out-Null }
     [IO.File]::WriteAllText((Join-Path $root 'state.json'), (ConvertTo-Json $state -Depth 6), $utf8)
     foreach ($a in $accounts | Select-Object -Skip 1 -First 1) { New-Item -ItemType Directory -Force -Path (Join-Path $root "desktop\$($a.id)") | Out-Null }
+    # Quota : releves de Claude Desktop (Perso il y a 20 min, Travail il y a 3 h et semaine presque pleine)
+    if ($accounts) {
+        $now = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+        foreach ($q in @(@($state.dataDir, 20, 34, 77), @((Join-Path $root "desktop\$($accounts[1].id)"), 180, 12, 92))) {
+            $j = '{"version":2,"samples":[{"t":' + ($now - $q[1] * 60000) + ',"org":"x","u":{"fh":' + $q[2] + ',"sd":' + $q[3] + '}}]}'
+            [IO.File]::WriteAllText((Join-Path $q[0] 'plan-usage-history.json'), $j, $utf8)
+        }
+    }
     return $root
 }
 

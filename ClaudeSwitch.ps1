@@ -1045,6 +1045,55 @@ function ConvertFrom-UnixMs($v) {
     return $null
 }
 
+# --- Quota de chaque compte (5 h et semaine) ---
+# Claude Desktop note lui-meme ses releves dans <dossier de donnees>\plan-usage-history.json :
+#   {"version":2,"samples":[{"t":<ms>,"org":"<organisation>","u":{"fh":34,"sd":77}}]}  fh = 5 h, sd = semaine (%)
+# Rien n'est demande a Anthropic : c'est le dernier releve de Desktop pour ce compte (fige tant que le compte
+# n'est pas ouvert dans Desktop), sans heure de remise a zero. Format interne non documente : au moindre
+# doute (version inconnue, champ absent), on n'affiche rien.
+$script:QuotaFiles = @{}   # fichier -> derniere lecture (date d'ecriture, taille, contenu)
+function Read-FileCached([string]$f, [scriptblock]$parse) {
+    try { $it = Get-Item -LiteralPath $f -ErrorAction Stop } catch { return $null }
+    $c = $script:QuotaFiles[$f]
+    if ($c -and $c.T -eq $it.LastWriteTimeUtc -and $c.L -eq $it.Length) { return $c.V }
+    try { $v = & $parse ([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)) } catch { return $(if ($c) { $c.V } else { $null }) }
+    $script:QuotaFiles[$f] = @{ T = $it.LastWriteTimeUtc; L = $it.Length; V = $v }
+    return $v
+}
+# Organisation du compte (connexion Claude Code), pour ignorer les releves d'une autre organisation
+function Get-AccountOrg($acc) {
+    $f = $(if ($acc.codeDir) { Join-Path ([string]$acc.codeDir) '.claude.json' } else { Join-Path $env:USERPROFILE '.claude.json' })
+    return Read-FileCached $f { param($txt) if ($txt -match '"oauthAccount"\s*:\s*\{[^{}]*?"organizationUuid"\s*:\s*"([0-9a-fA-F-]{36})"') { $Matches[1] } else { '' } }
+}
+function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
+    $dir = $(if ($acc.id -eq $script:State.desktopActive) { [string]$script:State.dataDir } else { Join-Path $DeskStash $acc.id })
+    if (-not $dir) { return $null }
+    $h = Read-FileCached (Join-Path $dir 'plan-usage-history.json') { param($txt) $txt | ConvertFrom-Json }
+    if (-not $h -or [string]$h.version -ne '2') { return $null }
+    $samples = @($h.samples | Where-Object { $_ -and $_.t -and $_.u })
+    if (-not $samples.Count) { return $null }
+    $org = Get-AccountOrg $acc
+    $mine = @($samples | Where-Object { $_.org -eq $org })
+    if ($org -and $mine.Count) { $samples = $mine }
+    $last = $samples | Sort-Object { [double]$_.t } | Select-Object -Last 1
+    $at = ConvertFrom-UnixMs $last.t
+    if (-not $at) { return $null }
+    $age = $now - $at
+    if ($age.TotalDays -gt 7) { return $null }   # la semaine a forcement redemarre : chiffre sans valeur
+    # Plus de 5 h : la fenetre de 5 h a forcement redemarre depuis, on ne montre plus ce chiffre
+    $fh = $(if ($age.TotalHours -le 5 -and $null -ne $last.u.fh) { [int][Math]::Round([double]$last.u.fh) } else { $null })
+    $sd = $(if ($null -ne $last.u.sd) { [int][Math]::Round([double]$last.u.sd) } else { $null })
+    if ($null -eq $fh -and $null -eq $sd) { return $null }
+    return [pscustomobject]@{ FiveHour = $fh; Week = $sd; At = $at }
+}
+# "3 min", "2 h", "4 j"
+function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
+    $m = [Math]::Max(0, [int][Math]::Floor(($now - $at).TotalMinutes))
+    if ($m -lt 60) { return T 'unit.min' ([Math]::Max(1, $m)) }
+    if ($m -lt 48 * 60) { return T 'unit.h' ([int][Math]::Floor($m / 60)) }
+    return T 'unit.d' ([int][Math]::Floor($m / 1440))
+}
+
 function Read-SessionFile($f) {
     # Toujours relu (quelques petits fichiers) : la date d'un fichier ne change pas forcement entre
     # deux ecritures rapprochees
@@ -2344,11 +2393,39 @@ function New-Card($acc) {
         $t3 = New-Object Windows.Controls.TextBlock; $t3.Text = T 'card.notconnected'; $t3.FontSize = 11; $t3.Foreground = Brush '#FFB38A'; $t3.Margin = '0,3,0,0'
         [void]$sp.Children.Add($t3)
     }
-    # Sessions Claude Code du compte : une ligne par session (etat, nom, ou elle tourne).
+    [Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+
+    # Sous le nom, sur toute la largeur de la carte (sous le badge et le menu aussi) : quota et sessions
+    foreach ($i in 1, 2) { [void]$g.RowDefinitions.Add((New-Object Windows.Controls.RowDefinition -Property @{ Height = [Windows.GridLength]::Auto })) }
+    $extra = New-Object Windows.Controls.StackPanel
+    [Windows.Controls.Grid]::SetRow($extra, 1); [Windows.Controls.Grid]::SetColumn($extra, 1); [Windows.Controls.Grid]::SetColumnSpan($extra, 3)
+
+    # Quota (dernier releve de Claude Desktop pour ce compte)
+    $q = $script:Quota[$acc.id]
+    if ($q) {
+        $qt = New-Object Windows.Controls.TextBlock; $qt.FontSize = 11.5; $qt.Margin = '0,5,0,0'; $qt.TextTrimming = 'CharacterEllipsis'
+        $parts = @()
+        if ($null -ne $q.FiveHour) { $parts += , @((T 'quota.fh'), $q.FiveHour) }
+        if ($null -ne $q.Week) { $parts += , @((T 'quota.week'), $q.Week) }
+        $first = $true
+        foreach ($pp in $parts) {
+            if (-not $first) { $sep = New-Object Windows.Documents.Run('  ·  '); $sep.Foreground = Brush '#5E5672'; $qt.Inlines.Add($sep) }
+            $first = $false
+            $lb = New-Object Windows.Documents.Run("$($pp[0]) "); $lb.Foreground = Brush '#9C93AE'; $qt.Inlines.Add($lb)
+            $val = New-Object Windows.Documents.Run((T 'quota.pct' $pp[1])); $val.FontWeight = [Windows.FontWeights]::SemiBold
+            $val.Foreground = Brush $(if ($pp[1] -ge 90) { '#FF7A8A' } elseif ($pp[1] -ge 70) { '#FFB38A' } else { '#CFC6E0' })
+            $qt.Inlines.Add($val)
+        }
+        $ago = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $q.At))); $ago.Foreground = Brush '#7E7594'; $qt.Inlines.Add($ago)
+        $qt.ToolTip = T 'quota.tip' $q.At.ToString('g', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))
+        [void]$extra.Children.Add($qt)
+    }
+
+    # Sessions Claude Code du compte : une ligne par session (etat, nom).
     # Clic sur une ligne = sa fenetre revient devant (pas de bascule de compte).
     $shown = @(Get-CardSessions $script:CodeSess[$acc.id])
     if ($shown.Count) {
-        $box = New-Object Windows.Controls.StackPanel; $box.Margin = '0,6,0,0'
+        $box = New-Object Windows.Controls.StackPanel; $box.Margin = '0,5,0,0'
         $colors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
         foreach ($s in ($shown | Select-Object -First 3)) {
             $row = New-Object Windows.Controls.Border
@@ -2358,7 +2435,7 @@ function New-Card($acc) {
             $row.Add_MouseEnter({ param($o, $e) $o.Background = Brush '#2E2840' })
             $row.Add_MouseLeave({ param($o, $e) $o.Background = [Windows.Media.Brushes]::Transparent })
             $rg = New-Object Windows.Controls.Grid
-            foreach ($w in 'Auto', '*', 'Auto') { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { New-Object Windows.GridLength(1, [Windows.GridUnitType]::Star) } else { [Windows.GridLength]::Auto }); [void]$rg.ColumnDefinitions.Add($cd) }
+            foreach ($w in 'Auto', '*') { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($w -eq '*') { New-Object Windows.GridLength(1, [Windows.GridUnitType]::Star) } else { [Windows.GridLength]::Auto }); [void]$rg.ColumnDefinitions.Add($cd) }
             $dot = New-Object Windows.Shapes.Ellipse; $dot.Width = 7; $dot.Height = 7; $dot.Fill = Brush $colors[$s.Status]; $dot.Margin = '0,1,7,0'; $dot.VerticalAlignment = 'Center'
             if ($s.Status -eq 'busy') {
                 # Point qui respire : ca travaille
@@ -2371,11 +2448,8 @@ function New-Card($acc) {
             $r1 = New-Object Windows.Documents.Run((T "status.$($s.Status)")); $r1.Foreground = Brush $colors[$s.Status]; $r1.FontWeight = [Windows.FontWeights]::SemiBold
             $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = Brush '#CFC6E0'
             foreach ($r in $r1, $r2) { $tx.Inlines.Add($r) }
+            # Ou elle tourne (terminal, VS Code, app) : seulement dans l'info-bulle, la place va au nom
             [Windows.Controls.Grid]::SetColumn($tx, 1); [void]$rg.Children.Add($tx)
-            # Ou elle tourne : colonne a part, jamais coupee (c'est le nom qui se raccourcit)
-            $wh = New-Object Windows.Controls.TextBlock; $wh.FontSize = 11; $wh.Foreground = Brush '#7E7594'; $wh.Margin = '8,0,0,0'; $wh.VerticalAlignment = 'Center'
-            $wh.Text = T "status.where.$($s.Where)"
-            [Windows.Controls.Grid]::SetColumn($wh, 2); [void]$rg.Children.Add($wh)
             $row.Child = $rg
             [void]$box.Children.Add($row)
         }
@@ -2385,9 +2459,9 @@ function New-Card($acc) {
             $more3.ToolTip = (@($shown | Select-Object -Skip 3 | ForEach-Object { Get-SessionLine $_ })) -join "`n"
             [void]$box.Children.Add($more3)
         }
-        [void]$sp.Children.Add($box)
+        [void]$extra.Children.Add($box)
     }
-    [Windows.Controls.Grid]::SetColumn($sp, 1); [void]$g.Children.Add($sp)
+    if ($extra.Children.Count) { [void]$g.Children.Add($extra) }
 
     # Badges
     $badges = New-Object Windows.Controls.StackPanel; $badges.Orientation = 'Horizontal'; $badges.VerticalAlignment = 'Center'
@@ -2465,6 +2539,13 @@ function Confirm-Remove($acc) {
 function Update-CodeSess {
     try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
     $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" }) -join ',') })) -join ';'
+    # Quota : les fichiers ne sont relus que s'ils ont change ; "il y a 2 h" compte aussi dans la signature
+    $script:Quota = @{}
+    foreach ($a in @($script:State.accounts)) {
+        try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" }
+        $qq = $script:Quota[$a.id]
+        if ($qq) { $script:CodeSessSig += "|$($a.id):$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)" }
+    }
 }
 
 function Render-Accounts {
@@ -2832,19 +2913,16 @@ if ($lastSeen -ne $AppVersion) {
     $missed = @(Get-VersionNotes $lastSeen)
     if ($lastSeen -and ($missed.Count -gt 1)) {
         $script:WhatsNew = $true
+        # Juste un titre et le lien vers les notes de patch : le detail est sur leur page
         $ui.UpdateText.Text = T 'whatsnew.since' $lastSeen
-        $ui.UpdateNotes.Text = (@($missed | Select-Object -First 3 | ForEach-Object { "v$($_.Version) : $($_.Text)" }) -join "`n")
-        $ui.UpdateNotes.MaxHeight = 120
-        $ui.UpdateNotes.TextTrimming = 'CharacterEllipsis'
-        $ui.UpdateNotes.Visibility = 'Visible'
+        $ui.UpdateNotes.Visibility = 'Collapsed'
         $ui.BtnAllNotes.Visibility = 'Visible'
         $ui.BtnUpdate.Content = T 'update.ok'
         $ui.UpdateBar.Visibility = 'Visible'
     } elseif ($lastSeen -and $script:LocalNotes) {
         $script:WhatsNew = $true
         $ui.UpdateText.Text = T 'whatsnew.title' $AppVersion
-        $ui.UpdateNotes.Text = $script:LocalNotes
-        $ui.UpdateNotes.Visibility = 'Visible'
+        $ui.UpdateNotes.Visibility = 'Collapsed'
         $ui.BtnAllNotes.Visibility = 'Visible'
         $ui.BtnUpdate.Content = T 'update.ok'
         $ui.UpdateBar.Visibility = 'Visible'
