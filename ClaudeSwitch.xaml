@@ -327,7 +327,7 @@
     </Style>
   </Window.Resources>
 
-  <Border Background="{StaticResource Bg}" CornerRadius="18" BorderBrush="{StaticResource Line}" BorderThickness="1">
+  <Border x:Name="RootBorder" Background="{StaticResource Bg}" CornerRadius="18" BorderBrush="{StaticResource Line}" BorderThickness="1">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -586,9 +586,17 @@
               </DockPanel>
             </Border>
             <WrapPanel x:Name="StyleList"/>
+            <TextBlock Text="@@style.glow@@" Style="{StaticResource Section}"/>
+            <WrapPanel x:Name="GlowList"/>
+            <TextBlock Text="@@style.dock@@" Style="{StaticResource Section}"/>
+            <TextBlock Text="@@style.dock.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
+            <WrapPanel x:Name="DockList"/>
             <TextBlock Text="@@style.theme@@" Style="{StaticResource Section}"/>
             <TextBlock Text="@@style.theme.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
-            <WrapPanel x:Name="ThemeList" Margin="0,0,0,8"/>
+            <WrapPanel x:Name="ThemeList"/>
+            <TextBlock Text="@@style.back@@" Style="{StaticResource Section}"/>
+            <TextBlock Text="@@style.back.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
+            <WrapPanel x:Name="BackList" Margin="0,0,0,8"/>
           </StackPanel>
         </ScrollViewer>
       </Grid>

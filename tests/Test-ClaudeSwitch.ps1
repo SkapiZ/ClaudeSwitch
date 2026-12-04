@@ -463,6 +463,18 @@ try {
     Check 'compagnon : pres du haut de l''ecran, l''arc descend pour rester visible' (-not @($lay.Points | Where-Object { $cmp.Window.Top + $_.Y -lt $cmp.Window.Top + $cmp.BY - 60 + 28 }).Count)
     Set-CompSide 'left'
     Check 'compagnon : range a gauche, l''eventail part vers la droite' (-not @((Get-CompFanLayout 3 -1e9 1e9).Points | Where-Object { $_.X -le $cmp.BX }).Count)
+    Set-CompSide 'bottom'
+    Check 'compagnon : range en bas, l''eventail part vers le haut' (-not @((Get-CompFanLayout 4 -1e9 1e9).Points | Where-Object { $_.Y -ge $cmp.BY }).Count)
+    $wl = $cmp.Window.Left + $cmp.BX + 40
+    Check 'compagnon : en bas pres du coin, l''eventail reste dans l''ecran' (-not @((Get-CompFanLayout 4 -1e9 1e9 -1e9 $wl).Points | Where-Object { $cmp.Window.Left + $_.X -gt $wl - 30 }).Count)
+    Set-CompSide 'top'
+    Check 'compagnon : range en haut, l''eventail part vers le bas' (-not @((Get-CompFanLayout 4 -1e9 1e9).Points | Where-Object { $_.Y -le $cmp.BY }).Count)
+    Set-CompSide 'left'
+    $script:State.settings | Add-Member -Force companionGlow 'off'; Set-CompColor $cmp '#8CEBD7'
+    Check 'compagnon : halo "aucun"' ($cmp.Glow.Visibility -eq 'Collapsed')
+    $script:State.settings | Add-Member -Force companionGlow 'rainbow'; Set-CompColor $cmp '#8CEBD7'
+    Check 'compagnon : halo arc-en-ciel' ($cmp.Glow.Visibility -eq 'Visible' -and $cmp.Glow.Fill -is [Windows.Media.SolidColorBrush])
+    $script:State.settings.PSObject.Properties.Remove('companionGlow'); Set-CompColor $cmp '#8CEBD7'
     Open-CompFan
     Check 'compagnon : eventail = les comptes + l''app' ($cmp.Fan.Children.Count -eq 3 -and $cmp.FanOpen)
     $it = $cmp.Fan.Children[1]; Show-CompCard $it.Tag.Entry $it.Tag.X $it.Tag.Y
