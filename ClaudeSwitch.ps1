@@ -1065,26 +1065,44 @@ function Get-AccountOrg($acc) {
     $f = $(if ($acc.codeDir) { Join-Path ([string]$acc.codeDir) '.claude.json' } else { Join-Path $env:USERPROFILE '.claude.json' })
     return Read-FileCached $f { param($txt) if ($txt -match '"oauthAccount"\s*:\s*\{[^{}]*?"organizationUuid"\s*:\s*"([0-9a-fA-F-]{36})"') { $Matches[1] } else { '' } }
 }
+# Heure de remise a zero donnee par Claude Code : secondes ou millisecondes Unix, ou date ISO
+function ConvertFrom-ResetTime($v) {
+    if ($null -eq $v -or [string]$v -eq '') { return $null }
+    $n = 0.0
+    if ([double]::TryParse([string]$v, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$n)) {
+        if ($n -gt 1e11) { return ConvertFrom-UnixMs ([long]$n) } else { return ConvertFrom-UnixMs ([long]($n * 1000)) }
+    }
+    try { return ([DateTimeOffset]::Parse([string]$v, [Globalization.CultureInfo]::InvariantCulture)).LocalDateTime } catch { return $null }
+}
+# Releves du compte : Claude Desktop (plan-usage-history.json) et terminaux ouverts par Claude Switch
+# (claudeswitch-usage.json, avec les heures de remise a zero). Le plus recent gagne.
 function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
+    $cands = @()
     $dir = $(if ($acc.id -eq $script:State.desktopActive) { [string]$script:State.dataDir } else { Join-Path $DeskStash $acc.id })
-    if (-not $dir) { return $null }
-    $h = Read-FileCached (Join-Path $dir 'plan-usage-history.json') { param($txt) $txt | ConvertFrom-Json }
-    if (-not $h -or [string]$h.version -ne '2') { return $null }
-    $samples = @($h.samples | Where-Object { $_ -and $_.t -and $_.u })
-    if (-not $samples.Count) { return $null }
-    $org = Get-AccountOrg $acc
-    $mine = @($samples | Where-Object { $_.org -eq $org })
-    if ($org -and $mine.Count) { $samples = $mine }
-    $last = $samples | Sort-Object { [double]$_.t } | Select-Object -Last 1
-    $at = ConvertFrom-UnixMs $last.t
-    if (-not $at) { return $null }
-    $age = $now - $at
+    if ($dir) {
+        $h = Read-FileCached (Join-Path $dir 'plan-usage-history.json') { param($txt) $txt | ConvertFrom-Json }
+        if ($h -and [string]$h.version -eq '2') {
+            $samples = @($h.samples | Where-Object { $_ -and $_.t -and $_.u })
+            $org = $(if ($samples.Count) { Get-AccountOrg $acc } else { '' })
+            $mine = @($samples | Where-Object { $_.org -eq $org })
+            if ($org -and $mine.Count) { $samples = $mine }
+            $last = $samples | Sort-Object { [double]$_.t } | Select-Object -Last 1
+            if ($last) { $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $last.t); Fh = $last.u.fh; Sd = $last.u.sd; FhReset = $null; SdReset = $null } }
+        }
+    }
+    $tu = Read-FileCached (Get-TermUsageFile $acc) { param($txt) $txt | ConvertFrom-Json }
+    if ($tu -and $tu.t) { $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $tu.t); Fh = $tu.fh; Sd = $tu.sd; FhReset = (ConvertFrom-ResetTime $tu.fhReset); SdReset = (ConvertFrom-ResetTime $tu.sdReset) } }
+    $best = @($cands | Where-Object { $_.At } | Sort-Object At) | Select-Object -Last 1
+    if (-not $best) { return $null }
+    $age = $now - $best.At
     if ($age.TotalDays -gt 7) { return $null }   # la semaine a forcement redemarre : chiffre sans valeur
-    # Plus de 5 h : la fenetre de 5 h a forcement redemarre depuis, on ne montre plus ce chiffre
-    $fh = $(if ($age.TotalHours -le 5 -and $null -ne $last.u.fh) { [int][Math]::Round([double]$last.u.fh) } else { $null })
-    $sd = $(if ($null -ne $last.u.sd) { [int][Math]::Round([double]$last.u.sd) } else { $null })
+    # Fenetre deja remise a zero (heure connue), ou releve de plus de 5 h : le chiffre 5 h ne veut plus rien dire
+    $fhOk = $null -ne $best.Fh -and $(if ($best.FhReset) { $now -lt $best.FhReset } else { $age.TotalHours -le 5 })
+    $sdOk = $null -ne $best.Sd -and -not ($best.SdReset -and $now -ge $best.SdReset)
+    $fh = $(if ($fhOk) { [int][Math]::Round([double]$best.Fh) } else { $null })
+    $sd = $(if ($sdOk) { [int][Math]::Round([double]$best.Sd) } else { $null })
     if ($null -eq $fh -and $null -eq $sd) { return $null }
-    return [pscustomobject]@{ FiveHour = $fh; Week = $sd; At = $at }
+    return [pscustomobject]@{ FiveHour = $fh; Week = $sd; At = $best.At; FiveHourReset = $(if ($fhOk) { $best.FhReset } else { $null }); WeekReset = $(if ($sdOk) { $best.SdReset } else { $null }) }
 }
 # "3 min", "2 h", "4 j"
 function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
@@ -1315,7 +1333,56 @@ function Find-ClaudeCli {
     return $best
 }
 $ClaudeEnvPattern = '^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$|CLAUDE_PREVIEW_|ANTHROPIC_|MCP_CONNECTION_|MCP_SERVER_)'
-function New-TerminalScript($acc, [string]$dir, [string]$cli) {
+# Options de Claude Code pour les terminaux : modele et effort choisis dans les reglages, et ligne d'etat
+# qui note le quota du compte (rate_limits, fourni par Claude Code lui-meme a sa ligne d'etat)
+$TermModels = @('', 'opus', 'sonnet', 'haiku')
+$TermEfforts = @('', 'low', 'medium', 'high', 'xhigh', 'max')
+function Get-TerminalArgs($acc) {
+    $a = @()
+    $m = [string](Get-Setting 'termModel' ''); if ($TermModels -contains $m -and $m) { $a += '--model', $m }
+    $e = [string](Get-Setting 'termEffort' ''); if ($TermEfforts -contains $e -and $e) { $a += '--effort', $e }
+    $sl = Get-StatusLineSettings $acc
+    if ($sl) { $a += '--settings', $sl }
+    return $a
+}
+# Fichier ou la ligne d'etat d'un terminal note le quota du compte
+function Get-TermUsageFile($acc) { Join-Path (Get-CodeDir $acc) 'claudeswitch-usage.json' }
+# Ligne d'etat de Claude Switch, sauf si l'utilisateur a deja la sienne (on ne la remplace jamais)
+function Get-StatusLineSettings($acc) {
+    foreach ($f in (Join-Path (Get-CodeDir $acc) 'settings.json'), (Join-Path $CodeHome 'settings.json')) {
+        if ((Test-Path $f) -and ([IO.File]::ReadAllText($f) -match '"statusLine"')) { return '' }
+    }
+    $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
+    $sl = Join-Path $tdir 'statusline.ps1'
+    $code = @'
+# Ligne d'etat des terminaux ouverts par Claude Switch (ecrit par l'app) : affiche le compte et son quota,
+# et le note pour la carte du compte. Claude Code donne rate_limits a sa ligne d'etat (abonnements Pro/Max).
+param([string]$Out, [string]$Name, [string]$L5, [string]$LW)
+[Console]::InputEncoding = [Text.Encoding]::UTF8; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { $j = [Console]::In.ReadToEnd() | ConvertFrom-Json } catch { $Name; return }
+$parts = @($Name)
+if ($j.model.display_name) { $parts += [string]$j.model.display_name }
+$rl = $j.rate_limits
+function Get-Pct($w) { foreach ($p in 'used_percentage', 'utilization') { if ($null -ne $w.$p) { return [double]$w.$p } }; return $null }
+if ($rl) {
+    $o = [ordered]@{ t = [DateTimeOffset]::Now.ToUnixTimeMilliseconds() }
+    $fh = Get-Pct $rl.five_hour; $sd = Get-Pct $rl.seven_day
+    if ($null -ne $fh) { $o.fh = $fh; $o.fhReset = $rl.five_hour.resets_at; $parts += "$L5 $([int][Math]::Round($fh)) %" }
+    if ($null -ne $sd) { $o.sd = $sd; $o.sdReset = $rl.seven_day.resets_at; $parts += "$LW $([int][Math]::Round($sd)) %" }
+    if ($o.Count -gt 1) {
+        try { $tmp = "$Out.tmp"; [IO.File]::WriteAllText($tmp, ($o | ConvertTo-Json -Compress)); Move-Item $tmp $Out -Force } catch {}
+    }
+}
+$parts -join ' · '
+'@
+    if (-not (Test-Path $sl) -or [IO.File]::ReadAllText($sl) -ne $code) { [IO.File]::WriteAllText($sl, $code, (New-Object Text.UTF8Encoding($true))) }
+    $q = { param($t) ([string]$t) -replace '"', "'" }
+    $cmd = "`"$PsExe`" -NoProfile -ExecutionPolicy Bypass -File `"$sl`" `"$(Get-TermUsageFile $acc)`" `"$(& $q $acc.name)`" `"$(T 'quota.fh')`" `"$(T 'quota.week')`""
+    $file = Join-Path $tdir "settings-$($acc.id).json"
+    [IO.File]::WriteAllText($file, (@{ statusLine = @{ type = 'command'; command = $cmd } } | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding($false)))
+    return $file
+}
+function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs = @()) {
     $q = { param($t) "'" + ([string]$t -replace "'", "''") + "'" }
     $l = @("`$Host.UI.RawUI.WindowTitle = $(& $q ('Claude Code · ' + $acc.name))")
     # Variables laissees par une session Claude en cours (Claude Switch lance depuis Claude, ou Windows
@@ -1326,7 +1393,8 @@ function New-TerminalScript($acc, [string]$dir, [string]$cli) {
     $l += "Set-Location -LiteralPath $(& $q $dir)"
     $hint = $(if ($acc.email) { T 'term.hint.email' $acc.name $acc.email } else { T 'term.hint' $acc.name })
     $l += "Write-Host $(& $q $hint) -ForegroundColor DarkGray"
-    $l += "& $(& $q $cli)"
+    $l += "Write-Host $(& $q (T 'term.resume')) -ForegroundColor DarkGray"
+    $l += "& $(& $q $cli)" + (@($cliArgs | ForEach-Object { ' ' + (& $q $_) }) -join '')
     return ($l -join "`r`n") + "`r`n"
 }
 function Start-AccountTerminal($acc, [string]$dir) {
@@ -1336,7 +1404,7 @@ function Start-AccountTerminal($acc, [string]$dir) {
     if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
     $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
     $launcher = Join-Path $tdir "$($acc.id).ps1"
-    [IO.File]::WriteAllText($launcher,(New-TerminalScript $acc $dir $cli), (New-Object Text.UTF8Encoding($true)))
+    [IO.File]::WriteAllText($launcher, (New-TerminalScript $acc $dir $cli @(Get-TerminalArgs $acc)),(New-Object Text.UTF8Encoding($true)))
     $psArgs = "-NoExit -NoLogo -ExecutionPolicy Bypass -File `"$launcher`""
     $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
     if ($wt) {
@@ -2569,7 +2637,12 @@ function New-Card($acc) {
             $qt.Inlines.Add($val)
         }
         $ago = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $q.At))); $ago.Foreground = Brush '#7E7594'; $qt.Inlines.Add($ago)
-        $qt.ToolTip = T 'quota.tip' $q.At.ToString('g', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))
+        $ci = [Globalization.CultureInfo]::GetCultureInfo($script:Lang)
+        $tip = T 'quota.tip' $q.At.ToString('g', $ci)
+        # Heures de remise a zero : connues seulement par la ligne d'etat d'un terminal de ce compte
+        if ($q.FiveHourReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.fh') $q.FiveHourReset.ToString('t', $ci)) }
+        if ($q.WeekReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.week') $q.WeekReset.ToString('ddd d MMM HH:mm', $ci)) }
+        $qt.ToolTip = $tip
         [void]$extra.Children.Add($qt)
     }
 
@@ -2770,6 +2843,7 @@ function Render-Accounts {
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
     $ui.ToggleNotify.IsChecked = [bool](Get-Setting 'notifyCode' $true)
+    Show-TermPrefs
     $ui.ToggleNotify.IsEnabled = Get-TraySetting; $ui.ToggleNotify.Opacity = $(if ($ui.ToggleNotify.IsEnabled) { 1 } else { 0.5 })
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
@@ -3036,6 +3110,39 @@ $ui.BtnVersion.Add_Click({ Show-Notes })
 $ui.BtnAllNotes.Add_Click({ Show-Notes })
 
 # Choix de la langue : menu sous le bouton
+# Modele et effort des terminaux Claude Code (vide = choix par defaut de Claude Code)
+function Get-TermPrefLabel([string]$kind, [string]$v) {
+    if (-not $v) { return T 'set.term.default' }
+    if ($kind -eq 'termModel') { return (Get-Culture).TextInfo.ToTitleCase($v) }
+    return T "effort.$v"
+}
+function Show-TermPrefs {
+    $ui.BtnTermModel.Content = Get-TermPrefLabel 'termModel' ([string](Get-Setting 'termModel' ''))
+    $ui.BtnTermEffort.Content = Get-TermPrefLabel 'termEffort' ([string](Get-Setting 'termEffort' ''))
+}
+foreach ($pair in @(@($ui.BtnTermModel, 'termModel', $TermModels), @($ui.BtnTermEffort, 'termEffort', $TermEfforts))) {
+    $pair[0].Tag = @($pair[1], $pair[2])
+    $pair[0].Add_Click({ param($s, $e)
+        $kind = $s.Tag[0]
+        $cur = [string](Get-Setting $kind '')
+        $m = New-Object Windows.Controls.ContextMenu
+        $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+        foreach ($v in $s.Tag[1]) {
+            $mi = New-Object Windows.Controls.MenuItem
+            $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+            $mi.Header = (Get-TermPrefLabel $kind $v) + $(if ($v -eq $cur) { '   ✓' } else { '' })
+            $mi.Tag = "$kind|$v"
+            $mi.Add_Click({ param($s2, $e2)
+                $p = ([string]$s2.Tag).Split([char]'|', 2)
+                [void](Sync-State); [void](Get-Setting $p[0] ''); $script:State.settings.($p[0]) = $p[1]; Save-State
+                Show-TermPrefs
+            })
+            [void]$m.Items.Add($mi)
+        }
+        $m.PlacementTarget = $s; $m.IsOpen = $true
+    })
+}
+
 $ui.BtnLang.Add_Click({ param($s, $e)
     $m = New-Object Windows.Controls.ContextMenu
     $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])

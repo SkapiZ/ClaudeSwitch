@@ -1,11 +1,11 @@
 {
-    "version": "1.13.1",
+    "version": "1.14.0",
     "importance": "normal",
-    "notes": "• Un terminal ouvert depuis Claude Switch pouvait ne pas enregistrer ses conversations (réglages cachés d'une autre session Claude)",
+    "notes": "• Réglages : modèle et effort de Claude Code dans les terminaux (par exemple Opus en effort moyen)\n• Quota en direct pour les comptes qui ont un terminal ouvert, avec l'heure de remise à zéro (survol de la ligne)\n• La ligne du bas du terminal montre le compte, le modèle et le quota",
     "sha256": {
-        "ClaudeSwitch.ps1": "11A53851160C77FCD736350ACAD235155E2D1C26B8F5F6D58FDA65F1737DC8F0",
-        "ClaudeSwitch.xaml": "F4BB760A1424216265761F128A6927D1711FFF19AC70F7769FFCE8AD424776B0",
-        "ClaudeSwitch.lang.json": "2E05A56E22B1CBEB97C2BBD08E05395AE0B9E89509B0200291CCD748E79AC0F8",
+        "ClaudeSwitch.ps1": "DF2326B2E32453A77E78AD4741020C6EF21D4EACF94730D8B76575061638A35A",
+        "ClaudeSwitch.xaml": "A257DADB31E76FB02E304C601A434E26B1E559DF1ED4E29825DBE9841AA9038C",
+        "ClaudeSwitch.lang.json": "5CEF321C985C0192BAD9B8EBA7A4E43002628B2CF191CFCFE5EBAD319CFF5541",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "1503444B22398947E98E9AC4869FF962109B258268D40C431F0922C855367404",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Un terminal ouvert depuis Claude Switch pouvait ne pas enregistrer ses conversations (réglages cachés d'une autre session Claude)",
-        "en": "• A terminal opened from Claude Switch could fail to save its conversations (hidden settings from another Claude session)",
-        "es": "• Un terminal abierto desde Claude Switch podía no guardar sus conversaciones (ajustes ocultos de otra sesión de Claude)",
-        "de": "• Ein aus Claude Switch geöffnetes Terminal konnte seine Unterhaltungen nicht speichern (versteckte Einstellungen einer anderen Claude-Sitzung)",
-        "pt": "• Um terminal aberto a partir do Claude Switch podia não guardar as conversas (definições ocultas de outra sessão do Claude)",
-        "pt-BR": "• Um terminal aberto pelo Claude Switch podia não salvar as conversas (ajustes ocultos de outra sessão do Claude)",
-        "it": "• Un terminale aperto da Claude Switch poteva non salvare le conversazioni (impostazioni nascoste di un'altra sessione di Claude)",
-        "nl": "• Een terminal die vanuit Claude Switch werd geopend, kon zijn gesprekken niet opslaan (verborgen instellingen van een andere Claude-sessie)"
+        "fr": "• Réglages : modèle et effort de Claude Code dans les terminaux (par exemple Opus en effort moyen)\n• Quota en direct pour les comptes qui ont un terminal ouvert, avec l'heure de remise à zéro (survol de la ligne)\n• La ligne du bas du terminal montre le compte, le modèle et le quota",
+        "en": "• Settings: Claude Code model and effort in terminals (for example Opus at medium effort)\n• Live quota for accounts with an open terminal, with the reset time (hover the line)\n• The bottom line of the terminal shows the account, the model and the quota",
+        "es": "• Ajustes: modelo y esfuerzo de Claude Code en los terminales (por ejemplo Opus con esfuerzo medio)\n• Cuota en directo para las cuentas con un terminal abierto, con la hora de reinicio (al pasar el ratón)\n• La línea inferior del terminal muestra la cuenta, el modelo y la cuota",
+        "de": "• Einstellungen: Modell und Aufwand von Claude Code in Terminals (zum Beispiel Opus mit mittlerem Aufwand)\n• Live-Kontingent für Konten mit offenem Terminal, mit Zeitpunkt des Zurücksetzens (Maus über die Zeile)\n• Die untere Zeile des Terminals zeigt Konto, Modell und Kontingent",
+        "pt": "• Definições: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n• Quota em direto para as contas com um terminal aberto, com a hora de reposição (passar o rato na linha)\n• A linha de baixo do terminal mostra a conta, o modelo e a quota",
+        "pt-BR": "• Ajustes: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n• Cota ao vivo para as contas com um terminal aberto, com o horário em que zera (passe o mouse na linha)\n• A linha de baixo do terminal mostra a conta, o modelo e a cota",
+        "it": "• Impostazioni: modello e impegno di Claude Code nei terminali (per esempio Opus con impegno medio)\n• Quota in tempo reale per gli account con un terminale aperto, con l'ora di azzeramento (passa sopra la riga)\n• La riga in basso del terminale mostra account, modello e quota",
+        "nl": "• Instellingen: model en inspanning van Claude Code in terminals (bijvoorbeeld Opus met gemiddelde inspanning)\n• Live quotum voor accounts met een open terminal, met het tijdstip van resetten (beweeg over de regel)\n• De onderste regel van de terminal toont het account, het model en het quotum"
     },
     "history": [
+        {
+            "version": "1.14.0",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Réglages : modèle et effort de Claude Code dans les terminaux (par exemple Opus en effort moyen)\n[new] Quota en direct pour les comptes qui ont un terminal ouvert, avec l'heure de remise à zéro (survol de la ligne)\n[better] La ligne du bas du terminal montre le compte, le modèle et le quota",
+                "en": "[new] Settings: Claude Code model and effort in terminals (for example Opus at medium effort)\n[new] Live quota for accounts with an open terminal, with the reset time (hover the line)\n[better] The bottom line of the terminal shows the account, the model and the quota",
+                "es": "[new] Ajustes: modelo y esfuerzo de Claude Code en los terminales (por ejemplo Opus con esfuerzo medio)\n[new] Cuota en directo para las cuentas con un terminal abierto, con la hora de reinicio (al pasar el ratón)\n[better] La línea inferior del terminal muestra la cuenta, el modelo y la cuota",
+                "de": "[new] Einstellungen: Modell und Aufwand von Claude Code in Terminals (zum Beispiel Opus mit mittlerem Aufwand)\n[new] Live-Kontingent für Konten mit offenem Terminal, mit Zeitpunkt des Zurücksetzens (Maus über die Zeile)\n[better] Die untere Zeile des Terminals zeigt Konto, Modell und Kontingent",
+                "pt": "[new] Definições: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n[new] Quota em direto para as contas com um terminal aberto, com a hora de reposição (passar o rato na linha)\n[better] A linha de baixo do terminal mostra a conta, o modelo e a quota",
+                "pt-BR": "[new] Ajustes: modelo e esforço do Claude Code nos terminais (por exemplo Opus com esforço médio)\n[new] Cota ao vivo para as contas com um terminal aberto, com o horário em que zera (passe o mouse na linha)\n[better] A linha de baixo do terminal mostra a conta, o modelo e a cota",
+                "it": "[new] Impostazioni: modello e impegno di Claude Code nei terminali (per esempio Opus con impegno medio)\n[new] Quota in tempo reale per gli account con un terminale aperto, con l'ora di azzeramento (passa sopra la riga)\n[better] La riga in basso del terminale mostra account, modello e quota",
+                "nl": "[new] Instellingen: model en inspanning van Claude Code in terminals (bijvoorbeeld Opus met gemiddelde inspanning)\n[new] Live quotum voor accounts met een open terminal, met het tijdstip van resetten (beweeg over de regel)\n[better] De onderste regel van de terminal toont het account, het model en het quotum"
+            }
+        },
         {
             "version": "1.13.1",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[fix] Um terminal aberto pelo Claude Switch podia não salvar as conversas (ajustes ocultos de outra sessão do Claude)",
                 "it": "[fix] Un terminale aperto da Claude Switch poteva non salvare le conversazioni (impostazioni nascoste di un'altra sessione di Claude)",
                 "nl": "[fix] Een terminal die vanuit Claude Switch werd geopend, kon zijn gesprekken niet opslaan (verborgen instellingen van een andere Claude-sessie)"
-            }
+            },
+            "ref": "da17bdfa3ed7d5c83ddca2724f10ecd19913c711"
         },
         {
             "version": "1.13.0",

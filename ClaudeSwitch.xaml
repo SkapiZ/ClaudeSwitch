@@ -444,6 +444,28 @@
                 </StackPanel>
               </CheckBox>
             </Border>
+            <!-- Terminaux ouverts par le bouton de chaque compte : modele et effort de Claude Code -->
+            <Border Style="{StaticResource Group}">
+              <StackPanel>
+                <TextBlock Text="@@set.term.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="@@set.term.model@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnTermModel" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="@@set.term.effort@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnTermEffort" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+              </StackPanel>
+            </Border>
             <TextBlock Text="@@sec.access@@" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Group}">
               <StackPanel>

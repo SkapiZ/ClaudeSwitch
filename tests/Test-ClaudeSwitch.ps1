@@ -514,6 +514,37 @@ try {
     try { & $PsExe -NoProfile -ExecutionPolicy Bypass -File $tsE | Out-Null } finally { Remove-Item Env:\CLAUDE_CODE_CHILD_SESSION, Env:\CLAUDECODE, Env:\ANTHROPIC_BASE_URL -ErrorAction SilentlyContinue }
     $envTxt = $(if (Test-Path "$tdirE\env.txt") { Get-Content "$tdirE\env.txt" -Raw } else { '' })
     Check 'terminal : variables d''une session Claude retirees, dossier du compte pose' ($envTxt -and $envTxt -notmatch '(?m)^CLAUDE_CODE_CHILD_SESSION=' -and $envTxt -notmatch '(?m)^CLAUDECODE=' -and $envTxt -notmatch '(?m)^ANTHROPIC_BASE_URL=' -and $envTxt -match ('(?m)^CLAUDE_CONFIG_DIR=' + [regex]::Escape($tdirE)))
+    # Modele, effort et ligne d'etat qui note le quota
+    $tsAcc = [pscustomobject]@{ id = 'tq'; name = 'Quota "test"'; email = ''; codeDir = (Join-Path $tmp 'term-quota') }
+    New-Item -ItemType Directory -Force -Path $tsAcc.codeDir | Out-Null
+    [void](Get-Setting 'termModel' ''); [void](Get-Setting 'termEffort' '')
+    $script:State.settings.termModel = 'opus'; $script:State.settings.termEffort = 'medium'
+    $targs = @(Get-TerminalArgs $tsAcc)
+    Check 'terminal : modele et effort choisis passes a Claude Code' (($targs -join ' ') -like '--model opus --effort medium --settings *')
+    $script:State.settings.termModel = 'n''importe'; $script:State.settings.termEffort = ''
+    Check 'terminal : valeur inconnue ignoree, rien par defaut' (-not (@(Get-TerminalArgs $tsAcc) -contains '--model') -and -not (@(Get-TerminalArgs $tsAcc) -contains '--effort'))
+    $script:State.settings.termModel = ''
+    $slFile = @(Get-TerminalArgs $tsAcc)[-1]
+    $slCmd = (Get-Content $slFile -Raw | ConvertFrom-Json).statusLine.command
+    $reset5 = [DateTimeOffset]::Now.AddHours(2).ToUnixTimeSeconds(); $resetW = [DateTimeOffset]::Now.AddDays(3).ToUnixTimeSeconds()
+    $slIn = '{"model":{"display_name":"Opus"},"rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":' + $reset5 + '},"seven_day":{"used_percentage":41.2,"resets_at":' + $resetW + '}}}'
+    function Invoke-StatusLine([string]$cmd, [string]$json) {
+        $psi = New-Object Diagnostics.ProcessStartInfo('cmd.exe', ('/s /c "' + $cmd + '"'))
+        $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+        $pr = [Diagnostics.Process]::Start($psi)
+        $bytes = [Text.Encoding]::UTF8.GetBytes($json); $pr.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length); $pr.StandardInput.Close()
+        $o = $pr.StandardOutput.ReadToEnd(); $pr.WaitForExit(); return $o.Trim()
+    }
+    $slOut = Invoke-StatusLine $slCmd $slIn
+    Check 'ligne d''etat : compte, modele et quota affiches' (($slOut -join '') -eq "Quota 'test' · Opus · 5 h 24 % · semaine 41 %") ($slOut -join '')
+    $qTerm = Get-AccountQuota $tsAcc
+    Check 'quota : releve du terminal, avec les heures de remise a zero' ($qTerm -and $qTerm.FiveHour -eq 24 -and $qTerm.Week -eq 41 -and $qTerm.FiveHourReset -and [Math]::Abs(($qTerm.FiveHourReset - (Get-Date).AddHours(2)).TotalMinutes) -lt 2)
+    Check 'quota : fenetre 5 h deja remise a zero -> plus de chiffre 5 h' ($null -eq (Get-AccountQuota $tsAcc (Get-Date).AddHours(3)).FiveHour)
+    $slOut2 = Invoke-StatusLine $slCmd '{"model":{"display_name":"Opus"}}'
+    Check 'ligne d''etat : sans rate_limits (avant la 1re reponse), pas d''erreur' (($slOut2 -join '') -eq "Quota 'test' · Opus" -and (Get-AccountQuota $tsAcc).Week -eq 41)
+    Check 'remise a zero : secondes, millisecondes ou date ISO' ((ConvertFrom-ResetTime 1738425600).Year -eq 2025 -and (ConvertFrom-ResetTime 1738425600000).Year -eq 2025 -and (ConvertFrom-ResetTime '2025-02-01T16:00:00Z').Year -eq 2025 -and $null -eq (ConvertFrom-ResetTime ''))
+    Set-Content (Join-Path $tsAcc.codeDir 'settings.json') '{ "statusLine": { "type": "command", "command": "moi" } }'
+    Check 'ligne d''etat de l''utilisateur jamais remplacee' (-not (@(Get-TerminalArgs $tsAcc) -contains '--settings'))
     $ta = [pscustomobject]@{ id = 'z' }
     foreach ($dd in 'C:\1', 'C:\2', 'C:\3', 'C:\4', 'C:\5', 'C:\6', 'C:\3') { Add-TerminalDir $ta $dd }
     Check 'terminal : 5 derniers dossiers, le plus recent d''abord, sans doublon' ((@($ta.termDirs) -join ',') -eq 'C:\3,C:\6,C:\5,C:\4,C:\2')
