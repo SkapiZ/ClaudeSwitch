@@ -1592,7 +1592,7 @@ function Update-TerminalProfiles($acc, [string]$launcher) {
         $l = $(if ($a.id -eq $acc.id) { $launcher } else { Join-Path $tdir "$($a.id).ps1" })
         if (-not (Test-Path -LiteralPath $l)) { continue }
         $p = [ordered]@{ name = (Get-TerminalProfileName $a); commandline = "`"$PsExe`" -NoExit -NoLogo -ExecutionPolicy Bypass -File `"$l`""; suppressApplicationTitle = $true }
-        if ($a.avatar -and (Test-Path -LiteralPath $a.avatar)) { $p.icon = [string]$a.avatar } else { $p.icon = (Join-Path $AppDir 'ClaudeSwitch.png') }
+        $p.icon = $(try { Get-TerminalIcon $a } catch { Join-Path $AppDir 'ClaudeSwitch.png' })
         if ($a.color -match '^#[0-9A-Fa-f]{6}$') { $p.tabColor = [string]$a.color }
         $list += [pscustomobject]@{ id = $a.id; p = $p }
     }
@@ -1601,6 +1601,136 @@ function Update-TerminalProfiles($acc, [string]$launcher) {
     $f = Join-Path $WtFragmentDir 'comptes.json'
     if (-not (Test-Path $f) -or [IO.File]::ReadAllText($f) -ne $json) { [IO.File]::WriteAllText($f, $json, (New-Object Text.UTF8Encoding($false))) }
     return (Get-TerminalProfileName $acc)
+}
+# Icone du terminal d'un compte : son image (ou sa couleur et son initiale) avec un petit badge
+# terminal ">_" dans un coin. Fichier .ico (plusieurs tailles en PNG), refait si l'image change.
+function New-TerminalIconImage($acc, [int]$size) {
+    $bmp = New-Object Drawing.Bitmap($size, $size)
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'; $g.TextRenderingHint = 'AntiAliasGridFit'
+    $col = $(try { [Drawing.ColorTranslator]::FromHtml([string]$acc.color) } catch { [Drawing.Color]::FromArgb(183, 156, 255) })
+    $r = New-Object Drawing.RectangleF(0, 0, ($size - 1), ($size - 1))
+    $path = New-Object Drawing.Drawing2D.GraphicsPath; $path.AddEllipse($r)
+    $drawn = $false
+    if ($acc.avatar -and (Test-Path -LiteralPath $acc.avatar)) {
+        try {
+            $ms = New-Object IO.MemoryStream(, [IO.File]::ReadAllBytes($acc.avatar))
+            $img = [Drawing.Image]::FromStream($ms)
+            $side = [Math]::Min($img.Width, $img.Height)
+            $src = New-Object Drawing.Rectangle([int](($img.Width - $side) / 2), [int](($img.Height - $side) / 2), $side, $side)
+            $g.SetClip($path); $g.DrawImage($img, $r, $src, [Drawing.GraphicsUnit]::Pixel); $g.ResetClip()
+            $img.Dispose(); $ms.Dispose(); $drawn = $true
+        } catch {}
+    }
+    if (-not $drawn) {
+        $g.FillPath((New-Object Drawing.SolidBrush($col)), $path)
+        $ini = ([string]$acc.name).Trim(); $ini = $(if ($ini) { $ini.Substring(0, 1).ToUpper() } else { '?' })
+        $f = New-Object Drawing.Font('Segoe UI Semibold', [float]($size * 0.42), [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+        $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+        $g.DrawString($ini, $f, (New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(26, 22, 34))), $r, $sf)
+    }
+    # Badge terminal en bas a droite : carre sombre arrondi, ">_" de la couleur du compte
+    $b = [float]($size * 0.5); $x = $size - $b; $y = $size - $b; $rad = [float]($b * 0.28)
+    $bp = New-Object Drawing.Drawing2D.GraphicsPath
+    $bp.AddArc($x, $y, $rad * 2, $rad * 2, 180, 90); $bp.AddArc($x + $b - $rad * 2 - 1, $y, $rad * 2, $rad * 2, 270, 90)
+    $bp.AddArc($x + $b - $rad * 2 - 1, $y + $b - $rad * 2 - 1, $rad * 2, $rad * 2, 0, 90); $bp.AddArc($x, $y + $b - $rad * 2 - 1, $rad * 2, $rad * 2, 90, 90); $bp.CloseFigure()
+    $g.FillPath((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(26, 22, 34))), $bp)
+    $pw = [float][Math]::Max(1.2, $size * 0.055)
+    $pen = New-Object Drawing.Pen($col, $pw); $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
+    $g.DrawLines($pen, [Drawing.PointF[]]@((New-Object Drawing.PointF(($x + $b * 0.24), ($y + $b * 0.3))), (New-Object Drawing.PointF(($x + $b * 0.46), ($y + $b * 0.5))), (New-Object Drawing.PointF(($x + $b * 0.24), ($y + $b * 0.7)))))
+    $g.DrawLine($pen, ($x + $b * 0.54), ($y + $b * 0.72), ($x + $b * 0.78), ($y + $b * 0.72))
+    $g.Dispose()
+    return $bmp
+}
+function Get-TerminalIcon($acc) {
+    $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
+    # Le nom change avec l'image et la couleur : Windows garde les icones en cache par nom de fichier
+    $sig = '{0}|{1}|{2}|{3}' -f $acc.avatar, $(if ($acc.avatar -and (Test-Path -LiteralPath $acc.avatar)) { (Get-Item -LiteralPath $acc.avatar).LastWriteTimeUtc.Ticks } else { 0 }), $acc.color, $acc.name
+    $h = ([BitConverter]::ToString((New-Object Security.Cryptography.SHA1Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($sig))) -replace '-', '').Substring(0, 8).ToLower()
+    $ico = Join-Path $tdir "icone-$($acc.id)-$h.ico"
+    if (Test-Path -LiteralPath $ico) { return $ico }
+    Get-ChildItem $tdir -Filter "icone-$($acc.id)-*.ico" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $sizes = 16, 20, 24, 32, 40, 48, 64, 256
+    $pngs = foreach ($s in $sizes) { $bm = New-TerminalIconImage $acc $s; $m = New-Object IO.MemoryStream; $bm.Save($m, [Drawing.Imaging.ImageFormat]::Png); $bm.Dispose(); , $m.ToArray() }
+    $out = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter($out)
+    $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
+    $off = 6 + 16 * $sizes.Count
+    for ($i = 0; $i -lt $sizes.Count; $i++) {
+        $s = $sizes[$i]; $d = [byte]$(if ($s -ge 256) { 0 } else { $s })
+        $w.Write($d); $w.Write($d); $w.Write([byte]0); $w.Write([byte]0); $w.Write([uint16]1); $w.Write([uint16]32)
+        $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$off); $off += $pngs[$i].Length
+    }
+    foreach ($p in $pngs) { $w.Write([byte[]]$p) }
+    $w.Flush(); [IO.File]::WriteAllBytes($ico, $out.ToArray()); $w.Dispose()
+    return $ico
+}
+# Fenetre du terminal : son propre bouton dans la barre des taches (au lieu d'etre empilee avec les
+# autres fenetres Windows Terminal), avec l'icone du compte. Un petit processus cache attend que la
+# fenetre apparaisse (son titre), puis lui donne un identifiant propre au compte et l'icone.
+$TerminalLookScript = @'
+param([string]$Title, [string]$Title2, [string]$Ico, [string]$AppId, [string]$Name, [string]$Relaunch)
+Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+namespace CsWin {
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PropKey { public Guid fmtid; public uint pid; }
+  [StructLayout(LayoutKind.Explicit)] public struct PropVariant {
+    [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr p2; }
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+  public interface IPropertyStore { void GetCount(out uint c); void GetAt(uint i, out PropKey k);
+    void GetValue(ref PropKey k, out PropVariant v); void SetValue(ref PropKey k, ref PropVariant v); void Commit(); }
+  public static class Look {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr i, string n, uint t, int cx, int cy, uint f);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore s);
+    public static IntPtr Find(string a, string b) {
+      IntPtr found = IntPtr.Zero;
+      EnumWindows((h, l) => {
+        if (!IsWindowVisible(h)) return true;
+        var s = new StringBuilder(512); GetWindowText(h, s, 512); string t = s.ToString();
+        if (t == a || (b.Length > 0 && t == b)) { found = h; return false; }
+        return true; }, IntPtr.Zero);
+      return found;
+    }
+    static void Set(IPropertyStore s, uint pid, string v) {
+      var k = new PropKey(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = pid;
+      var pv = new PropVariant(); pv.vt = 31; pv.p = Marshal.StringToCoTaskMemUni(v);
+      s.SetValue(ref k, ref pv); Marshal.FreeCoTaskMem(pv.p);
+    }
+    public static void Apply(IntPtr h, string ico, string id, string name, string relaunch) {
+      Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); IPropertyStore s;
+      if (SHGetPropertyStoreForWindow(h, ref iid, out s) == 0) {
+        Set(s, 2, relaunch); Set(s, 3, ico); Set(s, 4, name); Set(s, 5, id);
+        s.Commit(); Marshal.ReleaseComObject(s);
+      }
+      IntPtr big = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10);
+      IntPtr small = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
+      if (big != IntPtr.Zero) SendMessage(h, 0x80, (IntPtr)1, big);
+      if (small != IntPtr.Zero) SendMessage(h, 0x80, IntPtr.Zero, small);
+    }
+  }
+}
+"@
+for ($i = 0; $i -lt 80; $i++) {
+    $h = [CsWin.Look]::Find($Title, $Title2)
+    if ($h -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 300; [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch); return }
+    Start-Sleep -Milliseconds 250
+}
+'@
+function Start-TerminalLook($acc, [string]$title, [string]$title2, [string]$relaunch) {
+    $ico = Get-TerminalIcon $acc
+    $tdir = Join-Path $Root 'terminal'
+    $f = Join-Path $tdir 'fenetre.ps1'
+    if (-not (Test-Path $f) -or [IO.File]::ReadAllText($f) -ne $TerminalLookScript) { [IO.File]::WriteAllText($f, $TerminalLookScript, (New-Object Text.UTF8Encoding($true))) }
+    $q = { param($t) '"' + (([string]$t) -replace '"', '\"') + '"' }
+    $args2 = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $(& $q $f) -Title $(& $q $title) -Title2 $(& $q $title2) -Ico $(& $q $ico) -AppId $(& $q "ClaudeSwitch.Terminal.$($acc.id)") -Name $(& $q $title) -Relaunch $(& $q $relaunch)"
+    Start-Process $PsExe -ArgumentList $args2 -WindowStyle Hidden
 }
 function Start-AccountTerminal($acc, [string]$dir) {
     $cli = Find-ClaudeCli
@@ -1618,10 +1748,15 @@ function Start-AccountTerminal($acc, [string]$dir) {
         $prof = ''
         try { $p = Update-TerminalProfiles $acc $launcher; if ($p) { $prof = "-p `"$p`" " } } catch { Write-Log "Profils Windows Terminal : $_" }
         $color = $(if ($acc.color -match '^#[0-9A-Fa-f]{6}$') { "--tabColor `"$($acc.color)`" " } else { '' })
-        Start-Process $wt.Source -ArgumentList "-w new $prof--title `"$title`" --suppressApplicationTitle $color-d `"$dir`" `"$PsExe`" $psArgs"
+        $wtArgs = "-w new $prof--title `"$title`" --suppressApplicationTitle $color-d `"$dir`" `"$PsExe`" $psArgs"
+        Start-Process $wt.Source -ArgumentList $wtArgs
+        $relaunch = "`"$($wt.Source)`" $wtArgs"
     } else {
         Start-Process $PsExe -ArgumentList $psArgs -WorkingDirectory $dir
+        $title = 'Claude Code · ' + $acc.name
+        $relaunch = "`"$PsExe`" $psArgs"
     }
+    try { Start-TerminalLook $acc $title ('Claude Code · ' + $acc.name) $relaunch } catch { Write-Log "Icone du terminal : $_" }
     Write-Log "Terminal Claude Code : $($acc.name) dans $dir"
 }
 # Derniers dossiers ouverts dans un terminal pour ce compte (le plus recent d'abord, 5 au plus)

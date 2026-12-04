@@ -563,7 +563,12 @@ try {
     $pn = Update-TerminalProfiles $tsAcc $tlA
     $frag = Get-Content (Join-Path $WtFragmentDir 'comptes.json') -Raw | ConvertFrom-Json
     $fp = @($frag.profiles | Where-Object { $_.name -eq $pn })
-    Check 'terminal : profil Windows Terminal avec image et couleur du compte' ($fp.Count -eq 1 -and $fp[0].icon -eq $avT -and $fp[0].tabColor -eq '#8CEBD7' -and $fp[0].commandline -like "*-File `"$tlA`"")
+    Check 'terminal : profil Windows Terminal avec image et couleur du compte' ($fp.Count -eq 1 -and $fp[0].icon -like '*.ico' -and (Test-Path $fp[0].icon) -and $fp[0].tabColor -eq '#8CEBD7' -and $fp[0].commandline -like "*-File `"$tlA`"")
+    $icoT = Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#FF8CC8'; avatar = '' })
+    $icoB = [IO.File]::ReadAllBytes($icoT)
+    Check 'terminal : icone du compte (.ico, plusieurs tailles)' ($icoB[2] -eq 1 -and [BitConverter]::ToUInt16($icoB, 4) -ge 6 -and $icoB.Length -gt 1000)
+    Check 'terminal : icone gardee tant que rien ne change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#FF8CC8'; avatar = '' })) -eq $icoT)
+    Check 'terminal : nouvelle icone si la couleur change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#8CEBD7'; avatar = '' })) -ne $icoT -and -not (Test-Path $icoT))
     Check 'remise a zero : secondes, millisecondes ou date ISO' ((ConvertFrom-ResetTime 1738425600).Year -eq 2025 -and (ConvertFrom-ResetTime 1738425600000).Year -eq 2025 -and (ConvertFrom-ResetTime '2025-02-01T16:00:00Z').Year -eq 2025 -and $null -eq (ConvertFrom-ResetTime ''))
     Set-Content (Join-Path $tsAcc.codeDir 'settings.json') '{ "statusLine": { "type": "command", "command": "moi" } }'
     Check 'ligne d''etat de l''utilisateur jamais remplacee' (-not (@(Get-TerminalArgs $tsAcc) -contains '--settings'))
