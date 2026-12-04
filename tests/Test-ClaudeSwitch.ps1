@@ -443,6 +443,37 @@ try {
     [IO.File]::WriteAllText((Join-Path $upd 'ClaudeSwitch.ps1'), ($code + "`nfunction {"), (New-Object Text.UTF8Encoding($true)))
     Check 'script abime refuse' ((Throws { Test-UpdateFiles $upd }) -like '*abîmé*')
 
+    Write-Host 'Compagnon flottant'
+    $script:CompNoAnim = $true
+    $keepAccs = $script:State.accounts; $keepAct = $script:State.desktopActive
+    $script:State.accounts = @(
+        [pscustomobject]@{ id = 'c1'; name = 'Perso'; email = 'a@b.c'; color = '#FF8CC8'; avatar = '' },
+        [pscustomobject]@{ id = 'c2'; name = 'Travail'; email = 'd@e.f'; color = '#8CEBD7'; avatar = '' })
+    $script:State.desktopActive = 'c1'
+    $script:CompSess = @{ c2 = @([pscustomobject]@{ Status = 'busy'; Name = 'site'; Desktop = $false; Since = (Get-Date); Key = 'k' }) }
+    $cmp = $null
+    Check 'compagnon : la fenetre se construit' ((Throws { $script:cmp0 = New-Companion }) -eq '') (Throws { [void](New-Companion) })
+    $cmp = $script:Comp
+    Update-Companion
+    Check 'compagnon : couleur du compte actif, pastille et humeur "reflechit" quand une session travaille' ($cmp.Shell.Stroke.Color.ToString() -eq '#FFFF8CC8' -and $cmp.Dot.Visibility -eq 'Visible' -and $cmp.Mood -eq 'busy' -and $cmp.Spinner.Visibility -eq 'Visible')
+    $lay = Get-CompFanLayout 6 -1e9 1e9
+    $ys = @($lay.Points | ForEach-Object { [int]$_.Y }); $xs = @($lay.Points | ForEach-Object { $_.X })
+    Check 'compagnon : eventail en arc, bulles distinctes, tournees vers l''interieur (range a droite)' ((@($ys | Sort-Object -Unique).Count -eq 6) -and -not @($xs | Where-Object { $_ -ge $cmp.BX }).Count -and (($ys -join ',') -eq ((@($ys | Sort-Object)) -join ',')))
+    $lay = Get-CompFanLayout 6 ($cmp.Window.Top + $cmp.BY - 60) 1e9
+    Check 'compagnon : pres du haut de l''ecran, l''arc descend pour rester visible' (-not @($lay.Points | Where-Object { $cmp.Window.Top + $_.Y -lt $cmp.Window.Top + $cmp.BY - 60 + 28 }).Count)
+    Set-CompSide 'left'
+    Check 'compagnon : range a gauche, l''eventail part vers la droite' (-not @((Get-CompFanLayout 3 -1e9 1e9).Points | Where-Object { $_.X -le $cmp.BX }).Count)
+    Open-CompFan
+    Check 'compagnon : eventail = les comptes + l''app' ($cmp.Fan.Children.Count -eq 3 -and $cmp.FanOpen)
+    $it = $cmp.Fan.Children[1]; Show-CompCard $it.Tag.Entry $it.Tag.X $it.Tag.Y
+    $cardText = (@($cmp.CardBody.Children | ForEach-Object { if ($_ -is [Windows.Controls.TextBlock]) { $_.Text } }) -join '|')
+    Check 'compagnon : fiche du compte survole (nom, invitation a basculer)' ($cmp.Card.Visibility -eq 'Visible' -and $cardText -like '*d@e.f*' -and $cardText -like ('*' + (T 'comp.click') + '*'))
+    Close-CompFan
+    Check 'compagnon : eventail referme' ($cmp.Fan.Children.Count -eq 0 -and $cmp.Card.Visibility -ne 'Visible')
+    Invoke-CompReact 'happy' 'bravo'
+    Check 'compagnon : reaction contente (yeux plisses) et bulle de texte' ($cmp.Mood -eq 'happy' -and $cmp.HappyEyes.Visibility -eq 'Visible' -and $cmp.SpeechText.Text -eq 'bravo' -and $cmp.Speech.Opacity -eq 1)
+    $script:State.accounts = $keepAccs; $script:State.desktopActive = $keepAct; $script:CompSess = @{}; $script:Comp = $null
+
     Write-Host 'Suivi des sessions Claude Code'
     $sd = Join-Path $tmp 'code-suivi'
     $sdir = Join-Path $sd 'sessions'
