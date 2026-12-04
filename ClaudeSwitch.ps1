@@ -1086,6 +1086,21 @@ function ConvertFrom-ResetTime($v) {
 }
 # Releves du compte : Claude Desktop (plan-usage-history.json) et terminaux ouverts par Claude Switch
 # (claudeswitch-usage.json, avec les heures de remise a zero). Le plus recent gagne.
+# Debut de la fenetre de 5 h d'apres les releves de Claude Desktop (il ne donne pas l'heure de remise a
+# zero) : le premier releve non nul de la serie en cours. La fenetre demarre au premier message, un peu
+# avant ce releve : l'heure deduite (+5 h) est donc "vers", jamais en retard.
+function Get-FiveHourStart($samples) {
+    $start = $null; $prevT = $null; $prevFh = $null
+    foreach ($s in @($samples)) {
+        $t = ConvertFrom-UnixMs $s.t; $fh = $(if ($null -ne $s.u.fh) { [double]$s.u.fh } else { $null })
+        if ($null -eq $t -or $null -eq $fh) { continue }
+        $newWindow = $null -eq $start -or ($t - $start).TotalHours -ge 5 -or ($null -ne $prevFh -and $fh -lt $prevFh - 0.5)
+        if ($fh -le 0) { $start = $null }
+        elseif ($newWindow) { $start = $t }
+        $prevT = $t; $prevFh = $fh
+    }
+    return $start
+}
 function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
     $cands = @()
     $dir = $(if ($acc.id -eq $script:State.desktopActive) { [string]$script:State.dataDir } else { Join-Path $DeskStash $acc.id })
@@ -1096,23 +1111,36 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
             $org = $(if ($samples.Count) { Get-AccountOrg $acc } else { '' })
             $mine = @($samples | Where-Object { $_.org -eq $org })
             if ($org -and $mine.Count) { $samples = $mine }
-            $last = $samples | Sort-Object { [double]$_.t } | Select-Object -Last 1
-            if ($last) { $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $last.t); Fh = $last.u.fh; Sd = $last.u.sd; FhReset = $null; SdReset = $null } }
+            $sorted = @($samples | Sort-Object { [double]$_.t })
+            $last = $sorted | Select-Object -Last 1
+            if ($last) {
+                $st = Get-FiveHourStart $sorted
+                $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $last.t); Fh = $last.u.fh; Sd = $last.u.sd; FhReset = $(if ($st) { $st.AddHours(5) } else { $null }); FhEst = $true; SdReset = $null }
+            }
         }
     }
     $tu = Read-FileCached (Get-TermUsageFile $acc) { param($txt) $txt | ConvertFrom-Json }
-    if ($tu -and $tu.t) { $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $tu.t); Fh = $tu.fh; Sd = $tu.sd; FhReset = (ConvertFrom-ResetTime $tu.fhReset); SdReset = (ConvertFrom-ResetTime $tu.sdReset) } }
+    if ($tu -and $tu.t) { $cands += [pscustomobject]@{ At = (ConvertFrom-UnixMs $tu.t); Fh = $tu.fh; Sd = $tu.sd; FhReset = (ConvertFrom-ResetTime $tu.fhReset); FhEst = $false; SdReset = (ConvertFrom-ResetTime $tu.sdReset) } }
     $best = @($cands | Where-Object { $_.At } | Sort-Object At) | Select-Object -Last 1
     if (-not $best) { return $null }
     $age = $now - $best.At
     if ($age.TotalDays -gt 7) { return $null }   # la semaine a forcement redemarre : chiffre sans valeur
-    # Fenetre deja remise a zero (heure connue), ou releve de plus de 5 h : le chiffre 5 h ne veut plus rien dire
-    $fhOk = $null -ne $best.Fh -and $(if ($best.FhReset) { $now -lt $best.FhReset } else { $age.TotalHours -le 5 })
+    # Fenetre deja remise a zero (heure connue ou deduite), ou releve de plus de 5 h sans heure :
+    # le chiffre 5 h ne veut plus rien dire. Heure passee depuis moins de 5 h : on annonce le retour.
+    $fhOk = $null -ne $best.Fh -and [double]$best.Fh -gt 0 -and $(if ($best.FhReset) { $now -lt $best.FhReset } else { $age.TotalHours -le 5 })
+    if ($null -ne $best.Fh -and [double]$best.Fh -le 0 -and $age.TotalHours -le 5) { $fhOk = $true }
     $sdOk = $null -ne $best.Sd -and -not ($best.SdReset -and $now -ge $best.SdReset)
+    $fhBack = $(if (-not $fhOk -and $best.FhReset -and [double]$best.Fh -gt 0 -and $now -ge $best.FhReset -and ($now - $best.FhReset).TotalHours -lt 5) { $best.FhReset } else { $null })
+    $sdBack = $(if (-not $sdOk -and $best.SdReset -and $now -ge $best.SdReset -and ($now - $best.SdReset).TotalHours -lt 24) { $best.SdReset } else { $null })
     $fh = $(if ($fhOk) { [int][Math]::Round([double]$best.Fh) } else { $null })
     $sd = $(if ($sdOk) { [int][Math]::Round([double]$best.Sd) } else { $null })
-    if ($null -eq $fh -and $null -eq $sd) { return $null }
-    return [pscustomobject]@{ FiveHour = $fh; Week = $sd; At = $best.At; FiveHourReset = $(if ($fhOk) { $best.FhReset } else { $null }); WeekReset = $(if ($sdOk) { $best.SdReset } else { $null }) }
+    if ($null -eq $fh -and $null -eq $sd -and -not $fhBack -and -not $sdBack) { return $null }
+    return [pscustomobject]@{
+        FiveHour = $fh; Week = $sd; At = $best.At
+        FiveHourReset = $(if ($fhOk -and $fh -gt 0) { $best.FhReset } else { $null }); FiveHourEstimated = [bool]($fhOk -and $best.FhEst)
+        WeekReset = $(if ($sdOk) { $best.SdReset } else { $null })
+        FiveHourBack = $fhBack; WeekBack = $sdBack
+    }
 }
 # "3 min", "2 h", "4 j"
 function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
@@ -1739,14 +1767,15 @@ function Start-TerminalLook($acc, [string]$title, [string]$title2, [string]$rela
     $args2 = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $(& $q $f) -Title $(& $q $title) -Title2 $(& $q $title2) -Ico $(& $q $ico) -AppId $(& $q "ClaudeSwitch.Terminal.$($acc.id)") -Name $(& $q $title) -Relaunch $(& $q $relaunch)"
     Start-Process $PsExe -ArgumentList $args2 -WindowStyle Hidden
 }
-function Start-AccountTerminal($acc, [string]$dir) {
+function Start-AccountTerminal($acc, [string]$dir, [string]$name = '') {
     $cli = Find-ClaudeCli
     if (-not $cli) { throw (T 'term.nocli') }
     if (-not (Test-Path -LiteralPath $dir)) { throw (T 'term.nodir' $dir) }
     if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
     $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
     $launcher = Join-Path $tdir "$($acc.id).ps1"
-    $cliArgs = @(Get-TerminalArgs $acc) + @('--name', (Get-TerminalName $acc $dir))
+    if (-not $name) { $name = Get-TerminalName $acc $dir }
+    $cliArgs = @(Get-TerminalArgs $acc) + @('--name', $name)
     [IO.File]::WriteAllText($launcher, (New-TerminalScript $acc $dir $cli $cliArgs),(New-Object Text.UTF8Encoding($true)))
     $psArgs = "-NoExit -NoLogo -ExecutionPolicy Bypass -File `"$launcher`""
     $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
@@ -2341,6 +2370,7 @@ $script:LocalNotes = ''
 $script:IsDevCopy = Test-Path (Join-Path $AppDir '.git')
 # Notes de version dans la langue choisie (notesI18n), sinon en anglais, sinon "notes" (francais)
 function Show-Notes {
+    $script:NewsDot = $false; Update-NavDots
     $ui.NotesList.Children.Clear()
     $lastSeen = $script:NotesSince
     foreach ($h in @(Get-VersionNotes '')) {
@@ -2502,6 +2532,7 @@ function Start-UpdateCheck {
                 $ui.UpdateNotes.Visibility = $(if ($ui.UpdateNotes.Text) { 'Visible' } else { 'Collapsed' })
                 $ui.BtnAllNotes.Visibility = 'Collapsed'
                 $ui.UpdateBar.Visibility = 'Visible'
+                $script:NewsDot = $true; Update-NavDots
             }
         } catch { Write-Log "update.json distant illisible : $_" }
     })
@@ -3019,27 +3050,35 @@ function New-Card($acc) {
     $extra = New-Object Windows.Controls.StackPanel
     [Windows.Controls.Grid]::SetRow($extra, 1); [Windows.Controls.Grid]::SetColumn($extra, 1); [Windows.Controls.Grid]::SetColumnSpan($extra, 3)
 
-    # Quota (dernier releve de Claude Desktop pour ce compte)
+    # Quota (dernier releve de Claude Desktop ou d'un terminal de ce compte) : chiffres, heure de remise a
+    # zero de la fenetre de 5 h, et "revenu" (pastille verte) quand cette heure est passee
     $q = $script:Quota[$acc.id]
     if ($q) {
         $qt = New-Object Windows.Controls.TextBlock; $qt.FontSize = 11.5; $qt.Margin = '0,5,0,0'; $qt.TextTrimming = 'CharacterEllipsis'
-        $parts = @()
-        if ($null -ne $q.FiveHour) { $parts += , @((T 'quota.fh'), $q.FiveHour) }
-        if ($null -ne $q.Week) { $parts += , @((T 'quota.week'), $q.Week) }
-        $first = $true
-        foreach ($pp in $parts) {
-            if (-not $first) { $sep = New-Object Windows.Documents.Run('  ·  '); $sep.Foreground = Brush '#5E5672'; $qt.Inlines.Add($sep) }
-            $first = $false
-            $lb = New-Object Windows.Documents.Run("$($pp[0]) "); $lb.Foreground = Brush '#9C93AE'; $qt.Inlines.Add($lb)
-            $val = New-Object Windows.Documents.Run((T 'quota.pct' $pp[1])); $val.FontWeight = [Windows.FontWeights]::SemiBold
-            $val.Foreground = Brush $(if ($pp[1] -ge 90) { '#FF7A8A' } elseif ($pp[1] -ge 70) { '#FFB38A' } else { '#CFC6E0' })
-            $qt.Inlines.Add($val)
-        }
-        $ago = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $q.At))); $ago.Foreground = Brush '#7E7594'; $qt.Inlines.Add($ago)
         $ci = [Globalization.CultureInfo]::GetCultureInfo($script:Lang)
+        $addRun = { param($text, $color, [bool]$bold = $false)
+            $r = New-Object Windows.Documents.Run($text); $r.Foreground = Brush $color
+            if ($bold) { $r.FontWeight = [Windows.FontWeights]::SemiBold }
+            $qt.Inlines.Add($r)
+        }
+        $first = $true
+        $sep = { if (-not $first) { & $addRun '  ·  ' '#5E5672' }; Set-Variable -Name first -Value $false -Scope 1 }
+        if ($q.FiveHourBack -or $q.WeekBack) {
+            & $addRun ([string][char]0x25CF + ' ') '#8CEBD7'
+            $which = @(); if ($q.FiveHourBack) { $which += T 'quota.fh' }; if ($q.WeekBack) { $which += T 'quota.week' }
+            & $addRun (T 'quota.back' ($which -join ', ') ($(if ($q.FiveHourBack) { $q.FiveHourBack } else { $q.WeekBack }).ToString('t', $ci))) '#8CEBD7' $true
+            $first = $false
+        }
+        foreach ($pp in @(@('fh', $q.FiveHour, $q.FiveHourReset), @('week', $q.Week, $null))) {
+            if ($null -eq $pp[1]) { continue }
+            & $sep
+            & $addRun ((T "quota.$($pp[0])") + ' ') '#9C93AE'
+            & $addRun (T 'quota.pct' $pp[1]) $(if ($pp[1] -ge 90) { '#FF7A8A' } elseif ($pp[1] -ge 70) { '#FFB38A' } else { '#CFC6E0' }) $true
+            if ($pp[2]) { & $addRun (' ' + (T $(if ($q.FiveHourEstimated) { 'quota.until.est' } else { 'quota.until' }) $pp[2].ToString('t', $ci))) '#9C93AE' }
+        }
+        & $addRun ('  ·  ' + (T 'quota.ago' (Format-Ago $q.At))) '#7E7594'
         $tip = T 'quota.tip' $q.At.ToString('g', $ci)
-        # Heures de remise a zero : connues seulement par la ligne d'etat d'un terminal de ce compte
-        if ($q.FiveHourReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.fh') $q.FiveHourReset.ToString('t', $ci)) }
+        if ($q.FiveHourReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.fh') $q.FiveHourReset.ToString('t', $ci)) + $(if ($q.FiveHourEstimated) { ' ' + (T 'quota.estimated') } else { '' }) }
         if ($q.WeekReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.week') $q.WeekReset.ToString('ddd d MMM HH:mm', $ci)) }
         $qt.ToolTip = $tip
         [void]$extra.Children.Add($qt)
@@ -3166,6 +3205,39 @@ function Move-AccountUp([string]$id) {
 }
 
 # Terminal Claude Code d'un compte : $dir vide = choisir le dossier
+# Nom de la session a l'ouverture d'un terminal (propose : dossier + date). $null = annule.
+function New-TerminalNameDialog($acc, [string]$default) {
+    $w = New-Object Windows.Window
+    $w.WindowStyle = 'None'; $w.AllowsTransparency = $true; $w.Background = [Windows.Media.Brushes]::Transparent
+    $w.SizeToContent = 'Height'; $w.Width = 380; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false
+    if ($Window.IsVisible) { $w.Owner = $Window; $w.WindowStartupLocation = 'CenterOwner' } else { $w.WindowStartupLocation = 'CenterScreen' }
+    $w.FontFamily = $Window.FontFamily
+    $bd = New-Object Windows.Controls.Border
+    $bd.Background = Brush '#211C2B'; $bd.BorderBrush = Brush '#3F3754'; $bd.BorderThickness = 1; $bd.CornerRadius = 12; $bd.Padding = 18
+    $sp = New-Object Windows.Controls.StackPanel
+    $tt = New-Object Windows.Controls.TextBlock; $tt.Text = T 'term.name.title' $acc.name; $tt.Foreground = Brush '#F2EEF8'; $tt.FontSize = 14; $tt.FontWeight = 'SemiBold'; $tt.TextWrapping = 'Wrap'
+    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = T 'term.name.hint'; $hint.Foreground = Brush '#9C93AE'; $hint.FontSize = 11; $hint.TextWrapping = 'Wrap'; $hint.Margin = '0,4,0,10'
+    $tb = New-Object Windows.Controls.TextBox; $tb.Text = $default; $tb.FontSize = 13; $tb.Padding = '8,6'
+    $tb.Background = Brush '#2C2539'; $tb.Foreground = Brush '#F2EEF8'; $tb.CaretBrush = Brush '#F2EEF8'; $tb.BorderBrush = Brush '#4A4060'
+    $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = '0,14,0,0'
+    $cancel = New-Object Windows.Controls.Button; $cancel.Content = T 'dlg.cancel'; $cancel.Style = $Window.FindResource('GhostBtn'); $cancel.Padding = '14,6'; $cancel.IsCancel = $true
+    $ok = New-Object Windows.Controls.Button; $ok.Content = T 'term.name.open'; $ok.Style = $Window.FindResource('GhostBtn'); $ok.Padding = '14,6'; $ok.Margin = '8,0,0,0'; $ok.IsDefault = $true
+    $ok.Add_Click({ $w.DialogResult = $true })
+    [void]$row.Children.Add($cancel); [void]$row.Children.Add($ok)
+    foreach ($c in $tt, $hint, $tb, $row) { [void]$sp.Children.Add($c) }
+    $bd.Child = $sp; $w.Content = $bd
+    $w.Add_MouseLeftButtonDown({ try { $w.DragMove() } catch {} })
+    $w.Add_ContentRendered({ $tb.Focus(); $tb.SelectAll() })
+    return [pscustomobject]@{ Window = $w; Box = $tb }
+}
+function Read-TerminalName($acc, [string]$default) {
+    $d = New-TerminalNameDialog $acc $default
+    $tb = $d.Box
+    if (-not $d.Window.ShowDialog()) { return $null }
+    $n = ($tb.Text -replace '\s+', ' ').Trim()
+    if (-not $n) { $n = $default }
+    return $n
+}
 function Open-AccountTerminal([string]$id, [string]$dir) {
     [void](Sync-State)
     $acc = Get-Acc $id
@@ -3180,8 +3252,10 @@ function Open-AccountTerminal([string]$id, [string]$dir) {
         if ($dlg.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { return }
         $dir = $dlg.SelectedPath
     }
+    $name = Read-TerminalName $acc (Get-TerminalName $acc $dir)
+    if ($null -eq $name) { return }
     try {
-        Start-AccountTerminal $acc $dir
+        Start-AccountTerminal $acc $dir $name
         Add-TerminalDir $acc $dir
         Save-State
     } catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
@@ -3213,6 +3287,25 @@ function Confirm-Remove($acc) {
     try { Remove-Account $acc; Render-Accounts } catch { [Windows.MessageBox]::Show("$_", 'Claude Switch') | Out-Null }
 }
 
+# Pastilles des onglets : Nouveautes (mise a jour sortie, nouveautes pas encore vues) et Comptes
+# (quota revenu pendant qu'on regardait un autre onglet ; vu des qu'on revient sur les comptes)
+$script:NewsDot = $false
+$script:QuotaBackSeen = @{}
+function Set-NavDot($btn, [bool]$on) {
+    try { [void]$btn.ApplyTemplate(); $d = $btn.Template.FindName('dot', $btn); if ($d) { $d.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' }) } } catch {}
+}
+function Get-QuotaBackKeys {
+    @(foreach ($id in @($script:Quota.Keys)) {
+        $q = $script:Quota[$id]
+        if ($q.FiveHourBack) { "$id|fh|$($q.FiveHourBack.Ticks)" }
+        if ($q.WeekBack) { "$id|w|$($q.WeekBack.Ticks)" }
+    })
+}
+function Update-NavDots {
+    if ($ui.ViewAccounts.Visibility -eq 'Visible') { foreach ($k in Get-QuotaBackKeys) { $script:QuotaBackSeen[$k] = $true } }
+    Set-NavDot $ui.NavAccounts ([bool]@(Get-QuotaBackKeys | Where-Object { -not $script:QuotaBackSeen[$_] }).Count)
+    Set-NavDot $ui.NavNotes ([bool]$script:NewsDot)
+}
 function Update-CodeSess {
     try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
     $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" }) -join ',') })) -join ';'
@@ -3221,7 +3314,7 @@ function Update-CodeSess {
     foreach ($a in @($script:State.accounts)) {
         try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" }
         $qq = $script:Quota[$a.id]
-        if ($qq) { $script:CodeSessSig += "|$($a.id):$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)" }
+        if ($qq) { $script:CodeSessSig += "|$($a.id):$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)/$($qq.FiveHourReset)/$($qq.FiveHourBack)/$($qq.WeekBack)" }
     }
 }
 
@@ -3251,6 +3344,7 @@ function Render-Accounts {
     Show-Hotkey
     $cur = Get-Acc $script:State.desktopActive
     $ui.Subtitle.Text = $(if ($cur) { T 'subtitle.connected' $cur.name } else { T 'subtitle.default' })
+    Update-NavDots
 }
 
 # --- Bascule depuis l'UI ---
@@ -3284,7 +3378,9 @@ function Invoke-SwitchUi($acc, [string]$kind) {
         if ($script:SwitchWarning) { Show-Result (T 'sw.warn' $script:SwitchWarning) $false; return }
         Show-Result (Get-SwitchMessage $acc $kind) $true
         Wait-Pump $(if ($kind -eq 'first') { 3500 } elseif ($script:SwitchNote) { 3000 } else { 1200 })
-        if ($script:State.settings.closeAfter) { $Window.Close() } else { $ui.Overlay.Visibility = 'Collapsed' }
+        # Reduite plutot que fermee : elle reste dans la barre des taches, prete pour la prochaine bascule
+        $ui.Overlay.Visibility = 'Collapsed'
+        if ($script:State.settings.closeAfter) { $Window.WindowState = 'Minimized' }
     } catch {
         Write-Log "ERREUR : $_"
         [void](Sync-State)
@@ -3569,7 +3665,7 @@ $ui.BtnSharedMaster.Add_Click({ param($s, $e)
             [void](Get-Setting 'settingsMaster' ''); $script:State.settings.settingsMaster = $id; Save-State
             Show-SharedMaster
             if ($acc) {
-                try { [void](Sync-SharedSettings -Force); Show-Result (T 'shared.done' $acc.name) $true }
+                try { [void](Sync-SharedSettings -Force); Show-Result (T 'shared.done' $acc.name) $true; Wait-Pump 1600; $ui.Overlay.Visibility = 'Collapsed' }
                 catch { Write-Log "Reglages partages : $_"; Show-Result $_.Exception.Message $false }
             }
         })
@@ -3598,6 +3694,8 @@ $ui.BtnClose.Add_Click({ $Window.Close() })
 $ui.BtnMin.Add_Click({ $Window.WindowState = 'Minimized' })
 $ui.BtnAdd.Add_Click({ Open-Dialog $null })
 $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
+# Un resultat affiche (pas une attente en cours) se ferme aussi d'un clic n'importe ou : jamais bloque
+$ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
@@ -3642,7 +3740,11 @@ $stateTimer.Interval = [TimeSpan]::FromSeconds(1)
 $stateTimer.Add_Tick({
     if ($script:Switching -or $script:CapturingHotkey) { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
-    if ($ui.ViewAccounts.Visibility -ne 'Visible') { return }
+    if ($ui.ViewAccounts.Visibility -ne 'Visible') {
+        $script:DotTick = ($script:DotTick + 1) % 10
+        if ($script:DotTick -eq 0) { try { Update-CodeSess; Update-NavDots } catch { Write-Log "Pastilles : $_" } }
+        return
+    }
     if (Sync-State) { Render-Accounts; return }
     # Etat des sessions Claude Code : toutes les 2 s, cartes redessinees seulement s'il a change
     $script:SessTick = -not $script:SessTick
@@ -3662,7 +3764,7 @@ if ($lastSeen -ne $AppVersion) {
     if (-not (Test-NotesWorthShowing $missed)) {
         # Petites corrections seulement : pas de bandeau (elles restent dans les notes de patch)
     } elseif ($lastSeen -and ($missed.Count -gt 1)) {
-        $script:WhatsNew = $true
+        $script:WhatsNew = $true; $script:NewsDot = $true
         # Juste un titre et le lien vers les notes de patch : le detail est sur leur page
         $ui.UpdateText.Text = T 'whatsnew.since' $lastSeen
         $ui.UpdateNotes.Visibility = 'Collapsed'
@@ -3670,7 +3772,7 @@ if ($lastSeen -ne $AppVersion) {
         $ui.BtnUpdate.Content = T 'update.ok'
         $ui.UpdateBar.Visibility = 'Visible'
     } elseif ($lastSeen -and $script:LocalNotes) {
-        $script:WhatsNew = $true
+        $script:WhatsNew = $true; $script:NewsDot = $true
         $ui.UpdateText.Text = T 'whatsnew.title' $AppVersion
         $ui.UpdateNotes.Visibility = 'Collapsed'
         $ui.BtnAllNotes.Visibility = 'Visible'
@@ -3681,13 +3783,14 @@ if ($lastSeen -ne $AppVersion) {
 }
 # Reglages Claude Code partages : rattrape une modification du compte principal faite depuis
 try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" }
+$Window.Add_ContentRendered({ Update-NavDots })
 
 # Une mise a jour n'a pas demarre et l'ancienne version a ete remise : on le dit une fois
 if (Test-Path $SkipFile) {
     try {
         $lines = @([IO.File]::ReadAllLines($SkipFile))
         if ($lines.Count -eq 1 -and $lines[0].Trim()) {
-            $script:WhatsNew = $true
+            $script:WhatsNew = $true; $script:NewsDot = $true
             $ui.UpdateText.Text = T 'rollback.title' $lines[0].Trim()
             $ui.UpdateNotes.Text = T 'rollback.text'
             $ui.UpdateNotes.Visibility = 'Visible'
@@ -3783,6 +3886,13 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
                 Open-Dialog @($script:State.accounts)[1]; Save-Snap 'modifier'; $ui.Dialog.Visibility = 'Collapsed'
+                # Nom de la conversation a l'ouverture d'un terminal (fenetre a part : rendue hors ecran)
+                $nd = New-TerminalNameDialog @($script:State.accounts)[0] 'ClaudeSwitch · 4 déc. 18:15'
+                $nc = $nd.Window.Content; $nd.Window.Content = $null
+                $nc.Measure((New-Object Windows.Size(380, [double]::PositiveInfinity))); $nc.Arrange((New-Object Windows.Rect(0, 0, 380, $nc.DesiredSize.Height))); $nc.UpdateLayout()
+                $nb = New-Object Windows.Media.Imaging.RenderTargetBitmap(380, [int]$nc.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $nb.Render($nc)
+                $ne = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ne.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($nb))
+                $nf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-nom-terminal.png")); try { $ne.Save($nf) } finally { $nf.Close() }
                 Show-Guide $false
             } else { Show-Guide $true }
             for ($i = 1; $i -le (Get-GuideCount); $i++) { Set-GuideStep $i; Save-Snap "guide$i" }

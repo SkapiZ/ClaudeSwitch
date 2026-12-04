@@ -621,6 +621,14 @@ try {
     Check 'quota : fichier en cours d''ecriture -> derniere lecture gardee' ($qr.FiveHour -eq 1 -and $qr.Week -eq 2)
     Remove-Item (Join-Path $qLive 'plan-usage-history.json')
     Check 'quota : pas de fichier -> rien' ($null -eq (Get-AccountQuota $qa $nowQ))
+    # Heure de remise a zero deduite des releves de Desktop : debut de la serie en cours + 5 h
+    & $hist $qLive @(@{ t = (& $msQ 400); org = 'o'; u = @{ fh = 60; sd = 10 } }, @{ t = (& $msQ 120); org = 'o'; u = @{ fh = 5; sd = 12 } }, @{ t = (& $msQ 30); org = 'o'; u = @{ fh = 40; sd = 15 } })
+    $qr = Get-AccountQuota $qa $nowQ
+    Check 'quota : remise a zero deduite (premier releve de la fenetre + 5 h), notee estimee' ($qr.FiveHour -eq 40 -and $qr.FiveHourEstimated -and [Math]::Abs(($qr.FiveHourReset - $nowQ.AddMinutes(-120).AddHours(5)).TotalMinutes) -lt 1)
+    Check 'quota : remise a zero, aucune heure passee -> chiffre encore valable' ($null -eq $qr.FiveHourBack)
+    $qr = Get-AccountQuota $qa $nowQ.AddHours(3.5)
+    Check 'quota : heure passee -> "revenu", plus de chiffre 5 h' ($null -eq $qr.FiveHour -and $qr.FiveHourBack -and [Math]::Abs(($qr.FiveHourBack - $nowQ.AddMinutes(-120).AddHours(5)).TotalMinutes) -lt 1 -and $qr.Week -eq 15)
+    Check 'quota : "revenu" oublie 5 h apres' ($null -eq (Get-AccountQuota $qa $nowQ.AddHours(9)).FiveHourBack)
     Check 'quota : "il y a"' ((Format-Ago $nowQ.AddMinutes(-5) $nowQ) -eq (T 'unit.min' 5) -and (Format-Ago $nowQ.AddMinutes(-190) $nowQ) -eq (T 'unit.h' 3) -and (Format-Ago $nowQ.AddDays(-3) $nowQ) -eq (T 'unit.d' 3) -and (Format-Ago $nowQ $nowQ) -eq (T 'unit.min' 1))
     $script:State.desktopActive = $keepAct; $script:State.dataDir = $keepDir
     Remove-Item (Join-Path $DeskStash 'qb2'), $qRoot -Recurse -Force -ErrorAction SilentlyContinue

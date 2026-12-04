@@ -204,12 +204,17 @@
           <ControlTemplate TargetType="Button">
             <Border x:Name="b" Background="Transparent" CornerRadius="12" Padding="1,8,1,7" Margin="1,0">
               <StackPanel HorizontalAlignment="Center">
-                <TextBlock x:Name="ic" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center"
-                           Foreground="{TemplateBinding Foreground}" RenderTransformOrigin="0.5,0.5">
-                  <TextBlock.RenderTransform>
-                    <ScaleTransform/>
-                  </TextBlock.RenderTransform>
-                </TextBlock>
+                <Grid HorizontalAlignment="Center">
+                  <TextBlock x:Name="ic" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="16" HorizontalAlignment="Center"
+                             Foreground="{TemplateBinding Foreground}" RenderTransformOrigin="0.5,0.5">
+                    <TextBlock.RenderTransform>
+                      <ScaleTransform/>
+                    </TextBlock.RenderTransform>
+                  </TextBlock>
+                  <!-- Pastille (nouveautes, quota revenu) : affichee par le code -->
+                  <Ellipse x:Name="dot" Width="8" Height="8" Fill="#FF5C7A" Stroke="#211C2B" StrokeThickness="1.5"
+                           HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-7,0" Visibility="Collapsed" IsHitTestVisible="False"/>
+                </Grid>
                 <TextBlock Text="{TemplateBinding Content}" FontSize="10" Margin="0,5,0,0" HorizontalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Foreground="{TemplateBinding Foreground}"/>
               </StackPanel>
