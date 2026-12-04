@@ -1162,6 +1162,8 @@ function Read-SessionFile($f) {
 
 # Sessions vivantes d'un dossier Claude Code. Status : busy, waiting, done (fini il y a moins de
 # $DoneMinutes min), open (ouverte, rien de neuf).
+$script:SessBusySeen = @{}
+$script:SessDoneAt = @{}
 function Get-CodeSessions([string]$dir) {
     $files = @(Get-ChildItem (Join-Path $dir 'sessions') -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match '^\d+$' })
     if (-not $files.Count) { return @() }
@@ -1185,6 +1187,14 @@ function Get-CodeSessions([string]$dir) {
         $st = switch ([string]$j.status) { 'busy' { 'busy' } 'waiting' { 'waiting' } default { 'open' } }
         # "Termine" : la session a deja travaille (pas juste ouverte) et vient de finir
         if ($j.status -eq 'idle' -and $since -and $started -and ($since - $started).TotalSeconds -gt 10 -and ($now - $since).TotalMinutes -lt $DoneMinutes) { $st = 'done' }
+        # Fin vue par l'app elle-meme : une session vue "en cours" qui ne l'est plus vient de finir, meme si
+        # Claude Code n'a pas date ce changement (sinon une longue tache finie ne s'affichait jamais)
+        $key = "$($j.pid)-$ft"
+        if ($st -eq 'busy') { $script:SessBusySeen[$key] = $true; $script:SessDoneAt.Remove($key) }
+        elseif ($st -eq 'open' -and $script:SessBusySeen[$key]) {
+            if (-not $script:SessDoneAt.ContainsKey($key)) { $script:SessDoneAt[$key] = $now }
+            if (($now - $script:SessDoneAt[$key]).TotalMinutes -lt $DoneMinutes) { $st = 'done'; $since = $script:SessDoneAt[$key] }
+        }
         $name = [string]$j.name
         if (-not $name -and $j.cwd) { $name = Split-Path ([string]$j.cwd) -Leaf }
         $out += [pscustomobject]@{
@@ -1944,6 +1954,75 @@ namespace ClaudeSwitchUi {
     public static class Native {
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
     }
+    // Bulle flottante : image ronde avec transparence (UpdateLayeredWindow), toujours devant, sans
+    // bouton dans la barre des taches, ne prend jamais le focus. Glisser = deplacer (aimantee au bord
+    // le plus proche), survol = Hovered, clic = Clicked.
+    public class BubbleForm : Form {
+        [StructLayout(LayoutKind.Sequential)] struct PT { public int x, y; public PT(int a, int b) { x = a; y = b; } }
+        [StructLayout(LayoutKind.Sequential)] struct SZ { public int cx, cy; public SZ(int a, int b) { cx = a; cy = b; } }
+        [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte op, flags, alpha, format; }
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, ref PT pos, ref SZ size, IntPtr src, ref PT srcPos, int key, ref BLEND b, int flags);
+        [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+        [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+        public event EventHandler Clicked, Hovered, Moved;
+        Point downCursor, downLoc; bool down, moved;
+        Timer hover = new Timer();
+        public BubbleForm() {
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true;
+            Cursor = Cursors.Hand;
+            hover.Interval = 380;
+            hover.Tick += delegate { hover.Stop(); if (!down && Hovered != null) Hovered(this, EventArgs.Empty); };
+        }
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override CreateParams CreateParams { get {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= 0x80000 | 0x80 | 0x8000000 | 0x8;   // calque, outil (pas de bouton), sans activation, devant
+            return cp; } }
+        public void SetBitmap(Bitmap bmp) {
+            IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hb = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hb);
+            try {
+                PT pos = new PT(Left, Top), src = new PT(0, 0); SZ sz = new SZ(bmp.Width, bmp.Height);
+                BLEND b = new BLEND(); b.op = 0; b.flags = 0; b.alpha = 255; b.format = 1;
+                Size = new Size(bmp.Width, bmp.Height);
+                UpdateLayeredWindow(Handle, screen, ref pos, ref sz, mem, ref src, 0, ref b, 2);
+            } finally { SelectObject(mem, old); DeleteObject(hb); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
+        }
+        // Bord gauche ou droit le plus proche de l'ecran ou elle est, sans depasser en haut ni en bas
+        public void Snap() {
+            Rectangle wa = Screen.FromPoint(new Point(Left + Width / 2, Top + Height / 2)).WorkingArea;
+            int x = (Left + Width / 2 < wa.Left + wa.Width / 2) ? wa.Left + 4 : wa.Right - Width - 4;
+            int y = Math.Max(wa.Top + 4, Math.Min(Top, wa.Bottom - Height - 4));
+            Location = new Point(x, y);
+        }
+        public bool OnRightSide() { Rectangle wa = Screen.FromControl(this).WorkingArea; return Left + Width / 2 > wa.Left + wa.Width / 2; }
+        protected override void OnMouseEnter(EventArgs e) { hover.Stop(); hover.Start(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover.Stop(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) {
+            hover.Stop();
+            if (e.Button == MouseButtons.Left) { down = true; moved = false; downCursor = Cursor.Position; downLoc = Location; }
+            base.OnMouseDown(e);
+        }
+        protected override void OnMouseMove(MouseEventArgs e) {
+            if (down) {
+                int dx = Cursor.Position.X - downCursor.X, dy = Cursor.Position.Y - downCursor.Y;
+                if (!moved && Math.Abs(dx) + Math.Abs(dy) > 5) moved = true;
+                if (moved) Location = new Point(downLoc.X + dx, downLoc.Y + dy);
+            }
+            base.OnMouseMove(e);
+        }
+        protected override void OnMouseUp(MouseEventArgs e) {
+            if (e.Button == MouseButtons.Left && down) {
+                down = false;
+                if (moved) { Snap(); if (Moved != null) Moved(this, EventArgs.Empty); }
+                else if (Clicked != null) Clicked(this, EventArgs.Empty);
+            } else if (e.Button == MouseButtons.Right && Hovered != null) Hovered(this, EventArgs.Empty);
+            base.OnMouseUp(e);
+        }
+    }
     public class DarkColors : ProfessionalColorTable {
         static Color Bg = Color.FromArgb(33, 28, 43), Hover = Color.FromArgb(58, 51, 80), Line = Color.FromArgb(63, 55, 84);
         public override Color ToolStripDropDownBackground { get { return Bg; } }
@@ -2166,6 +2245,8 @@ namespace ClaudeSwitchUi {
         [void]$menu.Items.Add((New-Object Windows.Forms.ToolStripSeparator))
         $open = $menu.Items.Add((T 'tray.open'))
         $open.Add_Click({ Start-AppProcess '' })
+        $bub = $menu.Items.Add($(if (Get-Setting 'bubble' $false) { T 'tray.bubble.hide' } else { T 'tray.bubble.show' }))
+        $bub.Add_Click({ [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble })
         $hide = $menu.Items.Add((T 'tray.hide'))
         $hide.Add_Click({
             [void](Sync-State)
@@ -2174,6 +2255,60 @@ namespace ClaudeSwitchUi {
             [void]$quitEv.Set()
         })
     })
+
+    # Bulle flottante (reglage "bubble") : compte actif, anneau de sa couleur, pastille de l'etat des
+    # sessions. Survol = ce meme menu rapide, clic = la fenetre, glisser = la ranger ailleurs.
+    $script:Bubble = $null; $script:BubbleSig = ''
+    function New-BubbleImage {
+        $acc = Get-Acc $script:State.desktopActive
+        $sz = 58; $bmp = New-Object Drawing.Bitmap($sz, $sz, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $g = [Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'
+        for ($i = 4; $i -ge 1; $i--) { $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(14, 0, 0, 0))), (4 - $i), (5 - $i), (50 + 2 * $i), (50 + 2 * $i)) }   # ombre douce
+        $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(255, 26, 22, 34))), 4, 3, 50, 50)
+        $ring = $(if ($acc) { [Drawing.ColorTranslator]::FromHtml($acc.color) } else { [Drawing.Color]::FromArgb(255, 140, 200) })
+        $g.DrawEllipse((New-Object Drawing.Pen($ring, 2.5)), 5.5, 4.5, 47, 47)
+        if ($acc) { $av = New-TrayAvatar $acc 40; $g.DrawImage($av, 9, 8, 40, 40); $av.Dispose() }
+        else { $ic = $script:BaseIcon.ToBitmap(); $g.DrawImage($ic, 17, 16, 24, 24); $ic.Dispose() }
+        # Pastille : attend une reponse > termine > en cours
+        $all = @(foreach ($k in @($script:TraySess.Keys)) { @($script:TraySess[$k] | Where-Object { $_ -and -not $_.Desktop }) })
+        $dot = $null
+        foreach ($st in 'waiting', 'done', 'busy') { if (@($all | Where-Object { $_.Status -eq $st }).Count) { $dot = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }[$st]; break } }
+        if ($dot) {
+            $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(255, 26, 22, 34))), 39, 3, 16, 16)
+            $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.ColorTranslator]::FromHtml($dot))), 41.5, 5.5, 11, 11)
+        }
+        $g.Dispose()
+        return $bmp
+    }
+    function Update-Bubble {
+        $want = [bool](Get-Setting 'bubble' $false)
+        if (-not $want) { if ($script:Bubble) { $script:Bubble.Close(); $script:Bubble.Dispose(); $script:Bubble = $null; $script:BubbleSig = '' }; return }
+        if (-not $script:Bubble) {
+            $b = New-Object ClaudeSwitchUi.BubbleForm
+            $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+            $b.Location = New-Object Drawing.Point(($wa.Right - 62), ($wa.Top + [int]($wa.Height * 0.35)))
+            $pos = [string](Get-Setting 'bubblePos' '')
+            if ($pos -match '^(-?\d+),(-?\d+)$') {
+                $pt = New-Object Drawing.Point([int]$Matches[1], [int]$Matches[2])
+                if (@([Windows.Forms.Screen]::AllScreens | Where-Object { $_.WorkingArea.Contains($pt) }).Count) { $b.Location = $pt }   # ecran encore branche
+            }
+            $b.Add_Moved({ param($s, $e) [void](Sync-State); [void](Get-Setting 'bubblePos' ''); $script:State.settings.bubblePos = "$($s.Left),$($s.Top)"; Save-State })
+            $b.Add_Clicked({ $menu.Close(); Start-AppProcess '' })
+            $b.Add_Hovered({ param($s, $e)
+                if ($menu.Visible) { return }
+                if ($s.OnRightSide()) { $menu.Show($s, (New-Object Drawing.Point(-4, 0)), [Windows.Forms.ToolStripDropDownDirection]::Left) }
+                else { $menu.Show($s, (New-Object Drawing.Point(($s.Width + 4), 0)), [Windows.Forms.ToolStripDropDownDirection]::Right) }
+            })
+            $b.Show(); $b.Snap()
+            $script:Bubble = $b; $script:BubbleSig = ''
+        }
+        $sig = "$($script:State.desktopActive)|" + (Get-Acc $script:State.desktopActive).color + '|' + (@(foreach ($k in @($script:TraySess.Keys)) { @($script:TraySess[$k] | Where-Object { $_ -and -not $_.Desktop } | ForEach-Object { $_.Status }) }) -join ',')
+        if ($sig -ne $script:BubbleSig) {
+            $img = New-BubbleImage; $script:Bubble.SetBitmap($img); $img.Dispose()
+            $script:BubbleSig = $sig
+        }
+        if (-not $script:Bubble.Visible) { $script:Bubble.Show() }
+    }
 
     # Clic gauche = meme menu que le clic droit
     $showMenu = [Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance,NonPublic')
@@ -2185,19 +2320,24 @@ namespace ClaudeSwitchUi {
     $timer.Add_Tick({
         if ($quitEv.WaitOne(0)) {
             $timer.Stop(); $hotkey.Clear(); $hotkey.DestroyHandle()
+            if ($script:Bubble) { $script:Bubble.Close() }
             $ni.Visible = $false; $ni.Dispose()
             [Windows.Forms.Application]::Exit()
             return
         }
-        if (-not $script:Switching -and (Sync-State)) { Update-TrayLook; Update-Hotkey }
+        if (-not $script:Switching -and (Sync-State)) { Update-TrayLook; Update-Hotkey; try { Update-Bubble } catch { Write-Log "Bulle : $_" } }
         $script:SessTick = ($script:SessTick + 1) % 2
-        if ($script:SessTick -eq 0) { try { Update-CodeWatch } catch { Write-Log "Suivi des sessions Claude Code : $_" } }
+        if ($script:SessTick -eq 0) {
+            try { Update-CodeWatch } catch { Write-Log "Suivi des sessions Claude Code : $_" }
+            try { Update-Bubble } catch { Write-Log "Bulle : $_" }
+        }
         $script:SlowTick = ($script:SlowTick + 1) % 60
         if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
         if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
     })
     Update-TrayLook
     Update-Hotkey
+    try { Update-Bubble } catch { Write-Log "Bulle : $_" }
     $timer.Start()
     $ni.Visible = $true
     Write-Log "Icone pres de l'horloge lancee"
@@ -3331,6 +3471,7 @@ function Render-Accounts {
     $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
     $ui.ToggleTray.IsChecked = Get-TraySetting
+    $ui.ToggleBubble.IsChecked = [bool](Get-Setting 'bubble' $false)
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
@@ -3713,6 +3854,18 @@ $ui.ToggleTray.Add_Click({
     $ui.ToggleNotify.IsEnabled = $script:State.settings.tray; $ui.ToggleNotify.Opacity = $(if ($script:State.settings.tray) { 1 } else { 0.5 })
     $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
     try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
+})
+# La bulle vit dans le meme programme que l'icone pres de l'horloge : l'allumer allume l'icone
+$ui.ToggleBubble.Add_Click({
+    [void](Sync-State); [void](Get-Setting 'bubble' $false)
+    $script:State.settings.bubble = [bool]$ui.ToggleBubble.IsChecked
+    if ($script:State.settings.bubble -and -not (Get-TraySetting)) {
+        $script:State.settings.tray = $true; $ui.ToggleTray.IsChecked = $true
+        Save-State
+        try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" }
+        Show-Hotkey
+        $ui.ToggleNotify.IsEnabled = $true; $ui.ToggleNotify.Opacity = 1; $ui.ToggleNotifyQuota.IsEnabled = $true; $ui.ToggleNotifyQuota.Opacity = 1
+    } else { Save-State }
 })
 $Window.Add_KeyDown({ param($s, $e)
     if ($e.Key -eq 'Escape') {

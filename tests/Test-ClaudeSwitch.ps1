@@ -454,8 +454,17 @@ try {
     Write-Sess "$PID.json" @{ pid = $PID; procStartFt = $myFt; name = 'Ma tache'; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 120000; entrypoint = 'claude-desktop' }
     $s1 = @(Get-CodeSessions $sd)[0]
     Check 'fini il y a 2 min : termine (nom donne, onglet Code de l''app)' ($s1.Status -eq 'done' -and $s1.Name -eq 'Ma tache' -and $s1.Desktop)
+    $script:SessBusySeen = @{}; $script:SessDoneAt = @{}
     Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
     Check 'fini il y a 30 min : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    # Longue tache : Claude Code ne date pas toujours la fin. Vue "en cours" puis plus : terminee
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'busy'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
+    [void](Get-CodeSessions $sd)
+    Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 1800000 }
+    Check 'vue en cours puis plus : terminee, meme sans heure de fin' (@(Get-CodeSessions $sd)[0].Status -eq 'done')
+    $script:SessDoneAt["$PID-$myFt"] = (Get-Date).AddMinutes(-20)
+    Check 'terminee il y a 20 min (vu par l''app) : simplement ouverte' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
+    $script:SessBusySeen = @{}; $script:SessDoneAt = @{}
     Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'idle'; startedAt = $nowMs - 3000; statusUpdatedAt = $nowMs - 2000 }
     Check 'juste ouverte, rien fait : pas termine' (@(Get-CodeSessions $sd)[0].Status -eq 'open')
     Write-Sess "$PID.json" @{ pid = $PID; procStart = $myFt; status = 'waiting'; waitingFor = 'dialog open'; statusUpdatedAt = $nowMs }
