@@ -450,7 +450,7 @@ try {
         [pscustomobject]@{ id = 'c1'; name = 'Perso'; email = 'a@b.c'; color = '#FF8CC8'; avatar = '' },
         [pscustomobject]@{ id = 'c2'; name = 'Travail'; email = 'd@e.f'; color = '#8CEBD7'; avatar = '' })
     $script:State.desktopActive = 'c1'
-    $script:CompSess = @{ c2 = @([pscustomobject]@{ Status = 'busy'; Name = 'site'; Desktop = $false; Since = (Get-Date); Key = 'k' }) }
+    $script:CompSess = @{ c2 = @([pscustomobject]@{ Status = 'busy'; Name = 'site'; Desktop = $true; Since = (Get-Date); Key = 'k' }) }   # onglet Code de l'app : compte aussi
     $cmp = $null
     Check 'compagnon : la fenetre se construit' ((Throws { $script:cmp0 = New-Companion }) -eq '') (Throws { [void](New-Companion) })
     $cmp = $script:Comp
@@ -466,13 +466,35 @@ try {
     Open-CompFan
     Check 'compagnon : eventail = les comptes + l''app' ($cmp.Fan.Children.Count -eq 3 -and $cmp.FanOpen)
     $it = $cmp.Fan.Children[1]; Show-CompCard $it.Tag.Entry $it.Tag.X $it.Tag.Y
-    $cardText = (@($cmp.CardBody.Children | ForEach-Object { if ($_ -is [Windows.Controls.TextBlock]) { $_.Text } }) -join '|')
-    Check 'compagnon : fiche du compte survole (nom, invitation a basculer)' ($cmp.Card.Visibility -eq 'Visible' -and $cardText -like '*d@e.f*' -and $cardText -like ('*' + (T 'comp.click') + '*'))
+    $allText = { param($el) @(if ($el -is [Windows.Controls.TextBlock]) { if ($el.Inlines.Count) { (@($el.Inlines | ForEach-Object { $_.Text }) -join '') } else { $el.Text } } elseif ($el -is [Windows.Controls.Panel]) { foreach ($ch in $el.Children) { & $allText $ch } } elseif ($el -is [Windows.Controls.Border] -and $el.Child) { & $allText $el.Child }) }
+    $cardText = (@(foreach ($ch in $cmp.CardBody.Children) { & $allText $ch }) -join '|')
+    Check 'compagnon : fiche du compte survole (jauge, nom, e-mail, sa session), sans "clic : basculer"' ($cmp.Card.Visibility -eq 'Visible' -and $cardText -like '*d@e.f*' -and $cardText -like '*site*' -and $cardText -notlike ('*' + (T 'tray.best') + '*')) $cardText
+    Check 'compagnon : bulle du compte avec anneau de quota et pastille d''etat' (@($it.Children | Where-Object { $_ -is [Windows.Controls.Canvas] }).Count -eq 1 -and @($it.Children | Where-Object { $_ -is [Windows.Controls.Grid] }).Count -eq 1)
+    foreach ($st in $CompStyles) { Set-CompStyle $cmp $st }
+    Set-CompStyle $cmp 'robot'
+    Check 'compagnon : allure robot = tete carree + antenne, sans tete ronde' ($cmp.ShellBox.Visibility -eq 'Visible' -and $cmp.Antenna.Visibility -eq 'Visible' -and $cmp.Shell.Visibility -ne 'Visible')
+    Set-CompStyle $cmp 'inconnue'
+    Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.Shell.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible')
+    Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)
     Close-CompFan
     Check 'compagnon : eventail referme' ($cmp.Fan.Children.Count -eq 0 -and $cmp.Card.Visibility -ne 'Visible')
     Invoke-CompReact 'happy' 'bravo'
     Check 'compagnon : reaction contente (yeux plisses) et bulle de texte' ($cmp.Mood -eq 'happy' -and $cmp.HappyEyes.Visibility -eq 'Visible' -and $cmp.SpeechText.Text -eq 'bravo' -and $cmp.Speech.Opacity -eq 1)
     $script:State.accounts = $keepAccs; $script:State.desktopActive = $keepAct; $script:CompSess = @{}; $script:Comp = $null
+
+    Write-Host 'Themes'
+    Check 'theme prune : couleurs inchangees' ((Convert-ThemeHex '#211C2B' 'prune') -eq '#211C2B')
+    Check 'theme : accent remplace, couleurs d''etat et de drapeaux gardees' ((Convert-ThemeHex '#FF8CC8' 'nuit') -eq '#7FB2FF' -and (Convert-ThemeHex '#8CEBD7' 'nuit') -eq '#8CEBD7' -and (Convert-ThemeHex '#C8102E' 'braise') -eq '#C8102E')
+    $nt = Convert-ThemeHex '#211C2B' 'nuit'
+    $lum = { param($h) $r = [Convert]::ToInt32($h.Substring(1, 2), 16); $g = [Convert]::ToInt32($h.Substring(3, 2), 16); $b = [Convert]::ToInt32($h.Substring(5, 2), 16); ([Math]::Max($r, [Math]::Max($g, $b)) + [Math]::Min($r, [Math]::Min($g, $b))) / 2 }
+    Check 'theme : fond teinte, meme luminosite' ($nt -ne '#211C2B' -and [Math]::Abs((& $lum $nt) - (& $lum '#211C2B')) -le 2) $nt
+    Check 'theme : transparence gardee (#AARRGGBB)' ((Convert-ThemeHex '#F5211C2B' 'foret').StartsWith('#F5') -and (Convert-ThemeHex '#F5211C2B' 'foret').Length -eq 9)
+    $script:ThemeName = 'graphite'
+    $tx = Convert-ThemeXaml '<A Fill="#211C2B" Tag="&#xE716;" Color="#8CEBD7"/>'
+    $script:ThemeName = 'prune'
+    Check 'theme : XAML recolore, icones (&#xE716;) intactes' ($tx -like '*&#xE716;*' -and $tx -like '*#8CEBD7*' -and $tx -notlike '*#211C2B*') $tx
+    Set-Theme 'nimporte'
+    Check 'theme inconnu : prune' ($script:ThemeName -eq 'prune')
 
     Write-Host 'Suivi des sessions Claude Code'
     $sd = Join-Path $tmp 'code-suivi'
