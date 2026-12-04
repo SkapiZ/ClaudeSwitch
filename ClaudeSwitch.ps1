@@ -1314,9 +1314,14 @@ function Find-ClaudeCli {
     }
     return $best
 }
+$ClaudeEnvPattern = '^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$|CLAUDE_PREVIEW_|ANTHROPIC_|MCP_CONNECTION_|MCP_SERVER_)'
 function New-TerminalScript($acc, [string]$dir, [string]$cli) {
     $q = { param($t) "'" + ([string]$t -replace "'", "''") + "'" }
     $l = @("`$Host.UI.RawUI.WindowTitle = $(& $q ('Claude Code · ' + $acc.name))")
+    # Variables laissees par une session Claude en cours (Claude Switch lance depuis Claude, ou Windows
+    # Terminal demarre par elle) : ce terminal se croirait une sous-session (pas d'historique, mauvais compte).
+    # On ne garde que celles que l'utilisateur a lui-meme definies dans Windows.
+    $l += "foreach (`$v in @(Get-ChildItem Env: | Where-Object { `$_.Name -match '$ClaudeEnvPattern' })) { if (-not [Environment]::GetEnvironmentVariable(`$v.Name, 'User') -and -not [Environment]::GetEnvironmentVariable(`$v.Name, 'Machine')) { Remove-Item (`"Env:\`" + `$v.Name) } }"
     if ($acc.codeDir) { $l += "`$env:CLAUDE_CONFIG_DIR = $(& $q $acc.codeDir)" } else { $l += "Remove-Item Env:\CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue" }
     $l += "Set-Location -LiteralPath $(& $q $dir)"
     $hint = $(if ($acc.email) { T 'term.hint.email' $acc.name $acc.email } else { T 'term.hint' $acc.name })

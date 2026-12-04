@@ -505,6 +505,15 @@ try {
     Check 'terminal : script valide meme avec des apostrophes' (@($tsErr).Count -eq 0 -and $ts -match [regex]::Escape("CLAUDE_CONFIG_DIR = 'C:\dos''sier'") -and $ts -match [regex]::Escape("Set-Location -LiteralPath 'C:\pro''jet'"))
     $ts2 = New-TerminalScript ([pscustomobject]@{ id = 'y'; name = 'Perso'; email = ''; codeDir = '' }) 'C:\p' 'C:\cli\claude.exe'
     Check 'terminal : compte du dossier par defaut -> variable retiree' ($ts2 -match 'Remove-Item Env:\\CLAUDE_CONFIG_DIR' -and $ts2 -notmatch 'CLAUDE_CONFIG_DIR =')
+    # Lance depuis une session Claude : ses variables ne doivent pas suivre (sinon "sous-session" sans historique)
+    $tdirE = Join-Path $tmp 'term-env'; New-Item -ItemType Directory -Force -Path $tdirE | Out-Null
+    $fakeCli = Join-Path $tdirE 'faux-claude.cmd'; Set-Content $fakeCli "@set > `"$tdirE\env.txt`"" -Encoding ASCII
+    $tsE = Join-Path $tdirE 'lanceur.ps1'
+    [IO.File]::WriteAllText($tsE, (New-TerminalScript ([pscustomobject]@{ id = 'e'; name = 'E'; email = ''; codeDir = $tdirE }) $tdirE $fakeCli), (New-Object Text.UTF8Encoding($true)))
+    $env:CLAUDE_CODE_CHILD_SESSION = '1'; $env:CLAUDECODE = '1'; $env:ANTHROPIC_BASE_URL = 'http://x'
+    try { & $PsExe -NoProfile -ExecutionPolicy Bypass -File $tsE | Out-Null } finally { Remove-Item Env:\CLAUDE_CODE_CHILD_SESSION, Env:\CLAUDECODE, Env:\ANTHROPIC_BASE_URL -ErrorAction SilentlyContinue }
+    $envTxt = $(if (Test-Path "$tdirE\env.txt") { Get-Content "$tdirE\env.txt" -Raw } else { '' })
+    Check 'terminal : variables d''une session Claude retirees, dossier du compte pose' ($envTxt -and $envTxt -notmatch '(?m)^CLAUDE_CODE_CHILD_SESSION=' -and $envTxt -notmatch '(?m)^CLAUDECODE=' -and $envTxt -notmatch '(?m)^ANTHROPIC_BASE_URL=' -and $envTxt -match ('(?m)^CLAUDE_CONFIG_DIR=' + [regex]::Escape($tdirE)))
     $ta = [pscustomobject]@{ id = 'z' }
     foreach ($dd in 'C:\1', 'C:\2', 'C:\3', 'C:\4', 'C:\5', 'C:\6', 'C:\3') { Add-TerminalDir $ta $dd }
     Check 'terminal : 5 derniers dossiers, le plus recent d''abord, sans doublon' ((@($ta.termDirs) -join ',') -eq 'C:\3,C:\6,C:\5,C:\4,C:\2')

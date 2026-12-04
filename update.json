@@ -1,9 +1,9 @@
 {
-    "version": "1.13.0",
+    "version": "1.13.1",
     "importance": "normal",
-    "notes": "• Bouton terminal sur chaque compte : Claude Code s'ouvre sur ce compte, dans le dossier choisi, sans changer de compte dans Claude Desktop\n• La connexion de chaque compte est gardée : une seule connexion par compte\n• Notifications au nom de Claude Switch, avec un bouton Ouvrir et rangées par compte\n• La notification dit combien de temps Claude a travaillé\n• Pas de notification si la fenêtre de la session est déjà devant toi",
+    "notes": "• Un terminal ouvert depuis Claude Switch pouvait ne pas enregistrer ses conversations (réglages cachés d'une autre session Claude)",
     "sha256": {
-        "ClaudeSwitch.ps1": "AE6605AE675EE9E09519BCC52DD678B2AFF4E0D5282B0A596CF504BDA116160B",
+        "ClaudeSwitch.ps1": "11A53851160C77FCD736350ACAD235155E2D1C26B8F5F6D58FDA65F1737DC8F0",
         "ClaudeSwitch.xaml": "F4BB760A1424216265761F128A6927D1711FFF19AC70F7769FFCE8AD424776B0",
         "ClaudeSwitch.lang.json": "2E05A56E22B1CBEB97C2BBD08E05395AE0B9E89509B0200291CCD748E79AC0F8",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
@@ -28,16 +28,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Bouton terminal sur chaque compte : Claude Code s'ouvre sur ce compte, dans le dossier choisi, sans changer de compte dans Claude Desktop\n• La connexion de chaque compte est gardée : une seule connexion par compte\n• Notifications au nom de Claude Switch, avec un bouton Ouvrir et rangées par compte\n• La notification dit combien de temps Claude a travaillé\n• Pas de notification si la fenêtre de la session est déjà devant toi",
-        "en": "• Terminal button on each account: Claude Code opens on that account, in the folder you choose, without switching accounts in Claude Desktop\n• Each account's login is kept: sign in only once per account\n• Notifications in the name of Claude Switch, with an Open button and grouped by account\n• The notification says how long Claude worked\n• No notification if the session's window is already in front of you",
-        "es": "• Botón de terminal en cada cuenta: Claude Code se abre con esa cuenta, en la carpeta elegida, sin cambiar de cuenta en Claude Desktop\n• Se guarda la sesión de cada cuenta: solo hay que iniciar sesión una vez por cuenta\n• Notificaciones a nombre de Claude Switch, con un botón Abrir y agrupadas por cuenta\n• La notificación indica cuánto tiempo trabajó Claude\n• Sin notificación si la ventana de la sesión ya está delante",
-        "de": "• Terminal-Schaltfläche auf jedem Konto: Claude Code öffnet sich mit diesem Konto im gewählten Ordner, ohne das Konto in Claude Desktop zu wechseln\n• Die Anmeldung jedes Kontos bleibt erhalten: nur einmal pro Konto anmelden\n• Benachrichtigungen im Namen von Claude Switch, mit Öffnen-Schaltfläche und nach Konto gruppiert\n• Die Benachrichtigung zeigt, wie lange Claude gearbeitet hat\n• Keine Benachrichtigung, wenn das Fenster der Sitzung schon vorne ist",
-        "pt": "• Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem mudar de conta no Claude Desktop\n• A sessão de cada conta fica guardada: só é preciso iniciar sessão uma vez por conta\n• Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n• A notificação diz quanto tempo o Claude trabalhou\n• Sem notificação se a janela da sessão já estiver à tua frente",
-        "pt-BR": "• Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem trocar de conta no Claude Desktop\n• O login de cada conta fica salvo: só é preciso entrar uma vez por conta\n• Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n• A notificação diz quanto tempo o Claude trabalhou\n• Sem notificação se a janela da sessão já estiver na sua frente",
-        "it": "• Pulsante terminale su ogni account: Claude Code si apre con quell'account, nella cartella scelta, senza cambiare account in Claude Desktop\n• L'accesso di ogni account resta salvato: basta accedere una volta per account\n• Notifiche a nome di Claude Switch, con un pulsante Apri e raggruppate per account\n• La notifica dice per quanto tempo Claude ha lavorato\n• Nessuna notifica se la finestra della sessione è già davanti a te",
-        "nl": "• Terminalknop op elk account: Claude Code opent met dat account, in de gekozen map, zonder van account te wisselen in Claude Desktop\n• De aanmelding van elk account blijft bewaard: één keer aanmelden per account\n• Meldingen op naam van Claude Switch, met een knop Openen en gegroepeerd per account\n• De melding zegt hoe lang Claude heeft gewerkt\n• Geen melding als het venster van de sessie al voor je staat"
+        "fr": "• Un terminal ouvert depuis Claude Switch pouvait ne pas enregistrer ses conversations (réglages cachés d'une autre session Claude)",
+        "en": "• A terminal opened from Claude Switch could fail to save its conversations (hidden settings from another Claude session)",
+        "es": "• Un terminal abierto desde Claude Switch podía no guardar sus conversaciones (ajustes ocultos de otra sesión de Claude)",
+        "de": "• Ein aus Claude Switch geöffnetes Terminal konnte seine Unterhaltungen nicht speichern (versteckte Einstellungen einer anderen Claude-Sitzung)",
+        "pt": "• Um terminal aberto a partir do Claude Switch podia não guardar as conversas (definições ocultas de outra sessão do Claude)",
+        "pt-BR": "• Um terminal aberto pelo Claude Switch podia não salvar as conversas (ajustes ocultos de outra sessão do Claude)",
+        "it": "• Un terminale aperto da Claude Switch poteva non salvare le conversazioni (impostazioni nascoste di un'altra sessione di Claude)",
+        "nl": "• Een terminal die vanuit Claude Switch werd geopend, kon zijn gesprekken niet opslaan (verborgen instellingen van een andere Claude-sessie)"
     },
     "history": [
+        {
+            "version": "1.13.1",
+            "date": "2026-12-04",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Un terminal ouvert depuis Claude Switch pouvait ne pas enregistrer ses conversations (réglages cachés d'une autre session Claude)",
+                "en": "[fix] A terminal opened from Claude Switch could fail to save its conversations (hidden settings from another Claude session)",
+                "es": "[fix] Un terminal abierto desde Claude Switch podía no guardar sus conversaciones (ajustes ocultos de otra sesión de Claude)",
+                "de": "[fix] Ein aus Claude Switch geöffnetes Terminal konnte seine Unterhaltungen nicht speichern (versteckte Einstellungen einer anderen Claude-Sitzung)",
+                "pt": "[fix] Um terminal aberto a partir do Claude Switch podia não guardar as conversas (definições ocultas de outra sessão do Claude)",
+                "pt-BR": "[fix] Um terminal aberto pelo Claude Switch podia não salvar as conversas (ajustes ocultos de outra sessão do Claude)",
+                "it": "[fix] Un terminale aperto da Claude Switch poteva non salvare le conversazioni (impostazioni nascoste di un'altra sessione di Claude)",
+                "nl": "[fix] Een terminal die vanuit Claude Switch werd geopend, kon zijn gesprekken niet opslaan (verborgen instellingen van een andere Claude-sessie)"
+            }
+        },
         {
             "version": "1.13.0",
             "date": "2026-12-04",
@@ -51,7 +66,8 @@
                 "pt-BR": "[new] Botão de terminal em cada conta: o Claude Code abre com essa conta, na pasta escolhida, sem trocar de conta no Claude Desktop\n[new] O login de cada conta fica salvo: só é preciso entrar uma vez por conta\n[better] Notificações em nome do Claude Switch, com um botão Abrir e agrupadas por conta\n[better] A notificação diz quanto tempo o Claude trabalhou\n[better] Sem notificação se a janela da sessão já estiver na sua frente",
                 "it": "[new] Pulsante terminale su ogni account: Claude Code si apre con quell'account, nella cartella scelta, senza cambiare account in Claude Desktop\n[new] L'accesso di ogni account resta salvato: basta accedere una volta per account\n[better] Notifiche a nome di Claude Switch, con un pulsante Apri e raggruppate per account\n[better] La notifica dice per quanto tempo Claude ha lavorato\n[better] Nessuna notifica se la finestra della sessione è già davanti a te",
                 "nl": "[new] Terminalknop op elk account: Claude Code opent met dat account, in de gekozen map, zonder van account te wisselen in Claude Desktop\n[new] De aanmelding van elk account blijft bewaard: één keer aanmelden per account\n[better] Meldingen op naam van Claude Switch, met een knop Openen en gegroepeerd per account\n[better] De melding zegt hoe lang Claude heeft gewerkt\n[better] Geen melding als het venster van de sessie al voor je staat"
-            }
+            },
+            "ref": "356d2b6ccc2099691cdab4c3d76191467318d9a3"
         },
         {
             "version": "1.12.0",
