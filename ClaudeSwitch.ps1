@@ -1522,6 +1522,13 @@ function Get-TerminalArgs($acc) {
     if ($sl) { $a += '--settings', $sl }
     return $a
 }
+# Nom de la session Claude Code ouverte (vu dans la liste /resume et la case du prompt) : dossier +
+# date et heure, pour les distinguer au lieu du meme nom herite de la conversation d'origine.
+function Get-TerminalName($acc, [string]$dir) {
+    $leaf = $(try { Split-Path -Path $dir -Leaf } catch { '' }); if (-not $leaf) { $leaf = [string]$dir }
+    $ci = $(try { [Globalization.CultureInfo]::GetCultureInfo([string]$script:Lang) } catch { [Globalization.CultureInfo]::CurrentCulture })
+    return (($leaf + ' · ' + (Get-Date).ToString('d MMM HH:mm', $ci)) -replace '\s+', ' ').Trim()
+}
 # Fichier ou la ligne d'etat d'un terminal note le quota du compte
 function Get-TermUsageFile($acc) { Join-Path (Get-CodeDir $acc) 'claudeswitch-usage.json' }
 # Ligne d'etat de Claude Switch, sauf si l'utilisateur a deja la sienne (on ne la remplace jamais)
@@ -1739,7 +1746,8 @@ function Start-AccountTerminal($acc, [string]$dir) {
     if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
     $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
     $launcher = Join-Path $tdir "$($acc.id).ps1"
-    [IO.File]::WriteAllText($launcher, (New-TerminalScript $acc $dir $cli @(Get-TerminalArgs $acc)),(New-Object Text.UTF8Encoding($true)))
+    $cliArgs = @(Get-TerminalArgs $acc) + @('--name', (Get-TerminalName $acc $dir))
+    [IO.File]::WriteAllText($launcher, (New-TerminalScript $acc $dir $cli $cliArgs),(New-Object Text.UTF8Encoding($true)))
     $psArgs = "-NoExit -NoLogo -ExecutionPolicy Bypass -File `"$launcher`""
     $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
     if ($wt) {

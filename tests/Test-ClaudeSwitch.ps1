@@ -530,6 +530,8 @@ try {
     $script:State.settings.termModel = 'opus'; $script:State.settings.termEffort = 'medium'
     $targs = @(Get-TerminalArgs $tsAcc)
     Check 'terminal : modele et effort choisis passes a Claude Code' (($targs -join ' ') -like '--model opus --effort medium --settings *')
+    $tnm = Get-TerminalName $tsAcc 'C:\dev\MonProjet'
+    Check 'terminal : nom de session distinct (dossier + date) pour /resume' ($tnm -like 'MonProjet · *' -and (Get-TerminalName $tsAcc 'C:\dev\Autre') -like 'Autre · *')
     $script:State.settings.termModel = 'n''importe'; $script:State.settings.termEffort = ''
     Check 'terminal : valeur inconnue ignoree, rien par defaut' (-not (@(Get-TerminalArgs $tsAcc) -contains '--model') -and -not (@(Get-TerminalArgs $tsAcc) -contains '--effort'))
     $script:State.settings.termModel = ''
