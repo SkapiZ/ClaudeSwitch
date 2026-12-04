@@ -39,14 +39,19 @@ $CompanionXaml = @'
         <TextBlock x:Name="SpeechText" Foreground="#1A1622" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="245" LineHeight="18"/>
       </StackPanel>
     </Border>
-    <Canvas x:Name="Think" Width="30" Height="10" Visibility="Collapsed" IsHitTestVisible="False">
-      <Ellipse x:Name="T1" Width="6" Height="6" Fill="#CFC6E0" Canvas.Left="0"/>
-      <Ellipse x:Name="T2" Width="6" Height="6" Fill="#CFC6E0" Canvas.Left="10"/>
-      <Ellipse x:Name="T3" Width="6" Height="6" Fill="#CFC6E0" Canvas.Left="20"/>
+    <Canvas x:Name="Think" Width="56" Height="44" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0,1">
+      <Canvas.RenderTransform><ScaleTransform/></Canvas.RenderTransform>
+      <Canvas.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="1" Opacity="0.35" Color="#000000"/></Canvas.Effect>
+      <Ellipse x:Name="TB1" Width="5" Height="5" Fill="#F2EEF8" Canvas.Left="0" Canvas.Top="39"/>
+      <Ellipse x:Name="TB2" Width="8" Height="8" Fill="#F2EEF8" Canvas.Left="5" Canvas.Top="29"/>
+      <Path Fill="#F2EEF8" Data="M 16,24 A 7,7 0 0 1 18,11 A 9,9 0 0 1 33,5 A 9,9 0 0 1 48,10 A 7,7 0 0 1 50,24 A 7,7 0 0 1 40,29 A 9,9 0 0 1 26,29 A 7,7 0 0 1 16,24 Z"/>
+      <Ellipse x:Name="T1" Width="5" Height="5" Fill="#7E7594" Canvas.Left="22" Canvas.Top="15"/>
+      <Ellipse x:Name="T2" Width="5" Height="5" Fill="#7E7594" Canvas.Left="30.5" Canvas.Top="15"/>
+      <Ellipse x:Name="T3" Width="5" Height="5" Fill="#7E7594" Canvas.Left="39" Canvas.Top="15"/>
     </Canvas>
     <Grid x:Name="Body" Width="64" Height="64" Cursor="Hand" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
-        <TransformGroup><ScaleTransform/><ScaleTransform/><RotateTransform/><TranslateTransform/><TranslateTransform/></TransformGroup>
+        <TransformGroup><ScaleTransform/><ScaleTransform/><RotateTransform/><TranslateTransform/><TranslateTransform/><ScaleTransform/></TransformGroup>
       </Grid.RenderTransform>
       <Ellipse x:Name="Glow" Margin="-7" Opacity="0.5" IsHitTestVisible="False">
         <Ellipse.Effect><BlurEffect Radius="14"/></Ellipse.Effect>
@@ -98,6 +103,14 @@ $CompanionXaml = @'
               Data="M 24,28 A 1,1 0 0 1 26,28 A 2,2 0 0 1 22,28 A 3,3 0 0 1 28,28 A 4,4 0 0 1 20,28 M 40,28 A 1,1 0 0 1 42,28 A 2,2 0 0 1 38,28 A 3,3 0 0 1 44,28 A 4,4 0 0 1 36,28"/>
         <Path x:Name="SquintEyes" Stroke="#1A1622" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"
               Data="M 20,23 L 28,28 L 20,33 M 44,23 L 36,28 L 44,33"/>
+        <Path x:Name="BrowL" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+        <Path x:Name="BrowR" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+        <Canvas x:Name="Glasses" Visibility="Collapsed">
+          <Ellipse Width="15" Height="15" Canvas.Left="16.5" Canvas.Top="20.5" Stroke="#1A1622" StrokeThickness="1.8" Fill="#30FFFFFF"/>
+          <Ellipse Width="15" Height="15" Canvas.Left="32.5" Canvas.Top="20.5" Stroke="#1A1622" StrokeThickness="1.8" Fill="#30FFFFFF"/>
+          <Path Stroke="#1A1622" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 31.5,27 Q 32,25 32.5,27 M 16.5,26.5 L 11,24.5 M 47.5,26.5 L 53,24.5"/>
+          <Path Stroke="#FFFFFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.8" Data="M 20,24.5 L 22.5,22.8 M 36,24.5 L 38.5,22.8"/>
+        </Canvas>
         <Path x:Name="Mouth" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 27,40 Q 32,44.5 37,40"/>
         <Ellipse x:Name="BlushL" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="10" Canvas.Top="35"/>
         <Ellipse x:Name="BlushR" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="46" Canvas.Top="35"/>
@@ -139,7 +152,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
@@ -259,7 +272,8 @@ function Get-CompParts($w) {
     $c = @{ Window = $w }
     foreach ($n in $CompPartNames) { $c[$n] = $w.FindName($n) }
     $tg = $c.Body.RenderTransform.Children
-    $c.Breath = $tg[0]; $c.Pop = $tg[1]; $c.Rot = $tg[2]; $c.Bob = $tg[3]; $c.Jump = $tg[4]
+    $c.Breath = $tg[0]; $c.Pop = $tg[1]; $c.Rot = $tg[2]; $c.Bob = $tg[3]; $c.Jump = $tg[4]; $c.Size = $tg[5]
+    $c.SizeK = Get-CompSizeK; $c.Size.ScaleX = $c.SizeK; $c.Size.ScaleY = $c.SizeK
     $c.Look = $c.Face.RenderTransform; $c.BlinkL = $c.EyeL.RenderTransform; $c.BlinkR = $c.EyeR.RenderTransform
     return $c
 }
@@ -333,6 +347,7 @@ function New-CompPreview([string]$style, [string]$col) {
     $c.Badge.Visibility = 'Collapsed'; $c.BadgeText.Visibility = 'Collapsed'
     $c.Root.Children.Remove($c.Body)
     $c.Body.Cursor = $null; $c.Body.Margin = '0,26,0,6'; $c.Body.HorizontalAlignment = 'Center'
+    $c.Size.ScaleX = 1; $c.Size.ScaleY = 1   # apercu : toujours a la meme taille
     Start-CompAnim $c.Bob ([Windows.Media.TranslateTransform]::YProperty) -2 1700 2 -Loop -ease (New-CompEase)
     return $c.Body
 }
@@ -377,17 +392,6 @@ function New-CompFx([int]$n = 3, [string]$glyph = [string][char]0x2665, [string]
 function Invoke-CompBoing {
     $c = $script:Comp; Wake-Comp
     Start-CompSquash 1.2 0.75 80 650 'elastic'
-}
-# Au repos, de temps en temps : regarde autour, sautille, penche la tete, petites etoiles
-function Invoke-CompFidget {
-    $c = $script:Comp
-    if ($script:CompNoAnim) { return }
-    switch (Get-Random -Maximum 4) {
-        0 { Start-CompWiggle $c.Look ([Windows.Media.TranslateTransform]::XProperty) 3.2 1 450 }
-        1 { Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -9 190 0 -repeat 1 -ease (New-CompEase 'cubic' 'EaseOut') }
-        2 { Start-CompAnim $c.Rot ([Windows.Media.RotateTransform]::AngleProperty) 9 340 0 -repeat 1 -ease (New-CompEase) }
-        3 { New-CompFx 2 ([string][char]0x2726) '#F5E08A' }
-    }
 }
 
 # --- Petit menu du clic droit ---
@@ -634,16 +638,36 @@ function New-CompConfetti([int]$n = 12) {
     }
     $c.FxTimer.Stop(); $c.FxTimer.Start()
 }
+$CompSizes = [ordered]@{ small = 1.0; medium = 1.25; large = 1.5 }
+function Get-CompSizeK { $s = [string](Get-Setting 'companionSize' 'medium'); if ($CompSizes.Contains($s)) { $CompSizes[$s] } else { 1.25 } }
+# Nuage de reflexion : au-dessus de la tete, a cote quand il est range en haut de l'ecran
+function Set-CompThinkPos($c) {
+    $k = $c.SizeK; if (-not $k) { $k = 1 }
+    $side = $(if ($c.DX -lt -0.3) { -1 } else { 1 })
+    if ($c.DY -gt 0.5) { $x = $c.BX + $side * 30 * $k; $y = $c.BY - 22 }
+    else { $x = $c.BX + $side * 12 * $k; $y = $c.BY - 30 * $k - 44 }
+    if ($side -lt 0) { $x -= 56; $c.Think.RenderTransform.ScaleX = -1; $c.Think.RenderTransformOrigin = '0.5,1' } else { $c.Think.RenderTransform.ScaleX = 1; $c.Think.RenderTransformOrigin = '0,1' }
+    [Windows.Controls.Canvas]::SetLeft($c.Think, $x); [Windows.Controls.Canvas]::SetTop($c.Think, $y)
+}
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
 # sueur (inquiet), contour qui s'illumine en tournant (travaille)
 function Set-CompProps($c, [string]$mood) {
-    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
+    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; Glasses = $mood -eq 'busy'; Think = $mood -eq 'busy'; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
+    # Sourcils : froncés (concentre), releves au milieu (inquiet), hauts (guette ta reponse)
+    $brows = @{ busy = @('M 17,16.5 L 28,19.5', 'M 47,16.5 L 36,19.5'); worried = @('M 18,19.5 L 28,15.5', 'M 46,19.5 L 36,15.5'); waiting = @('M 18,17 Q 23,12.5 28,15.5', 'M 36,15.5 Q 41,12.5 46,17'); poke = @('M 18,16 L 28,18.5', 'M 46,16 L 36,18.5') }[$mood]
+    if ($brows) { $c.BrowL.Data = [Windows.Media.Geometry]::Parse($brows[0]); $c.BrowR.Data = [Windows.Media.Geometry]::Parse($brows[1]); $c.BrowL.Visibility = 'Visible' } else { $c.BrowL.Visibility = 'Collapsed' }
+    $c.BrowR.Visibility = $c.BrowL.Visibility
+    # Il se fait petit pour travailler, reprend sa taille ensuite
+    if ($c.Size) {
+        $to = [double]$c.SizeK * $(if ($mood -eq 'busy') { 0.82 } else { 1 })
+        foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Start-CompAnim $c.Size $p $to 450 -ease (New-CompEase 'back' 'EaseOut') }
+    }
     foreach ($k in $show.Keys) {
         $el = $c[$k]
         if ($show[$k]) { if ($el.Visibility -ne 'Visible') { $el.Visibility = 'Visible'; Start-CompAnim $el ([Windows.UIElement]::OpacityProperty) 1 260 0 } }
         else { $el.Visibility = 'Collapsed' }
     }
-    $c.Think.Visibility = 'Collapsed'
+    if ($mood -eq 'busy') { Set-CompThinkPos $c }
 }
 
 # --- Plein ecran (jeu, video, presentation) : il se cache ; ne pas deranger : il se tait ---
@@ -706,23 +730,10 @@ function Update-CompVisibility {
     }
 }
 
-# --- Astuces : les premiers temps, il montre de lui-meme ce qu'on peut lui faire ---
-$CompTips = 'comp.tip1', 'comp.tip2', 'comp.tip3', 'comp.tip4'
-function Invoke-CompTip {
-    $c = $script:Comp
-    if ($c.Hidden -or $c.FanOpen -or (Test-CompDnd) -or ((Get-Date) - $c.Born).TotalMinutes -lt 3) { return }
-    if ($c.LastTip -and ((Get-Date) - $c.LastTip).TotalMinutes -lt 90) { return }
-    $seen = @(([string](Get-Setting 'compTips' '')).Split(',') | Where-Object { $_ })
-    $next = @($CompTips | Where-Object { $seen -notcontains $_ }) | Select-Object -First 1
-    if (-not $next) { return }
-    $c.LastTip = Get-Date
-    [void](Sync-State); [void](Get-Setting 'compTips' ''); $script:State.settings.compTips = (@($seen) + $next) -join ','; Save-State
-    Show-CompSay (T $next) '#F5E08A' 8
-}
 function New-Companion {
     $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml (Get-CompTheme)))
     $c = Get-CompParts $w
-    foreach ($k in @{ Born = Get-Date; Hidden = $false; Tick = 0; LastTip = $null; Side = 'right'; FanOpen = $false; Drag = $null; Scale = 1.0; LastAcc = $null; AccSig = ''; Mood = ''; MoodUntil = [datetime]::MinValue; LastEvent = Get-Date; Sleeping = $false; BX = 0; BY = 0 }.GetEnumerator()) { $c[$k.Key] = $k.Value }
+    foreach ($k in @{ Born = Get-Date; Hidden = $false; Tick = 0; Side = 'right'; FanOpen = $false; Drag = $null; Scale = 1.0; LastAcc = $null; AccSig = ''; Mood = ''; MoodUntil = [datetime]::MinValue; LastEvent = Get-Date; Sleeping = $false; BX = 0; BY = 0 }.GetEnumerator()) { $c[$k.Key] = $k.Value }
     $w.Left = 0; $w.Top = 0
     $script:Comp = $c
     Set-CompStyle $c ([string](Get-Setting 'companionStyle' 'blob'))
@@ -733,6 +744,8 @@ function New-Companion {
     Start-CompAnim $c.Breath ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.035 2300 0.975 -Loop -ease (New-CompEase)
     Start-CompAnim $c.Breath ([Windows.Media.ScaleTransform]::ScaleXProperty) 0.985 2300 1.02 -Loop -ease (New-CompEase)
     # Reflexion : trois points qui sautillent, arc qui tourne
+    Start-CompAnim $c.TB1 ([Windows.UIElement]::OpacityProperty) 0.35 600 1 -Loop -ease (New-CompEase)
+    Start-CompAnim $c.TB2 ([Windows.UIElement]::OpacityProperty) 0.35 600 1 -Loop -ease (New-CompEase) -delay 300
     $i = 0; foreach ($t in $c.T1, $c.T2, $c.T3) {
         $t.RenderTransform = New-Object Windows.Media.TranslateTransform
         Start-CompAnim $t.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 380 2 -Loop -ease (New-CompEase) -delay ($i * 130); $i++
@@ -846,7 +859,7 @@ function Set-CompDock([string]$dock, [double]$dx, [double]$dy) {
     # Le compagnon se place dans sa fenetre du cote du bord : l'eventail et la fiche ont la place vers l'interieur
     $c.BX = $CompW / 2 - $dx * ($CompW / 2 - 46); $c.BY = $CompH / 2 - $dy * ($CompH / 2 - 46)
     [Windows.Controls.Canvas]::SetLeft($c.Body, $c.BX - 32); [Windows.Controls.Canvas]::SetTop($c.Body, $c.BY - 32)
-    [Windows.Controls.Canvas]::SetLeft($c.Think, $c.BX - 15); [Windows.Controls.Canvas]::SetTop($c.Think, $(if ($dy -gt 0.5) { $c.BY + 42 } else { $c.BY - 58 }))
+    Set-CompThinkPos $c
 }
 function Set-CompSide([string]$side) {
     $v = @{ left = @(1, 0); right = @(-1, 0); top = @(0, 1); bottom = @(0, -1) }[$side]
@@ -933,9 +946,9 @@ function Update-CompMood {
     $mood = $(if ($waiting) { 'waiting' } elseif ($busy) { 'busy' } else { 'idle' })
     if ($mood -eq 'idle' -and ((Get-Date) - $c.LastEvent).TotalMinutes -ge 15) { $mood = 'sleep' }
     Set-CompMood $mood
-    if ($mood -eq 'idle' -and -not $c.FanOpen -and -not $c.Drag -and (Get-Random -Maximum 35) -eq 0) { Invoke-CompFidget }
     if ($mood -eq 'sleep' -and $c.Tick % 3 -eq 0) { New-CompFx 1 'z' '#CFC6E0' }
-    if ($mood -eq 'idle' -and -not $c.Drag -and (Get-Random -Maximum 20) -eq 0) { Invoke-CompTip }
+    # Il attend ta reponse : un petit bond de temps en temps pour se faire remarquer
+    if ($mood -eq 'waiting' -and -not $c.Drag -and $c.Tick % 5 -eq 0) { Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -7 170 0 -repeat 1 -ease (New-CompEase 'cubic' 'EaseOut') }
 }
 function Set-CompMood([string]$mood) {
     $c = $script:Comp
@@ -962,6 +975,7 @@ function Invoke-CompReact([string]$kind, [string]$text, [string]$color = '#8CEBD
         'happy' {
             Set-CompMood 'happy'; $c.MoodUntil = (Get-Date).AddSeconds(4)
             New-CompConfetti
+            New-CompFx 3 ([string][char]0x2726) '#F5E08A'
             Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -15 230 0 -repeat 2 -ease (New-CompEase 'cubic' 'EaseOut')
         }
         'worried' {
@@ -1005,14 +1019,15 @@ function Show-CompSay([string]$text, [string]$color = '#8CEBD7', [int]$seconds =
     $c.Speech.Measure((New-Object Windows.Size([double]::PositiveInfinity, [double]::PositiveInfinity)))
     $sw = $c.Speech.DesiredSize.Width; $sh = $c.Speech.DesiredSize.Height
     if ([Math]::Abs($c.DX) -gt [Math]::Abs($c.DY) + 0.01) {
-        $x = $(if ($c.DX -gt 0) { $c.BX + 20 } else { $c.BX - 20 - $sw })
-        $y = $c.BY - 40 - $sh
-        try { $wa = Get-CompScreen; if ($c.Window.Top + $y -lt $wa.T + 4) { $y = $c.BY + 38 } } catch {}
+        $k = [double]$c.SizeK
+        $x = $(if ($c.DX -gt 0) { $c.BX + 20 * $k } else { $c.BX - 20 * $k - $sw })
+        $y = $c.BY - 40 * $k - $sh
+        try { $wa = Get-CompScreen; if ($c.Window.Top + $y -lt $wa.T + 4) { $y = $c.BY + 38 * $k } } catch {}
         $c.Speech.RenderTransformOrigin = $(if ($c.DX -gt 0) { '0,1' } else { '1,1' })
     } else {
         $x = [Math]::Max(6, [Math]::Min($c.BX - $sw / 2, $CompW - $sw - 6))
         try { $wa = Get-CompScreen; $x = [Math]::Max($x, $wa.L - $c.Window.Left + 6); $x = [Math]::Min($x, $wa.R - $c.Window.Left - $sw - 6) } catch {}
-        $y = $(if ($c.DY -gt 0) { $c.BY + 42 } else { $c.BY - 42 - $sh })
+        $y = $(if ($c.DY -gt 0) { $c.BY + 42 * $c.SizeK } else { $c.BY - 42 * $c.SizeK - $sh })
         $c.Speech.RenderTransformOrigin = $(if ($c.DY -gt 0) { '0.5,0' } else { '0.5,1' })
     }
     [Windows.Controls.Canvas]::SetLeft($c.Speech, $x); [Windows.Controls.Canvas]::SetTop($c.Speech, $y)

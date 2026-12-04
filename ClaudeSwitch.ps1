@@ -46,6 +46,7 @@ $BackupRoot = Join-Path $Root 'backups'
 $AvatarRoot = Join-Path $Root 'avatars'
 $LogFile    = Join-Path $Root 'switch.log'
 $PendingFile = Join-Path $Root 'update-pending.json'   # mise a jour pas encore confirmee (voir Rollback.ps1)
+$UpdateRepo  = 'SkapiZ/ClaudeSwitch'
 $SkipFile    = Join-Path $Root 'update-skip.txt'       # version qui n'a pas demarre : plus proposee
 $CodeHome   = Join-Path $env:USERPROFILE '.claude'
 $PsExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -1047,6 +1048,78 @@ function Test-UpdateSignature([byte[]]$data, [string]$sigText, [string[]]$keys =
 }
 
 # update.json telecharge (octets bruts) -> objet ; le BOM eventuel est ignore
+# Verification en arriere-plan (icone pres de l'horloge) : meme chemin que la fenetre (dernier commit,
+# ses tests, update.json et sa signature), sans rien bloquer. Start-BgUpdateCheck lance, Step-BgUpdateCheck
+# avance d'un cran a chaque appel ; une fois fini, $script:BgUpd.Result = manifeste plus recent (ou $null).
+function Start-BgUpdateCheck {
+    $script:BgUpd = $null
+    if (-not (Get-Setting 'updateCheck' $true)) { return }
+    try {
+        if (-not $script:BgHttp) {
+            Add-Type -AssemblyName System.Net.Http
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $script:BgHttp = New-Object Net.Http.HttpClient; $script:BgHttp.Timeout = [TimeSpan]::FromSeconds(20)
+            $script:BgHttp.DefaultRequestHeaders.UserAgent.ParseAdd('ClaudeSwitch')
+        }
+        $br = [string](Get-Setting 'updateBranch' 'main'); if ($br -notmatch '^[\w.-]+$') { $br = 'main' }
+        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/$br")
+        $req.Headers.Accept.ParseAdd('application/vnd.github.sha')
+        $script:BgUpd = @{ Step = 'sha'; Ref = $br; Task = $script:BgHttp.SendAsync($req); Done = $false; Result = $null }
+    } catch { Write-Log "Verification de mise a jour : $_" }
+}
+function Step-BgUpdateCheck {
+    $u = $script:BgUpd
+    if (-not $u -or $u.Done -or -not $u.Task.IsCompleted) { return }
+    $url = { param($f) "https://raw.githubusercontent.com/$UpdateRepo/$($u.Ref)/$f" }
+    $ok = $u.Task.Status -eq 'RanToCompletion'
+    try {
+        switch ($u.Step) {
+            'sha' {
+                if ($ok -and $u.Task.Result.IsSuccessStatusCode) {
+                    $sha = $u.Task.Result.Content.ReadAsStringAsync().Result.Trim()
+                    if ($sha -match '^[0-9a-f]{40}$') {
+                        $u.Ref = $sha; $u.Step = 'checks'
+                        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/$sha/check-runs")
+                        $req.Headers.Accept.ParseAdd('application/vnd.github+json')
+                        $u.Task = $script:BgHttp.SendAsync($req); return
+                    }
+                }
+                $u.Step = 'json'; $u.Task = $script:BgHttp.GetByteArrayAsync((& $url 'update.json')); return
+            }
+            'checks' {
+                # Tests pas finis ou en echec : pas proposee (on reessaiera plus tard)
+                if ($ok -and $u.Task.Result.IsSuccessStatusCode) {
+                    $runs = @(($u.Task.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json).check_runs)
+                    if (@($runs | Where-Object { $_.status -ne 'completed' -or $_.conclusion -notin 'success', 'neutral', 'skipped' }).Count) { $u.Done = $true; return }
+                }
+                $u.Step = 'json'; $u.Task = $script:BgHttp.GetByteArrayAsync((& $url 'update.json')); return
+            }
+            'json' {
+                if (-not $ok) { $u.Done = $true; return }
+                $u.Json = [byte[]]$u.Task.Result; $u.Step = 'sig'; $u.Task = $script:BgHttp.GetStringAsync((& $url 'update.sig')); return
+            }
+            default {
+                $u.Done = $true
+                $r = ConvertFrom-ManifestBytes $u.Json
+                $mine = '0.0.0'
+                try { $mine = [string]((Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version) } catch {}
+                if ([version]$r.version -le [version]$mine) { return }
+                if (-not $ok -or -not (Test-UpdateSignature $u.Json ([string]$u.Task.Result))) { Write-Log "Mise a jour v$($r.version) ignoree : signature absente ou invalide"; return }
+                $skip = ''; if (Test-Path $SkipFile) { try { $skip = ([IO.File]::ReadAllLines($SkipFile) | Select-Object -First 1).Trim() } catch {} }
+                if ([string]$r.version -eq $skip) { return }
+                $u.Result = $r; $u.From = $mine
+            }
+        }
+    } catch { $u.Done = $true; Write-Log "Verification de mise a jour : $_" }
+}
+function New-UpdateToastXml([string]$version, [string]$body) {
+    $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
+    $x = '<toast launch="claudeswitch:open" activationType="protocol"><visual><binding template="ToastGeneric">'
+    $x += '<text>' + (& $e (T 'update.available.v' $version)) + '</text><text>' + (& $e $body) + '</text></binding></visual>'
+    $x += '<actions><action content="' + (& $e (T 'update.install')) + '" activationType="protocol" arguments="claudeswitch:update"/></actions></toast>'
+    return $x
+}
+
 function ConvertFrom-ManifestBytes([byte[]]$data) {
     $skip = $(if ($data.Length -ge 3 -and $data[0] -eq 0xEF -and $data[1] -eq 0xBB -and $data[2] -eq 0xBF) { 3 } else { 0 })
     return ([Text.Encoding]::UTF8.GetString($data, $skip, $data.Length - $skip) | ConvertFrom-Json)
@@ -1140,6 +1213,7 @@ function Get-MixColor([string]$a, [string]$b, [double]$k, [int]$alpha = 255) {
 
 # Clic sur une notification : ramener la fenetre de la session, puis s'arreter
 if ($Focus) {
+    if ($Focus -match 'claudeswitch:update') { $View = 'update' }   # la fenetre s'ouvre et installe
     if ($Focus -match 'focus/(\d+)') {
         try { [void](Show-SessionWindow ([int]$Matches[1])) } catch { Write-Log "Fenetre de la session : $_" }
         exit
@@ -1256,6 +1330,7 @@ if ($Tray) {
     if (-not $created) { exit }   # deja lancee
     $quitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $TrayQuitName)
     $notifTestEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $NotifTestName)
+    $script:NextUpdCheck = (Get-Date).AddMinutes(2); $script:BgUpd = $null
     [void]$quitEv.Reset()
 
     # Raccourci clavier global (RegisterHotKey) + menu sombre : petit bout de C#
@@ -1548,7 +1623,7 @@ namespace ClaudeSwitchUi {
         if (-not [bool](Get-Setting 'bubble' $false)) { Close-Companion; $script:CompLook = ''; return }
         $script:CompSess = $script:TraySess
         # Allure ou theme change dans l'onglet Cosmetique : il est refait, a la meme place
-        $look = "$(Get-Setting 'companionStyle' 'blob')|$(Get-Setting 'theme' 'prune')|$(Get-Setting 'companionGlow' 'acc')|$(Get-Setting 'companionHalo' $true)"
+        $look = "$(Get-Setting 'companionStyle' 'blob')|$(Get-Setting 'theme' 'prune')|$(Get-Setting 'companionGlow' 'acc')|$(Get-Setting 'companionHalo' $true)|$(Get-Setting 'companionSize' 'medium')"
         if ($script:Comp -and $look -ne $script:CompLook) { Close-Companion }
         if (-not $script:Comp) {
             $fresh = -not $script:CompLook
@@ -1572,6 +1647,23 @@ namespace ClaudeSwitchUi {
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 1000
     $timer.Add_Tick({
+        if ((Get-Date) -ge $script:NextUpdCheck) { $script:NextUpdCheck = (Get-Date).AddHours(3); Start-BgUpdateCheck }
+        if ($script:BgUpd -and -not $script:BgUpd.Done) {
+            Step-BgUpdateCheck
+            $nu = $script:BgUpd.Result
+            if ($script:BgUpd.Done -and $nu -and [string](Get-Setting 'updateAnnounced' '') -ne [string]$nu.version) {
+                try {
+                    [void](Sync-State); [void](Get-Setting 'updateAnnounced' ''); $script:State.settings.updateAnnounced = [string]$nu.version; Save-State
+                    $AppVersion = $script:BgUpd.From
+                    $imp = Get-UpdateImportance $nu $script:BgUpd.From
+                    $body = (Get-UpdateSummary $nu $imp) -replace "`n", ' · '
+                    Write-Log "Mise a jour v$($nu.version) annoncee"
+                    if ($script:Toasts) { Send-ToastXml (New-UpdateToastXml ([string]$nu.version) $body) 'update' }
+                    else { $script:NotifPid = 0; $ni.ShowBalloonTip(8000, (T 'update.available.v' $nu.version), $body, 'Info') }
+                    if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'happy' (T 'comp.update' $nu.version) '#FF8CC8' 8 }
+                } catch { Write-Log "Annonce de mise a jour : $_" }
+            }
+        }
         if ($notifTestEv.WaitOne(0)) {
             try {
                 if ($script:Comp -and (Test-CompCovers)) { Invoke-CompReact 'happy' (T 'notif.test.comp') '#8CEBD7' 6 }
@@ -1769,7 +1861,6 @@ function New-LangLabel([string]$code, [string]$suffix) {
 #  Mises a jour (depot GitHub public SkapiZ/ClaudeSwitch)
 #  update.json donne la version et la liste des fichiers de l'app.
 # ---------------------------------------------------------------------
-$UpdateRepo = 'SkapiZ/ClaudeSwitch'
 $script:UpdRef = 'main'
 $AppVersion = '0.0.0'
 $script:LocalNotes = ''
@@ -1941,6 +2032,7 @@ function Start-UpdateCheck {
                 $ui.BtnAllNotes.Visibility = 'Visible'
                 $ui.UpdateBar.Visibility = 'Visible'
                 $script:NewsDot = $true; Update-NavDots
+                if ($View -eq 'update' -and -not $script:UpdAuto) { $script:UpdAuto = $true; Install-Update }
             }
         } catch { Write-Log "update.json distant illisible : $_" }
     })
@@ -3359,6 +3451,12 @@ function Set-WindowBackground {
 }
 $GradSwatches = @('#FF8CC8', '#B79CFF', '#8CC8FF', '#8CEBD7', '#F5E08A', '#FFB38A', '#FF7A8A', '#FFFFFF', '#16131D')
 function Render-CosmeticOptions {
+    # Taille du compagnon
+    $ui.SizeList.Children.Clear()
+    $curS = [string](Get-Setting 'companionSize' 'medium')
+    foreach ($o in 'small', 'medium', 'large') {
+        [void]$ui.SizeList.Children.Add((New-CosmeticPill (T "style.size.$o") $o ($o -eq $curS) { param($s, $e) Set-CosmeticSetting 'companionSize' ([string]$s.Tag) 'medium'; Render-Cosmetics }))
+    }
     # Couleur du compagnon + halo
     $ui.GlowList.Children.Clear()
     $cur = [string](Get-Setting 'companionGlow' 'acc'); if ($cur -eq 'off') { $cur = 'acc' }
@@ -3544,6 +3642,10 @@ function Start-BackupCleanup {
 
 if ($script:State.accounts.Count -eq 0) { Show-Guide $true } else { Set-View 'ViewAccounts'; Render-Accounts }
 Start-UpdateCheck
+# Fenetre laissee ouverte : on revérifie toutes les heures, le bandeau apparait tout seul
+$script:UpdHourly = New-Object Windows.Threading.DispatcherTimer; $script:UpdHourly.Interval = [TimeSpan]::FromHours(1)
+$script:UpdHourly.Add_Tick({ if (-not $script:Remote) { Start-UpdateCheck } })
+$script:UpdHourly.Start()
 Start-BackupCleanup
 $stateTimer.Start()
 # Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente

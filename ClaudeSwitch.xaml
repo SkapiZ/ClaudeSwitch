@@ -649,6 +649,8 @@
             <WrapPanel x:Name="StyleList"/>
             <TextBlock Text="@@style.glow@@" Style="{StaticResource Section}"/>
             <WrapPanel x:Name="GlowList"/>
+            <TextBlock Text="@@style.size@@" Style="{StaticResource Section}"/>
+            <WrapPanel x:Name="SizeList"/>
             <TextBlock Text="@@style.theme@@" Style="{StaticResource Section}"/>
             <TextBlock Text="@@style.theme.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,8"/>
             <WrapPanel x:Name="ThemeList"/>
