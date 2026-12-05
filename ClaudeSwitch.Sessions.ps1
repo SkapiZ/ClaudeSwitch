@@ -818,6 +818,7 @@ function Get-AccountConversations($acc, [int]$max = 12) {
     return $out
 }
 function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$resume = '') {
+    if ($resume -and $resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }
     $cli = Find-ClaudeCli
     if (-not $cli) { throw (T 'term.nocli') }
     if (-not (Test-Path -LiteralPath $dir)) { throw (T 'term.nodir' $dir) }
@@ -826,7 +827,6 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$
     $launcher = Join-Path $tdir "$($acc.id).ps1"
     # Reprise d'une conversation : elle garde son nom ; sinon nouvelle conversation nommee
     if ($resume) {
-        if ($resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }
         $cliArgs = @(Get-TerminalArgs $acc) + @('--resume', $resume)
     } else {
         if (-not $name) { $name = Get-TerminalName $acc $dir }

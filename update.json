@@ -4,7 +4,7 @@
     "notes": "• Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
     "sha256": {
         "ClaudeSwitch.ps1": "56F9B8D79B062D20EEB39307F7DA43E703E97FD04025F3DF4D26C050E9CDABD6",
-        "ClaudeSwitch.Sessions.ps1": "00E4042EA753A85D818F3EBEACB82A1A9412A42EEF6E1340072118DB1B4017CC",
+        "ClaudeSwitch.Sessions.ps1": "C23E65570AD79DF8A816208C8512A1153238BE2A2BDBEBA4A1FF6DA6641DF8F2",
         "ClaudeSwitch.Compagnon.ps1": "1063FA9AA12BDEEEA1A9814406819D158FF883CCD00DEDDDB2F75EFF3ADDBB1D",
         "ClaudeSwitch.xaml": "7CC8E4C01AE5C5BEE6689989032E60093DA628461B024E3043A8E9D2188E2D66",
         "ClaudeSwitch.lang.json": "9C8966E15343677AAE5A5C805F0580E547063D2AE85A09C51632421FB61034F1",
