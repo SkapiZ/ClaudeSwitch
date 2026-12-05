@@ -379,6 +379,7 @@
           </StackPanel>
         </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,12,0">
+          <Button x:Name="BtnQuit" Style="{StaticResource IconBtn}" Content="&#xE7E8;" ToolTip="@@app.quit.tip@@"/>
           <Button x:Name="BtnMin" Style="{StaticResource IconBtn}" Content="&#xE921;" ToolTip="@@app.minimize@@"/>
           <Button x:Name="BtnClose" Style="{StaticResource CloseBtn}" Content="&#xE8BB;" ToolTip="@@app.close@@"/>
         </StackPanel>

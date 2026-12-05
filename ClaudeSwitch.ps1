@@ -1213,7 +1213,10 @@ function Get-MixColor([string]$a, [string]$b, [double]$k, [int]$alpha = 255) {
 
 # Clic sur une notification : ramener la fenetre de la session, puis s'arreter
 if ($Focus) {
-    if ($Focus -match 'claudeswitch:update') { $View = 'update' }   # la fenetre s'ouvre et installe
+    # Un lien claudeswitch: peut venir de n'importe quelle page web : il ne decide de rien d'autre
+    # (pas de bascule de compte, pas d'icone, pas de vue choisie), meme si des options s'y sont glissees
+    $Next = $false; $Account = ''; $Tray = $false; $At = ''; $View = ''
+    if ($Focus -match '^claudeswitch:update/?$') { $View = 'update' }   # la fenetre s'ouvre et installe (version signee seulement)
     if ($Focus -match 'focus/(\d+)') {
         try { [void](Show-SessionWindow ([int]$Matches[1])) } catch { Write-Log "Fenetre de la session : $_" }
         exit
@@ -1254,6 +1257,7 @@ if ($Next -or $Account) {
 # ---------------------------------------------------------------------
 $TrayLink     = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
 $TrayQuitName = 'Local\ClaudeSwitchTrayQuit'
+$WindowQuitName = 'Local\ClaudeSwitchWindowQuit'
 $NotifTestName = 'Local\ClaudeSwitchNotifTest'
 function New-TestToastXml {
     $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
@@ -1277,6 +1281,11 @@ function Test-TrayRunning {
 function Stop-Tray {
     $ev = $null
     if ([Threading.EventWaitHandle]::TryOpenExisting($TrayQuitName, [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
+}
+# Quitter Claude Switch : la fenetre ouverte se ferme aussi (elle verifie 4 fois par seconde)
+function Stop-AppWindow {
+    $ev = $null
+    if ([Threading.EventWaitHandle]::TryOpenExisting($WindowQuitName, [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
 }
 
 function Set-TrayEnabled([bool]$on) {
@@ -1601,6 +1610,7 @@ namespace ClaudeSwitchUi {
             'open' { Start-AppProcess '' }
             'bubble' { [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble }
             'dnd' { Set-CompDnd (-not (Test-CompDnd)) }
+            'quit' { Write-Log 'Quitter (icone)'; Stop-AppWindow; [void]$quitEv.Set() }
             'hide' {
                 [void](Sync-State)
                 [void](Get-Setting 'tray' $true); $script:State.settings.tray = $false; Save-State
@@ -1617,6 +1627,7 @@ namespace ClaudeSwitchUi {
         switch ($what) {
             'open' { Start-AppProcess '' }
             'style' { Start-AppProcess '-View style' }
+            'quit' { Write-Log 'Quitter (compagnon)'; Stop-AppWindow; [void]$quitEv.Set() }
             'hide' { [void](Sync-State); [void](Get-Setting 'bubble' $false); $script:State.settings.bubble = $false; Save-State; Update-Bubble }
         }
     }
@@ -1744,6 +1755,7 @@ if (-not $env:CLAUDESWITCH_ROOT -and -not $env:CLAUDESWITCH_SNAPSHOT) {
         if (-not $mine) { exit }
     }
     $script:WindowShowEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $WindowShowName)
+    $script:WindowQuitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $WindowQuitName)
 }
 
 # CLAUDESWITCH_THEME : apercus d'un theme sans toucher aux reglages
@@ -1869,11 +1881,20 @@ $script:LocalNotes = ''
 # Copie de developpement (dossier git) : revenir a une ancienne version ecraserait les sources
 $script:IsDevCopy = Test-Path (Join-Path $AppDir '.git')
 # Notes de version dans la langue choisie (notesI18n), sinon en anglais, sinon "notes" (francais)
+# Nouveautes : les 6 dernieres versions (ou toutes celles pas encore vues), puis "Voir plus" par paquets de 8
 function Show-Notes {
     $script:NewsDot = $false; Update-NavDots
     $ui.NotesList.Children.Clear()
+    $script:NotesAll = @(Get-VersionNotes ''); $script:NotesShown = 0
+    $unseen = 0; if ($script:NotesSince) { $unseen = @($script:NotesAll | Where-Object { [version]$_.Version -gt [version]$script:NotesSince }).Count }
+    Add-NotesBatch ([Math]::Max(6, $unseen))
+    Set-View 'ViewNotes'
+}
+function Add-NotesBatch([int]$count) {
+    $old = @($ui.NotesList.Children | Where-Object { $_.Tag -eq 'more' }); foreach ($o in $old) { $ui.NotesList.Children.Remove($o) }
     $lastSeen = $script:NotesSince
-    foreach ($h in @(Get-VersionNotes '')) {
+    foreach ($h in @($script:NotesAll | Select-Object -Skip $script:NotesShown -First $count)) {
+        $script:NotesShown++
         $card = New-Object Windows.Controls.Border
         $card.Background = Brush '#211C2B'; $card.CornerRadius = 14; $card.Padding = '14,11'; $card.Margin = '0,0,0,8'
         if ($lastSeen -and [version]$h.Version -gt [version]$lastSeen) { $card.BorderBrush = Brush '#FF8CC8'; $card.BorderThickness = 1 }
@@ -1919,7 +1940,14 @@ function Show-Notes {
         $card.Child = $sp
         [void]$ui.NotesList.Children.Add($card)
     }
-    Set-View 'ViewNotes'
+    $left = $script:NotesAll.Count - $script:NotesShown
+    if ($left -gt 0) {
+        $more = New-Object Windows.Controls.Button; $more.Tag = 'more'
+        $more.Style = $Window.FindResource('GhostBtn'); $more.Padding = '14,6'; $more.Margin = '0,2,0,8'; $more.HorizontalAlignment = 'Center'
+        $more.Content = T 'notes.more' $left
+        $more.Add_Click({ Add-NotesBatch 8 })
+        [void]$ui.NotesList.Children.Add($more)
+    }
 }
 
 function Get-Notes($m) {
@@ -2811,6 +2839,9 @@ function New-TerminalMenu($acc) {
     }
     [void]$menu.Items.Add((New-MenuSection (T 'term.menu.resume')))
     $list = @(); try { $list = @(Get-AccountConversations $acc 8) } catch { Write-Log "Conversations : $_" }
+    # Conversations deja ouvertes (app Claude, terminal, VS Code) : signalees, et on demande avant de les rouvrir
+    $openIds = @{}
+    try { foreach ($os in @(Get-CodeSessions (Get-CodeDir $acc))) { if ($os.SessionId) { $openIds[$os.SessionId] = $os.Where } } } catch {}
     if (-not $list.Count) {
         $tb = New-Object Windows.Controls.TextBlock; $tb.Text = T 'resume.none'; $tb.Foreground = Brush '#9890AE'
         $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $tb; $mi.IsEnabled = $false; $mi.Cursor = [Windows.Input.Cursors]::Arrow
@@ -2821,11 +2852,17 @@ function New-TerminalMenu($acc) {
         $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $cv.Title; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
         $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd }); if (-not $leaf) { $leaf = $cv.Cwd }
         $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)); $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
+        $cv | Add-Member OpenWhere ([string]$openIds[$cv.Id]) -Force
+        if ($cv.OpenWhere) {
+            $ro = New-Object Windows.Documents.Run('  ·  ' + (T 'resume.open' (T "status.where.$($cv.OpenWhere)"))); $ro.Foreground = Brush '#FFB38A'
+            $t2.Inlines.Add($ro)
+        }
         [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
         $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $sp; $mi.Tag = $cv; $mi.ToolTip = $cv.Cwd
         $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
         $mi.Add_Click({ param($s, $e)
             $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
+            if ($cv.OpenWhere -and [Windows.MessageBox]::Show((T 'resume.open.confirm' (T "status.where.$($cv.OpenWhere)")), 'Claude Switch', 'YesNo', 'Warning') -ne 'Yes') { return }
             try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
             catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
         })
@@ -3303,6 +3340,7 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
+$ui.BtnQuit.Add_Click({ Write-Log 'Quitter (fenetre)'; Stop-Tray; $Window.Close() })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
 $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecked); Render-Accounts })
 $ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck } })
@@ -3771,6 +3809,7 @@ if ($script:WindowShowEv) {
     $showTimer = New-Object Windows.Threading.DispatcherTimer
     $showTimer.Interval = [TimeSpan]::FromMilliseconds(250)
     $showTimer.Add_Tick({
+        if ($script:WindowQuitEv -and $script:WindowQuitEv.WaitOne(0)) { $Window.Close(); return }
         if (-not $script:WindowShowEv.WaitOne(0)) { return }
         if ($Window.WindowState -eq 'Minimized') { $Window.WindowState = 'Normal' }
         $Window.Topmost = $true; [void]$Window.Activate(); $Window.Topmost = $false

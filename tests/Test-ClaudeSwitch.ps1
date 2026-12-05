@@ -509,7 +509,7 @@ try {
     Check 'compagnon : tete qui tourne (yeux en spirale)' ($cmp.DizzyEyes.Visibility -eq 'Visible' -and $cmp.EyeL.Visibility -ne 'Visible')
     Set-CompMood 'idle'
     Show-CompMenu
-    Check 'compagnon : clic droit = petit menu a 4 choix (dont ne pas deranger)' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 4)
+    Check 'compagnon : clic droit = petit menu a 5 choix (dont ne pas deranger et quitter)' ($cmp.Menu.Visibility -eq 'Visible' -and $cmp.MenuBody.Children.Count -eq 5 -and [string]$cmp.MenuBody.Children[4].Tag -eq 'quit')
     Hide-CompMenu
     Show-CompSay 'x' '#FFB38A' 6 'alert'; $big = $cmp.SpeechText.FontSize; $bord = $cmp.Speech.BorderThickness.Left
     Show-CompSay 'x' '#8CEBD7' 6 'low'
@@ -725,6 +725,12 @@ try {
     Check 'reprendre : titre donne prioritaire (meme ecrit avec espaces), guillemets et accents lus' ($cvs.Count -eq 3 -and $cvs[1].Id -eq $u1 -and $cvs[1].Title -eq 'Mon "projet" é' -and $cvs[1].Cwd -eq $cvW)
     Check 'reprendre : sinon dernier message ; vrai dossier malgre le "cwd" d''une commande' ($cvs[0].Id -eq $u2 -and $cvs[0].Title -eq 'corrige le bug' -and $cvs[0].Cwd -eq $cvW)
     Check 'reprendre : classees par dernier message, pas par date du fichier' ($cvs[2].Id -eq $u5 -and $cvs[2].At -lt (Get-Date).AddDays(-2))
+    # Conversation qui a change de dossier : on garde celui ou elle est rangee (sinon --resume ne la trouve pas)
+    $cvP2 = Join-Path $tsAcc.codeDir ('projects\' + ($cvW -replace '[^A-Za-z0-9]', '-')); New-Item -ItemType Directory -Force -Path $cvP2 | Out-Null
+    $u6 = '66666666-6666-6666-6666-666666666666'
+    [IO.File]::WriteAllText((Join-Path $cvP2 "$u6.jsonl"), ((& $asst 0.5) + "`n" + '{"type":"user","cwd":' + ($tmp | ConvertTo-Json) + '}' + "`n" + '{"type":"ai-title","aiTitle":"Deplacee"}' + "`n"), (New-Object Text.UTF8Encoding($false)))
+    $cv6 = @(Get-AccountConversations $tsAcc) | Where-Object { $_.Id -eq $u6 }
+    Check 'reprendre : conversation deplacee -> dossier ou elle est rangee' ($cv6 -and $cv6.Cwd -eq $cvW)
     Check 'reprendre : dossier disparu, sans reponse de Claude ou fichier etranger ignores' (-not ($cvs.Id -contains $u3) -and -not ($cvs.Id -contains $u4))
     Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
     Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)

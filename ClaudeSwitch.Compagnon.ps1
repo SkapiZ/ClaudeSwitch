@@ -398,7 +398,7 @@ function Invoke-CompBoing {
 function Show-CompMenu {
     $c = $script:Comp; Hide-CompSay; Close-CompFan
     $c.MenuBody.Children.Clear()
-    $items = @(@('open', [char]0xE8A7, (T 'tray.open')), @('style', [char]0xE790, (T 'nav.style')), @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })), @('hide', [char]0xED1A, (T 'tray.bubble.hide')))
+    $items = @(@('open', [char]0xE8A7, (T 'tray.open')), @('style', [char]0xE790, (T 'nav.style')), @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })), @('hide', [char]0xED1A, (T 'tray.bubble.hide')), @('quit', [char]0xE7E8, (T 'app.quit')))
     foreach ($it in $items) {
         $b = New-Object Windows.Controls.Border; $b.CornerRadius = 9; $b.Padding = '9,7'; $b.Cursor = 'Hand'; $b.Tag = $it[0]
         $b.Background = [Windows.Media.Brushes]::Transparent
@@ -1380,7 +1380,8 @@ function New-TrayPanel([bool]$switching = $false) {
         @('open', [char]0xE8A7, (T 'tray.open')),
         @('bubble', [char]0xE76E, $(if (Get-Setting 'bubble' $false) { T 'tray.bubble.hide' } else { T 'tray.bubble.show' })),
         @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })),
-        @('hide', [char]0xE711, (T 'tray.hide')))
+        @('hide', [char]0xE711, (T 'tray.hide')),
+        @('quit', [char]0xE7E8, (T 'app.quit')))
     foreach ($ac in $acts) {
         $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
         $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string]$ac[1]; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 12; $gl.Width = 22; $gl.Margin = '2,1,6,0'; $gl.Foreground = CBrush '#FF8CC8'

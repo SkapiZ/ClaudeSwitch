@@ -189,7 +189,7 @@ function Get-CodeSessions([string]$dir) {
         $name = [string]$j.name
         if (-not $name -and $j.cwd) { $name = Split-Path ([string]$j.cwd) -Leaf }
         $out += [pscustomobject]@{
-            Pid = [int]$j.pid; Key = "$($j.pid)-$ft"; Status = $st; WaitingFor = [string]$j.waitingFor
+            Pid = [int]$j.pid; Key = "$($j.pid)-$ft"; Status = $st; WaitingFor = [string]$j.waitingFor; SessionId = [string]$j.sessionId
             Name = $name; Cwd = [string]$j.cwd; Since = $since; Desktop = ([string]$j.entrypoint -eq 'claude-desktop')
             Where = $(if ([string]$j.entrypoint -eq 'claude-desktop') { 'app' } elseif ([string]$j.entrypoint -match 'vscode') { 'vscode' } else { 'term' })
         }
@@ -806,15 +806,20 @@ function Get-AccountConversations($acc, [int]$max = 12) {
             $tail = $(if ($f.Length -gt 65536) { Read-FileSlice $f.FullName $true } else { $head })
             # Dossier de travail : le dernier dossier Windows qui existe encore (une conversation peut changer
             # de dossier ; les "cwd" des commandes lancees, ex. /c/Users/..., sont ecartes)
-            $cwd = ''
+            # De preference celui qui correspond au dossier ou la conversation est rangee (projects\<dossier
+            # code>) : "claude --resume" ne la trouve que depuis ce dossier-la
+            $cwd = ''; $first = ''
             foreach ($txt in $tail, $head) {
                 $ms = [regex]::Matches($txt, '"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')
                 for ($i = $ms.Count - 1; $i -ge 0 -and -not $cwd; $i--) {
                     $c = ''; try { $c = [string]('"' + $ms[$i].Groups[1].Value + '"' | ConvertFrom-Json) } catch {}
-                    if ($c -match '^([A-Za-z]:\\|\\\\)' -and (Test-Path -LiteralPath $c)) { $cwd = $c }
+                    if ($c -notmatch '^([A-Za-z]:\\|\\\\)') { continue }
+                    if (($c -replace '[^A-Za-z0-9]', '-') -eq $f.Directory.Name) { if (Test-Path -LiteralPath $c) { $cwd = $c } }
+                    elseif (-not $first -and (Test-Path -LiteralPath $c)) { $first = $c }
                 }
                 if ($cwd) { break }
             }
+            if (-not $cwd) { $cwd = $first }
             if (-not $cwd) { continue }
             if ($tail -notmatch '"type"\s*:\s*"assistant"' -and $head -notmatch '"type"\s*:\s*"assistant"') { continue }
             $title = ''
