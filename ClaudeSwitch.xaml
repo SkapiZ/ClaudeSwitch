@@ -683,6 +683,8 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
               <TextBlock Text="Claude Switch " Foreground="#5C5470" FontSize="12"/>
               <Button x:Name="BtnVersion" Style="{StaticResource LinkBtn}" Foreground="#5C5470" ToolTip="@@notes.title@@"/>
+              <TextBlock Text=" · " Foreground="#5C5470" FontSize="12"/>
+              <Button x:Name="BtnUninstall" Style="{StaticResource LinkBtn}" Foreground="#5C5470" Content="@@set.uninstall@@" ToolTip="@@set.uninstall.tip@@"/>
             </StackPanel>
           </StackPanel>
         </ScrollViewer>

@@ -1166,6 +1166,9 @@ try {
         Remove-Item Env:\CLAUDESWITCH_INSTALL_TEST -ErrorAction SilentlyContinue
         Remove-Item 'HKCU:\Software\ClaudeSwitchTest' -Recurse -Force -ErrorAction SilentlyContinue
     }
+    $appSrc = Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1') -Raw -Encoding UTF8
+    $hb = $appSrc.Substring($appSrc.IndexOf('$ui.BtnUninstall.Add_Click')); $hb = $hb.Substring(0, $hb.IndexOf("`n})"))
+    Check 'desinstaller depuis l''app : fenetre de l''installeur (confirmation), jamais en essai' ($hb -match 'Install\.ps1' -and $hb -match '-Uninstall' -and $hb -notmatch '-Quiet' -and $hb -match 'CLAUDESWITCH_ROOT')
     Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude'($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
 
     Write-Host 'Retrait d''un compte'

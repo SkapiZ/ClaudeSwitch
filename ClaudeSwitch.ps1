@@ -3117,6 +3117,16 @@ function Show-ReportDialog {
     try { [Windows.Clipboard]::SetText($full); Show-Toast (T 'report.copied') 4 } catch { Show-Toast (T 'report.fail') 3 }
 }
 $ui.BtnReport.Add_Click({ try { Show-ReportDialog } catch { Write-Log "Rapport : $_"; Show-Toast (T 'report.fail') 3 } })
+# Desinstaller : la fenetre de l'installeur demande confirmation, puis ferme l'app elle-meme
+$ui.BtnUninstall.Add_Click({
+    try {
+        if ($env:CLAUDESWITCH_ROOT) { Write-Log 'Desinstallation : ignoree (dossier d''essai)'; return }
+        $inst = Join-Path $AppDir 'Install.ps1'
+        if (-not (Test-Path -LiteralPath $inst)) { throw "Install.ps1 manquant dans $AppDir" }
+        Write-Log 'Desinstallation demandee depuis l''app'
+        Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$inst`" -Uninstall"
+    } catch { Write-Log "Desinstallation : $_"; Show-Toast (T 'set.uninstall.fail' $_.Exception.Message) 4 }
+})
 
 # A deux (Discord) : coller le code d'invitation recu, ou relier le robot quand c'est toi qui l'as cree
 function Show-DuoView {

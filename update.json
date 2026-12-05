@@ -1,16 +1,16 @@
 {
-    "version": "1.39.1",
+    "version": "1.40.0",
     "importance": "normal",
-    "notes": "• Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
+    "notes": "• Désinstaller depuis l'app : lien « Désinstaller » en bas des réglages, à côté de la version (une fenêtre demande confirmation)",
     "sha256": {
-        "ClaudeSwitch.ps1": "3B42E8FE46695868A1FBEAF9553D4A726938875C495A8B040D2804FC4F4E77D7",
+        "ClaudeSwitch.ps1": "6001E0B483938503E7D9840956D70C746B5F467C48BE01585D47028DD46A1ED8",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "EC89356A8C732CFE255898BB7FB3885D343AACF389480E5559E2FA5E983EFC36",
         "ClaudeSwitch.Compagnon.ps1": "422C94B8BB7F153FD634D690B8D597F4B0D43450EC4AF5788E0BAB399F84C64B",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "C3955EFEB4C11CCFAD430D37E2C051101D9845AF3535AB11A79F4368FF0364DC",
-        "ClaudeSwitch.xaml": "1C3C7C349DB7480546A7A8B72C03F6468D3638B2F1C60799C66D467EA2F126A6",
-        "ClaudeSwitch.lang.json": "31FEA9D36B72F2802A535562D6CCEAB4CEFDCF5B94FD277F4DB1A7EBA81D1432",
+        "ClaudeSwitch.xaml": "C0733882EA9165A3403280AF69CE96D82716DCC34507C5EA5AB84CE5C6B9B596",
+        "ClaudeSwitch.lang.json": "F4173F452E6696576B668764280DBBED9AE8BDD04AC22C4854E85979412A07F7",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "DC2DAACA7561A4B083F462C36E007806862B60244224477B18E6A75703694E74",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
-        "en": "• Claude installed from the Microsoft Store is now recognized (its package has a different name from the website one, and its data lives elsewhere)",
-        "es": "• Claude instalado desde Microsoft Store ahora se reconoce (su paquete tiene otro nombre que el de la web y sus datos están en otro sitio)",
-        "de": "• Claude aus dem Microsoft Store wird jetzt erkannt (sein Paket heißt anders als das von der Website, und seine Daten liegen woanders)",
-        "pt": "• O Claude instalado a partir da Microsoft Store é agora reconhecido (o pacote tem outro nome que o do site e os dados ficam noutro sítio)",
-        "pt-BR": "• O Claude instalado pela Microsoft Store agora é reconhecido (o pacote tem outro nome que o do site e os dados ficam em outro lugar)",
-        "it": "• Claude installato dal Microsoft Store ora viene riconosciuto (il suo pacchetto ha un nome diverso da quello del sito e i dati stanno altrove)",
-        "nl": "• Claude uit de Microsoft Store wordt nu herkend (het pakket heeft een andere naam dan dat van de website en de gegevens staan elders)"
+        "fr": "• Désinstaller depuis l'app : lien « Désinstaller » en bas des réglages, à côté de la version (une fenêtre demande confirmation)",
+        "en": "• Uninstall from the app: \"Uninstall\" link at the bottom of the settings, next to the version (a window asks for confirmation)",
+        "es": "• Desinstalar desde la app: enlace «Desinstalar» al final de los ajustes, junto a la versión (una ventana pide confirmación)",
+        "de": "• Deinstallieren in der App: Link „Deinstallieren“ unten in den Einstellungen, neben der Version (ein Fenster fragt nach)",
+        "pt": "• Desinstalar a partir da app: ligação «Desinstalar» no fundo das definições, junto à versão (uma janela pede confirmação)",
+        "pt-BR": "• Desinstalar pelo app: link \"Desinstalar\" no fim das configurações, ao lado da versão (uma janela pede confirmação)",
+        "it": "• Disinstalla dall'app: link «Disinstalla» in fondo alle impostazioni, accanto alla versione (una finestra chiede conferma)",
+        "nl": "• Verwijderen vanuit de app: link \"Verwijderen\" onderaan de instellingen, naast de versie (een venster vraagt om bevestiging)"
     },
     "history": [
+        {
+            "version": "1.40.0",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Désinstaller depuis l'app : lien « Désinstaller » en bas des réglages, à côté de la version (une fenêtre demande confirmation)",
+                "en": "[new] Uninstall from the app: \"Uninstall\" link at the bottom of the settings, next to the version (a window asks for confirmation)",
+                "es": "[new] Desinstalar desde la app: enlace «Desinstalar» al final de los ajustes, junto a la versión (una ventana pide confirmación)",
+                "de": "[new] Deinstallieren in der App: Link „Deinstallieren“ unten in den Einstellungen, neben der Version (ein Fenster fragt nach)",
+                "pt": "[new] Desinstalar a partir da app: ligação «Desinstalar» no fundo das definições, junto à versão (uma janela pede confirmação)",
+                "pt-BR": "[new] Desinstalar pelo app: link \"Desinstalar\" no fim das configurações, ao lado da versão (uma janela pede confirmação)",
+                "it": "[new] Disinstalla dall'app: link «Disinstalla» in fondo alle impostazioni, accanto alla versione (una finestra chiede conferma)",
+                "nl": "[new] Verwijderen vanuit de app: link \"Verwijderen\" onderaan de instellingen, naast de versie (een venster vraagt om bevestiging)"
+            }
+        },
         {
             "version": "1.39.1",
             "date": "2026-12-05",
