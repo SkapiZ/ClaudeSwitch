@@ -172,12 +172,14 @@ if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
     try { Register-Notifications; $script:Toasts = $true } catch { Write-Log "Notifications Windows : $_" }
 }
 $script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue; $script:TestSeen = @{}
+$script:WorkLast = $null; $script:WorkPend = @{}; $script:WorkSaved = Get-Date
 function Update-CodeWatch {
     $all = Get-AllCodeSessions
     try { Add-SessionPlans $all } catch { Write-Log "Avancement des sessions : $_" }
     $script:TraySess = $all
     try { Update-PlanTalk $all } catch { Write-Log "Avancement : $_" }
     try { Update-FormatWarn } catch {}
+    try { Update-WorkTime $all } catch { Write-Log "Temps de travail : $_" }
     $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
     $script:SessPrev = $r.Seen
     $script:SessBusy = $r.Busy
@@ -189,7 +191,8 @@ function Update-CodeWatch {
         try {
             $script:CompSess = $all
             $pl = $r.Alert.Session.Plan
-            if ($r.Alert.Kind -eq 'waiting') { Invoke-CompReact 'worried' (T 'comp.waiting' (Get-AlertTitle $r.Alert)) '#FFB38A' 9 }
+            $ad = Get-AlertDetail $r.Alert
+            if ($r.Alert.Kind -eq 'waiting') { Invoke-CompReact 'worried' $(if ($ad) { T 'comp.waiting.ask' (Get-AlertTitle $r.Alert) $ad } else { T 'comp.waiting' (Get-AlertTitle $r.Alert) }) '#FFB38A' 9 }
             elseif ($pl -and $pl.Total -gt 1 -and $pl.Done -eq $pl.Total) { Invoke-CompReact 'happy' (T 'comp.done.plan' (Get-AlertTitle $r.Alert) $pl.Total) '#8CEBD7' 7 }
             else { Invoke-CompReact 'happy' (T 'comp.done' (Get-AlertTitle $r.Alert)) '#8CEBD7' 7 }
         } catch { Write-Log "Compagnon : $_" }
@@ -203,6 +206,19 @@ function Update-CodeWatch {
         try { Show-CodeToast $r.Alert; return } catch { Write-Log "Notification Windows : $_" ; $script:Toasts = $false }
     }
     $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
+}
+# Temps de travail de Claude : chaque passage ajoute le temps ecoule aux comptes qui ont une session en
+# cours (30 s au plus : un PC en veille ne compte pas). Ecrit sur le disque une fois par minute.
+function Update-WorkTime($all) {
+    $now = Get-Date
+    if ($script:WorkLast) {
+        $dt = [Math]::Min(30, ($now - $script:WorkLast).TotalSeconds)
+        foreach ($a in @($script:State.accounts)) {
+            if (@($all[$a.id] | Where-Object { $_ -and $_.Status -eq 'busy' }).Count) { $script:WorkPend[$a.id] = [double]$script:WorkPend[$a.id] + $dt }
+        }
+    }
+    $script:WorkLast = $now
+    if ($script:WorkPend.Count -and ($now - $script:WorkSaved).TotalSeconds -ge 60) { Add-WorkTime $script:WorkPend $now; $script:WorkPend = @{}; $script:WorkSaved = $now }
 }
 # Forme des fichiers de Claude changee depuis plus de 3 min : on previent une fois (par zone et par
 # version de Claude Switch), avec le detail dans le journal pour la corriger
@@ -450,6 +466,7 @@ $timer.Add_Tick({
         } catch { Write-Log "Test de notification : $_" }
     }
     if ($quitEv.WaitOne(0)) {
+        try { Add-WorkTime $script:WorkPend } catch {}
         $timer.Stop(); $hotkey.Clear(); $hotkey.DestroyHandle()
         Close-Companion
         $ni.Visible = $false; $ni.Dispose()

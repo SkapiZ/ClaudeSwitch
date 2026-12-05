@@ -22,10 +22,14 @@ function New-FakeRoot([object[]]$accounts) {
     if ($accounts) {
         $now = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
         foreach ($q in @(@($state.dataDir, 20, 34, 77), @((Join-Path $root "desktop\$($accounts[1].id)"), 180, 12, 92))) {
-            $j = '{"version":2,"samples":[{"t":' + ($now - $q[1] * 60000) + ',"org":"x","u":{"fh":' + $q[2] + ',"sd":' + $q[3] + '}}]}'
+            # Une semaine de releves (courbe de la carte), qui monte jusqu'au dernier
+            $old = @(for ($h = 160; $h -ge 8; $h -= 8) { '{"t":' + ($now - $h * 3600000 - $q[1] * 60000) + ',"org":"x","u":{"fh":10,"sd":' + [int]($q[3] * (1 - $h / 200.0)) + '}}' })
+            $j = '{"version":2,"samples":[' + (($old + @('{"t":' + ($now - $q[1] * 60000) + ',"org":"x","u":{"fh":' + $q[2] + ',"sd":' + $q[3] + '}}')) -join ',') + ']}'
             [IO.File]::WriteAllText((Join-Path $q[0] 'plan-usage-history.json'), $j, $utf8)
         }
     }
+    # Temps de travail de Claude aujourd'hui
+    if ($accounts) { [IO.File]::WriteAllText((Join-Path $root 'temps.json'), ('{"' + (Get-Date).ToString('yyyy-MM-dd') + '":{"' + $accounts[0].id + '":7800,"' + $accounts[1].id + '":2100}}'), $utf8) }
     return $root
 }
 
@@ -49,7 +53,13 @@ foreach ($f in @(@('a1', 'busy', 'site-web', 'cli'), @('a1', 'busy', 'Refonte du
     [IO.File]::WriteAllText((Join-Path $dir "$($sp.Id).json"), ($o | ConvertTo-Json -Compress), $utf8)
     # Sa conversation, comme Claude Code l'ecrit (sinon l'app croirait que le format a change)
     $pj = Join-Path $codeFake ("$($f[0])\projects\" + ($o.cwd -replace '[^A-Za-z0-9]', '-')); New-Item -ItemType Directory -Force -Path $pj | Out-Null
-    [IO.File]::WriteAllText((Join-Path $pj "$($o.sessionId).jsonl"), ('{"type":"assistant"}' + "`n"), $utf8)
+    # Ce que Claude a dit : sa question (attend), le debut de sa reponse (termine)
+    $said = $(switch ($f[1]) {
+        'waiting' { '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"On envoie le rapport au client ou on attend lundi ?"}]}}]}}' }
+        'idle' { '{"type":"assistant","message":{"content":[{"type":"text","text":"Les 12 factures de novembre sont prêtes, dans le dossier export."}]}}' }
+        default { '{"type":"assistant"}' }
+    })
+    [IO.File]::WriteAllText((Join-Path $pj "$($o.sessionId).jsonl"), ('{"type":"user","message":{"role":"user","content":"vas-y"}}' + "`n" + $said + "`n"), $utf8)
 }
 foreach ($a in $accs) { $a.codeDir = Join-Path $codeFake $a.id }
 # Conversations Claude Code de Perso (menu du bouton terminal : section Reprendre)

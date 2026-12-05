@@ -2118,6 +2118,15 @@ function New-Card($acc) {
         $qt.ToolTip = $tip
         [void]$extra.Children.Add($qt)
     }
+    # Semaine sur 7 jours (petite courbe) et temps de travail de Claude aujourd'hui
+    $spark = $(if ($q) { New-QuotaSpark $q.WeekCurve 84 14 } else { $null })
+    $wt = Get-WorkTime $acc.id
+    if ($spark -or $wt.TotalMinutes -ge 1) {
+        $ln = New-Object Windows.Controls.StackPanel; $ln.Orientation = 'Horizontal'; $ln.Margin = '0,4,0,0'
+        if ($spark) { $spark.ToolTip = T 'quota.curve'; $spark.VerticalAlignment = 'Center'; $spark.Margin = '0,0,8,0'; [void]$ln.Children.Add($spark) }
+        if ($wt.TotalMinutes -ge 1) { $wtt = New-Object Windows.Controls.TextBlock; $wtt.FontSize = 11; $wtt.VerticalAlignment = 'Center'; $wtt.Foreground = Brush '#9890AE'; $wtt.Text = T 'work.today' (Format-WorkTime $wt); [void]$ln.Children.Add($wtt) }
+        [void]$extra.Children.Add($ln)
+    }
 
     # Sessions Claude Code du compte : une ligne par session (etat, nom).
     # Clic sur une ligne = sa fenetre revient devant (pas de bascule de compte).
@@ -2159,6 +2168,13 @@ function New-Card($acc) {
             [Windows.Controls.Grid]::SetColumn($tx, 1); [void]$rg.Children.Add($tx)
             $row.Child = $rg
             [void]$box.Children.Add($row)
+            # Ce qu'il demande (attend) ou le debut de sa reponse (fini)
+            $det = $(if ($s.Reply) { if ($s.Status -eq 'waiting') { $(if ($s.Reply.Ask) { $s.Reply.Ask } else { $s.Reply.Last }) } elseif ($s.Status -eq 'done') { $s.Reply.Last } })
+            if ($det) {
+                $dtb = New-Object Windows.Controls.TextBlock; $dtb.FontSize = 11; $dtb.Margin = '14,0,0,2'; $dtb.TextTrimming = 'CharacterEllipsis'; $dtb.FontStyle = 'Italic'
+                $dtb.Text = $det; $dtb.ToolTip = $det; $dtb.Foreground = Brush $(if ($s.Status -eq 'waiting') { '#E8B896' } else { '#9890AE' })
+                [void]$box.Children.Add($dtb)
+            }
         }
         if ($shown.Count -gt 3) {
             $more3 = New-Object Windows.Controls.TextBlock; $more3.FontSize = 11; $more3.Foreground = Brush '#9890AE'; $more3.Margin = '14,1,0,0'
@@ -2868,7 +2884,7 @@ $ui.ToggleCompNotif.Add_Click({
 })
 # "Tout fonctionne ?" : ce que l'app voit en ce moment, en clair
 function Show-Health {
-    $ui.HealthList.Children.Clear()
+    $ui.HealthList.Children.Clear(); $script:HealthLines = New-Object Collections.ArrayList
     $script:HealthBad = 0
     $add = { param([string]$text, [bool]$ok)
         if (-not $ok) { $script:HealthBad++ }
@@ -2877,6 +2893,7 @@ function Show-Health {
         $d.Foreground = Brush $(if ($ok) { '#8CEBD7' } else { '#FFB38A' })
         $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.FontSize = 12.5; $t.Foreground = Brush '#CFC6E0'; $t.TextWrapping = 'Wrap'
         [void]$sp.Children.Add($d); [void]$sp.Children.Add($t); [void]$ui.HealthList.Children.Add($sp)
+        [void]$script:HealthLines.Add($(if ($ok) { "[ok] $text" } else { "[!] $text" }))
     }
     $tray = Test-TrayRunning
     & $add $(if ($tray) { T 'health.tray.on' } else { T 'health.tray.off' }) $tray
@@ -2969,6 +2986,14 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
+# Signaler un souci : rapport copie, pret a coller dans un message (sans connexions ni e-mails)
+$ui.BtnReport.Add_Click({
+    try {
+        if (-not $script:HealthLines) { Show-Health }
+        [Windows.Clipboard]::SetText((Get-ProblemReport @($script:HealthLines)))
+        Show-Toast (T 'report.copied') 4
+    } catch { Write-Log "Rapport : $_"; Show-Toast (T 'report.fail') 3 }
+})
 $ui.BtnExport.Add_Click({
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.FileName = (T 'config.file') + ' ' + (Get-Date -Format 'yyyy-MM-dd') + '.zip'; $dlg.Filter = 'Claude Switch (*.zip)|*.zip'

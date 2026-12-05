@@ -400,7 +400,16 @@
     "updmode.ask.hint": "Un bandeau te propose chaque nouvelle version",
     "updmode.off.hint": "Rien n'est demandé à GitHub, aucun échange avec Internet",
     "health.summary.ok": "Tout fonctionne",
-    "health.summary.bad": "{0} point(s) à regarder"
+    "health.summary.bad": "{0} point(s) à regarder",
+    "reply.tool": "veut lancer {0} {1}",
+    "comp.waiting.ask": "{0} attend ta réponse : {1}",
+    "quota.curve": "Quota de la semaine sur 7 jours (la ligne pointillée : 90 %)",
+    "work.today": "Claude a travaillé {0} aujourd'hui",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Signaler un souci",
+    "report.tip": "Copie la version, l'état ci-dessus et la fin du journal, prêts à coller dans un message. Sans connexions ni adresses e-mail.",
+    "report.copied": "Rapport copié : colle-le dans un message",
+    "report.fail": "Impossible de copier le rapport"
   },
   "en": {
     "lang.name": "English",
@@ -803,7 +812,16 @@
     "updmode.ask.hint": "A banner offers each new version",
     "updmode.off.hint": "Nothing is asked from GitHub, no contact with the Internet",
     "health.summary.ok": "Everything is working",
-    "health.summary.bad": "{0} thing(s) to check"
+    "health.summary.bad": "{0} thing(s) to check",
+    "reply.tool": "wants to run {0} {1}",
+    "comp.waiting.ask": "{0} is waiting for you: {1}",
+    "quota.curve": "Weekly quota over 7 days (dotted line: 90%)",
+    "work.today": "Claude worked {0} today",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Report a problem",
+    "report.tip": "Copies the version, the status above and the end of the log, ready to paste into a message. No sign-ins or e-mail addresses.",
+    "report.copied": "Report copied: paste it into a message",
+    "report.fail": "Couldn't copy the report"
   },
   "es": {
     "lang.name": "Español",
@@ -1206,7 +1224,16 @@
     "updmode.ask.hint": "Un aviso te propone cada versión nueva",
     "updmode.off.hint": "No se consulta GitHub, ningún contacto con Internet",
     "health.summary.ok": "Todo funciona",
-    "health.summary.bad": "{0} cosa(s) que revisar"
+    "health.summary.bad": "{0} cosa(s) que revisar",
+    "reply.tool": "quiere ejecutar {0} {1}",
+    "comp.waiting.ask": "{0} espera tu respuesta: {1}",
+    "quota.curve": "Cuota semanal en 7 días (línea de puntos: 90 %)",
+    "work.today": "Claude trabajó {0} hoy",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Informar de un problema",
+    "report.tip": "Copia la versión, el estado de arriba y el final del registro, listos para pegar en un mensaje. Sin conexiones ni direcciones de correo.",
+    "report.copied": "Informe copiado: pégalo en un mensaje",
+    "report.fail": "No se pudo copiar el informe"
   },
   "de": {
     "lang.name": "Deutsch",
@@ -1609,7 +1636,16 @@
     "updmode.ask.hint": "Ein Banner bietet jede neue Version an",
     "updmode.off.hint": "Keine Anfrage an GitHub, kein Kontakt mit dem Internet",
     "health.summary.ok": "Alles läuft",
-    "health.summary.bad": "{0} Punkt(e) zu prüfen"
+    "health.summary.bad": "{0} Punkt(e) zu prüfen",
+    "reply.tool": "möchte {0} ausführen {1}",
+    "comp.waiting.ask": "{0} wartet auf dich: {1}",
+    "quota.curve": "Wochenkontingent über 7 Tage (gepunktete Linie: 90 %)",
+    "work.today": "Claude hat heute {0} gearbeitet",
+    "work.hm": "{0} Std. {1}",
+    "report.btn": "Problem melden",
+    "report.tip": "Kopiert Version, obigen Zustand und das Ende des Protokolls, bereit zum Einfügen in eine Nachricht. Ohne Anmeldungen oder E-Mail-Adressen.",
+    "report.copied": "Bericht kopiert: in eine Nachricht einfügen",
+    "report.fail": "Bericht konnte nicht kopiert werden"
   },
   "pt": {
     "lang.name": "Português (Portugal)",
@@ -2012,7 +2048,16 @@
     "updmode.ask.hint": "Uma faixa propõe-te cada versão nova",
     "updmode.off.hint": "Nada é pedido ao GitHub, nenhuma ligação à Internet",
     "health.summary.ok": "Está tudo a funcionar",
-    "health.summary.bad": "{0} ponto(s) a ver"
+    "health.summary.bad": "{0} ponto(s) a ver",
+    "reply.tool": "quer executar {0} {1}",
+    "comp.waiting.ask": "{0} espera a tua resposta: {1}",
+    "quota.curve": "Quota semanal em 7 dias (linha pontilhada: 90 %)",
+    "work.today": "O Claude trabalhou {0} hoje",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Comunicar um problema",
+    "report.tip": "Copia a versão, o estado acima e o fim do registo, prontos a colar numa mensagem. Sem sessões nem endereços de e-mail.",
+    "report.copied": "Relatório copiado: cola-o numa mensagem",
+    "report.fail": "Não foi possível copiar o relatório"
   },
   "pt-BR": {
     "lang.name": "Português (Brasil)",
@@ -2415,7 +2460,16 @@
     "updmode.ask.hint": "Uma faixa oferece cada versão nova",
     "updmode.off.hint": "Nada é pedido ao GitHub, nenhum contato com a Internet",
     "health.summary.ok": "Tudo funcionando",
-    "health.summary.bad": "{0} ponto(s) para ver"
+    "health.summary.bad": "{0} ponto(s) para ver",
+    "reply.tool": "quer executar {0} {1}",
+    "comp.waiting.ask": "{0} espera sua resposta: {1}",
+    "quota.curve": "Cota semanal em 7 dias (linha pontilhada: 90 %)",
+    "work.today": "O Claude trabalhou {0} hoje",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Relatar um problema",
+    "report.tip": "Copia a versão, o estado acima e o fim do registro, prontos para colar em uma mensagem. Sem logins nem endereços de e-mail.",
+    "report.copied": "Relatório copiado: cole em uma mensagem",
+    "report.fail": "Não foi possível copiar o relatório"
   },
   "it": {
     "lang.name": "Italiano",
@@ -2818,7 +2872,16 @@
     "updmode.ask.hint": "Un banner ti propone ogni nuova versione",
     "updmode.off.hint": "Nessuna richiesta a GitHub, nessun contatto con Internet",
     "health.summary.ok": "Funziona tutto",
-    "health.summary.bad": "{0} punto/i da controllare"
+    "health.summary.bad": "{0} punto/i da controllare",
+    "reply.tool": "vuole eseguire {0} {1}",
+    "comp.waiting.ask": "{0} aspetta la tua risposta: {1}",
+    "quota.curve": "Quota settimanale su 7 giorni (linea tratteggiata: 90 %)",
+    "work.today": "Claude ha lavorato {0} oggi",
+    "work.hm": "{0} h {1}",
+    "report.btn": "Segnala un problema",
+    "report.tip": "Copia la versione, lo stato qui sopra e la fine del registro, pronti da incollare in un messaggio. Senza accessi né indirizzi e-mail.",
+    "report.copied": "Rapporto copiato: incollalo in un messaggio",
+    "report.fail": "Impossibile copiare il rapporto"
   },
   "nl": {
     "lang.name": "Nederlands",
@@ -3221,6 +3284,15 @@
     "updmode.ask.hint": "Een balk biedt elke nieuwe versie aan",
     "updmode.off.hint": "Niets wordt aan GitHub gevraagd, geen contact met internet",
     "health.summary.ok": "Alles werkt",
-    "health.summary.bad": "{0} punt(en) om te bekijken"
+    "health.summary.bad": "{0} punt(en) om te bekijken",
+    "reply.tool": "wil {0} uitvoeren {1}",
+    "comp.waiting.ask": "{0} wacht op je antwoord: {1}",
+    "quota.curve": "Weekquotum over 7 dagen (stippellijn: 90 %)",
+    "work.today": "Claude werkte vandaag {0}",
+    "work.hm": "{0} u {1}",
+    "report.btn": "Probleem melden",
+    "report.tip": "Kopieert de versie, de status hierboven en het einde van het logboek, klaar om in een bericht te plakken. Zonder aanmeldingen of e-mailadressen.",
+    "report.copied": "Rapport gekopieerd: plak het in een bericht",
+    "report.fail": "Kon het rapport niet kopiëren"
   }
 }

@@ -796,6 +796,33 @@ try {
     $t5 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' "python - <<'EOF'\nrun pytest here\nEOF") + "`n" + (& $tu 'a2' 'git status'))
     Check 'tests de Claude : un texte qui parle de tests n''est pas un lancement' ($null -eq $t5)
     Check 'tests de Claude : ceux d''un tour precedent ignores' ($null -eq (ConvertFrom-TestTail ((& $tu 'a1' 'npm test') + "`n" + $prompt)))
+    # Ce que Claude a repondu, ce qu'il demande
+    $say = { param($txt) '{"type":"assistant","message":{"content":[{"type":"text","text":"' + $txt + '"}]}}' }
+    $askq = '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{"questions":[{"question":"On garde **le bleu** ?","header":"Couleur"}]}}]}}'
+    $r1 = ConvertFrom-ReplyTail ($prompt + "`n" + (& $say 'Je regarde.') + "`n" + (& $tu 'a1' 'ls') + "`n" + (& $tr 'a1' 'x' 'false') + "`n" + (& $say 'C''est **fini** :\nles 3 fichiers sont à jour.'))
+    Check 'reponse de Claude : la derniere, sans mise en forme' ($r1.Last -eq ("C'est fini : les 3 fichiers sont " + [char]0xE0 + ' jour.') -and -not $r1.Ask)
+    $r2 = ConvertFrom-ReplyTail ($prompt + "`n" + (& $say 'Une question :') + "`n" + $askq)
+    Check 'reponse de Claude : sa question quand il attend' ($r2.Ask -eq 'On garde le bleu ?' -and $r2.Last -eq 'Une question :')
+    $r3 = ConvertFrom-ReplyTail ($prompt + "`n" + (& $tu 'b1' 'rm -rf build'))
+    Check 'reponse de Claude : outil qu''il veut lancer' ($r3.Ask -like '*Bash*rm -rf build*')
+    Check 'reponse de Claude : rien d''un tour precedent' ($null -eq (ConvertFrom-ReplyTail ((& $say 'vieux') + "`n" + $prompt)))
+    Check 'reponse de Claude : texte long coupe' ((Get-ShortText ('a' * 300)).Length -eq 140)
+    # Courbe de la semaine, temps de travail, rapport
+    $now0 = Get-Date '2026-12-05 12:00'; $ms = { param($d) [long]($d.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds }
+    $hs = @(0..30 | ForEach-Object { [pscustomobject]@{ t = (& $ms $now0.AddHours(-$_ * 6)); u = [pscustomobject]@{ sd = 100 - $_ * 3 } } }) | Sort-Object t
+    $wc = @(Get-WeekCurve $hs $now0)
+    Check 'courbe : 7 jours au plus, dans l''ordre' ($wc.Count -ge 20 -and $wc.Count -le 42 -and $wc[-1].Pct -eq 100 -and $wc[0].At -lt $wc[-1].At)
+    Add-Type -AssemblyName PresentationFramework
+    Check 'courbe : dessinee' ($null -ne (New-QuotaSpark $wc) -and $null -eq (New-QuotaSpark @($wc[0])))
+    Add-WorkTime @{ w1 = 600 } $now0; Add-WorkTime @{ w1 = 4200; w2 = 30 } $now0
+    Check 'temps de travail : additionne par compte et par jour' ((Get-WorkTime 'w1' $now0).TotalSeconds -eq 4800 -and (Get-WorkTime 'w1' $now0.AddDays(-1)).TotalSeconds -eq 0)
+    Check 'temps de travail : texte' ((Format-WorkTime ([TimeSpan]::FromMinutes(80))) -eq (T 'work.hm' 1 '20') -and (Format-WorkTime ([TimeSpan]::FromMinutes(35))) -eq (T 'unit.min' 35))
+    foreach ($dd in 1..20) { Add-WorkTime @{ w1 = 1 } $now0.AddDays(-$dd) }
+    Check 'temps de travail : 14 jours gardes' (@((Get-Content (Get-WorkFile) -Raw | ConvertFrom-Json).PSObject.Properties).Count -eq 14)
+    Write-Log "Essai avec moi@exemple.fr dans $env:USERPROFILE\Documents"
+    $rep = Get-ProblemReport @('[ok] tout va bien')
+    Check 'rapport : version, etat et journal' ($rep -match [regex]::Escape("v$AppVersion") -and $rep -match 'tout va bien' -and $rep -match 'Essai avec')
+    Check 'rapport : sans e-mail ni dossier personnel' ($rep -notmatch 'moi@exemple' -and -not $rep.Contains($env:USERPROFILE) -and $rep -notmatch '@example\.com')
     # Forme des fichiers de Claude : un changement est remarque, puis oublie quand tout redevient normal
     $fcd = Join-Path $tmp 'format-code'; New-Item -ItemType Directory -Force -Path (Join-Path $fcd 'sessions') | Out-Null
     $script:FormatSeen = @{}

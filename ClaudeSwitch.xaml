@@ -627,6 +627,12 @@
                 <StackPanel x:Name="HealthBody" Visibility="Collapsed" Margin="0,10,0,0">
                   <StackPanel x:Name="HealthList"/>
                   <WrapPanel Margin="0,10,0,0">
+                      <Button x:Name="BtnReport" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="0,0,8,0" ToolTip="@@report.tip@@">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
+                          <TextBlock Text="@@report.btn@@"/>
+                        </StackPanel>
+                      </Button>
                       <Button x:Name="BtnLog" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="0,0,8,0" ToolTip="@@nav.log.tip@@">
                         <StackPanel Orientation="Horizontal">
                           <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>

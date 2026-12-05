@@ -134,7 +134,22 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
         FiveHourReset = $(if ($fhOk -and $fh -gt 0) { $best.FhReset } else { $null }); FiveHourEstimated = [bool]($fhOk -and $best.FhEst)
         WeekReset = $(if ($sdOk) { $best.SdReset } else { $null })
         FiveHourBack = $fhBack; WeekBack = $sdBack
+        WeekCurve = $(if ($hist) { Get-WeekCurve $hist $now } else { @() })
     }
+}
+# Courbe du quota de la semaine sur 7 jours (releves de Claude Desktop) : au plus 42 points (un toutes
+# les 4 h, le plus haut de chaque tranche). @(@{ At ; Pct })
+function Get-WeekCurve($sorted, [datetime]$now = (Get-Date)) {
+    $from = $now.AddDays(-7); $buckets = @{}
+    foreach ($s in @($sorted)) {
+        if ($null -eq $s.u.sd) { continue }
+        $at = ConvertFrom-UnixMs $s.t
+        if (-not $at -or $at -lt $from -or $at -gt $now) { continue }
+        $b = [int][Math]::Floor(($at - $from).TotalHours / 4)
+        $v = [double]$s.u.sd
+        if (-not $buckets.ContainsKey($b) -or $buckets[$b].Pct -lt $v) { $buckets[$b] = [pscustomobject]@{ At = $at; Pct = $v } }
+    }
+    return @($buckets.Keys | Sort-Object | ForEach-Object { $buckets[$_] })
 }
 # "3 min", "2 h", "4 j"
 function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
@@ -166,6 +181,23 @@ function Get-LogErrors([int]$days = 7) {
         if ($l.Length -gt 21 -and $l.Substring(0, 19) -ge $from -and $l -match '^\S+ \S+\s+ERREUR') { $r.Count++; $r.Last = $l.Substring(21).Trim() }
     }
     return $r
+}
+# Rapport a envoyer quand quelque chose cloche : version, Windows, reglages (oui/non et choix), etat,
+# fin du journal. Jamais de connexion ; adresses e-mail et dossiers personnels masques.
+function Get-ProblemReport([string[]]$health = @()) {
+    $l = @("Claude Switch v$AppVersion  ·  $((Get-Date).ToString('yyyy-MM-dd HH:mm'))", "Windows $([Environment]::OSVersion.Version)  ·  PowerShell $($PSVersionTable.PSVersion)  ·  langue $($script:Lang)")
+    $l += "Comptes : $(@($script:State.accounts).Count)"
+    $set = @(); foreach ($p in @($script:State.settings.PSObject.Properties)) { if ($p.Value -is [bool] -or ($p.Value -is [string] -and $p.Value -match '^[\w.#-]{0,20}$')) { $set += "$($p.Name)=$($p.Value)" } }
+    $l += 'Reglages : ' + ($set -join ', ')
+    if ($health.Count) { $l += ''; $l += 'Tout fonctionne ?'; $l += @($health | ForEach-Object { '  ' + $_ }) }
+    $f = @(Get-FormatIssues); if ($f.Count) { $l += 'Formats : ' + (($f | ForEach-Object { "$_ ($($script:FormatSeen[$_].Detail))" }) -join ' ; ') }
+    $l += ''; $l += 'Journal (fin) :'
+    if (Test-Path $LogFile) { $l += @((Read-FileSlice $LogFile $true 65536) -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 50) }
+    $txt = $l -join "`r`n"
+    $txt = [regex]::Replace($txt, '[\w.+-]+@[\w-]+(\.[\w-]+)+', '<e-mail>')
+    $txt = $txt.Replace($env:USERPROFILE, '%USERPROFILE%')
+    if ($env:USERNAME) { $txt = [regex]::Replace($txt, '(?i)\b' + [regex]::Escape($env:USERNAME) + '\b', '<utilisateur>') }
+    return $txt
 }
 function Read-SessionFile($f) {
     # Toujours relu (quelques petits fichiers) : la date d'un fichier ne change pas forcement entre
@@ -419,18 +451,76 @@ function Get-AlertStatus($alert) {
     if ($alert.Duration -and $alert.Duration.TotalSeconds -ge 60) { return T 'notif.s.donein' (Format-Duration $alert.Duration) }
     return T 'notif.s.done'
 }
+# Detail d'une alerte : sa question (attend) ou le debut de sa derniere reponse (fini)
+function Get-AlertDetail($alert) {
+    $rp = $alert.Session.Reply
+    if (-not $rp) { return '' }
+    if ($alert.Kind -eq 'waiting') { if ($rp.Ask) { return $rp.Ask } else { return $rp.Last } }
+    return $rp.Last
+}
+# Petite courbe du quota de la semaine sur 7 jours (0 a 100 %), avec la ligne des 90 %
+function New-QuotaSpark($curve, [double]$w = 84, [double]$h = 16, [string]$color = '#B79CFF') {
+    $pts = @($curve)
+    if ($pts.Count -lt 2) { return $null }
+    $cv = New-Object Windows.Controls.Canvas; $cv.Width = $w; $cv.Height = $h; $cv.ClipToBounds = $true
+    $mk = { param($hex) $b = New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString($hex)); $b.Freeze(); $b }
+    $lim = New-Object Windows.Shapes.Line; $lim.X1 = 0; $lim.X2 = $w; $lim.Y1 = $h * 0.1 + 0.5; $lim.Y2 = $lim.Y1; $lim.Stroke = & $mk '#55FF7A8A'; $lim.StrokeThickness = 1; $lim.StrokeDashArray = New-Object Windows.Media.DoubleCollection(,[double[]]@(2, 2))
+    [void]$cv.Children.Add($lim)
+    $t0 = $pts[0].At; $span = [Math]::Max(1.0, ($pts[-1].At - $t0).TotalSeconds)
+    $pl = New-Object Windows.Shapes.Polyline; $pl.Stroke = & $mk $color; $pl.StrokeThickness = 1.6; $pl.StrokeLineJoin = 'Round'
+    $fill = New-Object Windows.Shapes.Polygon; $fill.Fill = & $mk ('#33' + $color.TrimStart('#'))
+    [void]$fill.Points.Add((New-Object Windows.Point(0, $h)))
+    foreach ($p in $pts) {
+        $x = ($p.At - $t0).TotalSeconds / $span * ($w - 2) + 1
+        $y = $h - 1 - [Math]::Max(0, [Math]::Min(100, $p.Pct)) / 100 * ($h - 2)
+        [void]$pl.Points.Add((New-Object Windows.Point($x, $y))); [void]$fill.Points.Add((New-Object Windows.Point($x, $y)))
+    }
+    [void]$fill.Points.Add((New-Object Windows.Point(($w - 1), $h)))
+    [void]$cv.Children.Add($fill); [void]$cv.Children.Add($pl)
+    return $cv
+}
+# "2 h 10", "35 min"
+function Format-WorkTime([TimeSpan]$t) {
+    if ($t.TotalMinutes -lt 60) { return T 'unit.min' ([int][Math]::Max(1, [Math]::Floor($t.TotalMinutes))) }
+    return T 'work.hm' ([int][Math]::Floor($t.TotalHours)) ($t.Minutes.ToString('00'))
+}
 function New-ToastXml($alert) {
     $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
     $go = "claudeswitch:focus/$([int]$alert.Session.Pid)"
     $x = '<toast launch="' + (& $e $go) + '" activationType="protocol">'
     $x += '<visual><binding template="ToastGeneric"><text hint-maxLines="1">' + (& $e (Get-AlertTitle $alert)) + '</text>'
     $x += '<text>' + (& $e (Get-AlertStatus $alert)) + '</text>'
+    $rt = Get-AlertDetail $alert
+    if ($rt) { $x += '<text hint-maxLines="2">' + (& $e $rt) + '</text>' }
     $x += '<text placement="attribution">' + (& $e $alert.Account.name) + '</text>'
     $x += '</binding></visual><actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
     return $x
 }
 # Historique des alertes (fini, attend, quota) : les 30 dernieres, pour celles qu'on a ratees.
 # alertes.json, la plus recente d'abord. Affichees dans le panneau de l'icone.
+# Temps de travail de Claude (au moins une session en cours) par jour et par compte : $Root\temps.json
+#   { "2026-12-05": { "<id du compte>": secondes } } ; 14 jours gardes
+function Get-WorkFile { Join-Path $Root 'temps.json' }
+function Get-WorkData {
+    $d = Read-FileCached (Get-WorkFile) { param($txt) $txt | ConvertFrom-Json }
+    $h = @{}
+    if ($d) { foreach ($p in $d.PSObject.Properties) { $h[$p.Name] = @{}; foreach ($a in $p.Value.PSObject.Properties) { $h[$p.Name][$a.Name] = [double]$a.Value } } }
+    return $h
+}
+function Add-WorkTime([hashtable]$secondsByAcc, [datetime]$now = (Get-Date)) {
+    if (-not $secondsByAcc.Count) { return }
+    $h = Get-WorkData; $day = $now.ToString('yyyy-MM-dd')
+    if (-not $h.ContainsKey($day)) { $h[$day] = @{} }
+    foreach ($k in $secondsByAcc.Keys) { $h[$day][$k] = [double]$h[$day][$k] + [double]$secondsByAcc[$k] }
+    $keep = @($h.Keys | Sort-Object -Descending | Select-Object -First 14)
+    $o = [ordered]@{}; foreach ($k in ($keep | Sort-Object)) { $o[$k] = $h[$k] }
+    [IO.File]::WriteAllText((Get-WorkFile), (ConvertTo-Json $o -Depth 4), (New-Object Text.UTF8Encoding($false)))
+}
+function Get-WorkTime([string]$accId, [datetime]$day = (Get-Date)) {
+    $h = Get-WorkData; $k = $day.ToString('yyyy-MM-dd')
+    if ($h.ContainsKey($k) -and $h[$k].ContainsKey($accId)) { return [TimeSpan]::FromSeconds($h[$k][$accId]) }
+    return [TimeSpan]::Zero
+}
 function Get-AlertFile { Join-Path $Root 'alertes.json' }
 function Get-AlertHistory {
     $f = Get-AlertFile
@@ -903,7 +993,45 @@ function ConvertFrom-TestTail([string]$text) {
     }
     return $null
 }
-$script:PlanCache = @{}   # session -> @{ Sig = taille|date ; Plan ; Tests ; Path }
+# Ce que Claude a dit en dernier pendant le tour en cours, et ce qu'il attend s'il attend :
+#   @{ Last = debut de sa derniere reponse ; Ask = sa question (AskUserQuestion) ou l'outil qu'il veut lancer }
+function ConvertFrom-JsonText([string]$s) { try { return [string](('"' + $s + '"') | ConvertFrom-Json) } catch { return $s } }
+function Get-ShortText([string]$s, [int]$max = 140) {
+    $s = ($s -replace '[*_`#>]+', '' -replace '\[([^\]]*)\]\([^)]*\)', '$1' -replace '\s+', ' ').Trim()
+    if ($s.Length -gt $max) { $s = $s.Substring(0, $max - 1).TrimEnd() + '…' }
+    return $s
+}
+function ConvertFrom-ReplyTail([string]$text) {
+    $lines = $text -split "`n"; $answered = @{}; $last = ''; $ask = ''
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        $l = $lines[$i]
+        if (-not $l) { continue }
+        if ($l.Contains('"type":"user"') -and -not $l.Contains('"tool_result"') -and -not $l.Contains('"isMeta":true') -and
+            ($l.Contains('"role":"user","content":"') -or $l.Contains('"role":"user","content":[{"type":"text"'))) { break }
+        foreach ($m in [regex]::Matches($l, '"tool_use_id":"([^"]+)"')) { $answered[$m.Groups[1].Value] = $true }
+        if (-not $l.Contains('"type":"assistant"')) { continue }
+        # Outil lance sans resultat (le plus recent) : c'est ce qu'il attend
+        if (-not $ask -and -not $last) {
+            foreach ($m in [regex]::Matches($l, '"type":"tool_use","id":"([^"]+)","name":"([^"]+)","input":(\{.*?)(?=,"caller"|\}\],|\}\]\})')) {
+                if ($answered[$m.Groups[1].Value]) { continue }
+                $name = $m.Groups[2].Value; $in = $m.Groups[3].Value
+                $q = [regex]::Match($in, '"question":"((?:[^"\\]|\\.)*)"')
+                $cmd = [regex]::Match($in, '"(command|file_path|url|pattern)":"((?:[^"\\]|\\.)*)"')
+                if ($name -match 'AskUserQuestion' -and $q.Success) { $ask = Get-ShortText (ConvertFrom-JsonText $q.Groups[1].Value) }
+                elseif ($cmd.Success) { $ask = T 'reply.tool' $name (Get-ShortText ((ConvertFrom-JsonText $cmd.Groups[2].Value) -split "`n")[0] 90) }
+                else { $ask = T 'reply.tool' $name '' }
+            }
+        }
+        if (-not $last) {
+            $tm = @([regex]::Matches($l, '"type":"text","text":"((?:[^"\\]|\\.)*)"'))
+            if ($tm.Count) { $last = Get-ShortText (ConvertFrom-JsonText $tm[-1].Groups[1].Value) }
+        }
+        if ($last -and $ask) { break }
+    }
+    if (-not $last -and -not $ask) { return $null }
+    return [pscustomobject]@{ Last = $last; Ask = $ask }
+}
+$script:PlanCache = @{}   # session -> @{ Sig = taille|date ; Plan ; Tests ; Reply ; Path }
 function Get-SessionPlan([string]$codeDir, $s) {
     if (-not $s.SessionId -or $s.SessionId -notmatch '^[0-9a-fA-F-]{36}$') { return $null }
     $e = $script:PlanCache[$s.SessionId]
@@ -925,8 +1053,9 @@ function Get-SessionPlan([string]$codeDir, $s) {
     $sig = "$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
     if ($e -and $e.Sig -eq $sig) { return $e.Plan }
     $plan = $null; $tests = $null
-    try { $tail = Read-FileSlice $f $true 524288; $plan = ConvertFrom-PlanTail $tail; $tests = ConvertFrom-TestTail $tail } catch {}
-    $script:PlanCache[$s.SessionId] = @{ Sig = $sig; Plan = $plan; Tests = $tests; Path = $f }
+    $reply = $null
+    try { $tail = Read-FileSlice $f $true 524288; $plan = ConvertFrom-PlanTail $tail; $tests = ConvertFrom-TestTail $tail; $reply = ConvertFrom-ReplyTail $tail } catch {}
+    $script:PlanCache[$s.SessionId] = @{ Sig = $sig; Plan = $plan; Tests = $tests; Reply = $reply; Path = $f }
     return $plan
 }
 # Ajoute .Plan aux sessions (sauf celles de l'app Claude : elle montre deja son avancement)
@@ -936,7 +1065,9 @@ function Add-SessionPlans($all) {
         foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Status -in 'busy', 'waiting', 'done' })) {
             $p = $null; try { $p = Get-SessionPlan $cd $s } catch {}
             $s | Add-Member Plan $p -Force
-            $s | Add-Member Tests $(if ($p -or $script:PlanCache[$s.SessionId]) { $script:PlanCache[$s.SessionId].Tests }) -Force
+            $pc = $script:PlanCache[[string]$s.SessionId]
+            $s | Add-Member Tests $(if ($pc) { $pc.Tests }) -Force
+            $s | Add-Member Reply $(if ($pc) { $pc.Reply }) -Force
         }
     }
 }

@@ -59,8 +59,8 @@ $CompanionXaml = @'
       </Ellipse>
       <!-- Accessoires des allures (derriere la tete) -->
       <Canvas x:Name="Extras" Width="64" Height="64" IsHitTestVisible="False">
-        <Path x:Name="EarL" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 7,27 Q 6,5 11,-2 Q 22,3 30,10 Z" Visibility="Collapsed"/>
-        <Path x:Name="EarR" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 57,27 Q 58,5 53,-2 Q 42,3 34,10 Z" Visibility="Collapsed"/>
+        <Path x:Name="EarL" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 7,27 Q 6,5 11,-2 Q 22,3 30,10 Z" Visibility="Collapsed" RenderTransformOrigin="0.35,0.95"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+        <Path x:Name="EarR" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 57,27 Q 58,5 53,-2 Q 42,3 34,10 Z" Visibility="Collapsed" RenderTransformOrigin="0.65,0.95"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
         <Path x:Name="EarInL" Fill="#FF9EC0" Opacity="0.85" Data="M 12,15 Q 12,7 14,4 Q 19,7 23,10 Z" Visibility="Collapsed"/>
         <Path x:Name="EarInR" Fill="#FF9EC0" Opacity="0.85" Data="M 52,15 Q 52,7 50,4 Q 45,7 41,10 Z" Visibility="Collapsed"/>
         <Ellipse x:Name="BunL" Width="13" Height="32" Canvas.Left="13" Canvas.Top="-22" StrokeThickness="2.5" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
@@ -71,7 +71,7 @@ $CompanionXaml = @'
         </Ellipse>
         <Line x:Name="Antenna" X1="32" Y1="4" X2="32" Y2="-9" StrokeThickness="2.5" StrokeStartLineCap="Round" Visibility="Collapsed"/>
         <Ellipse x:Name="AntBall" Width="10" Height="10" Canvas.Left="27" Canvas.Top="-16" StrokeThickness="2" Visibility="Collapsed"/>
-        <Path x:Name="Tuft" StrokeThickness="2.2" StrokeLineJoin="Round" Data="M 27,8 Q 21,-4 29,-3 Q 30,2 32,6 Q 32,-8 40,-3 Q 36,2 36,8 Z" Visibility="Collapsed"/>
+        <Path x:Name="Tuft" StrokeThickness="2.2" StrokeLineJoin="Round" Data="M 27,8 Q 21,-4 29,-3 Q 30,2 32,6 Q 32,-8 40,-3 Q 36,2 36,8 Z" Visibility="Collapsed" RenderTransformOrigin="0.5,1"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
         <Ellipse x:Name="WingL" Width="14" Height="22" Canvas.Left="-3" Canvas.Top="30" StrokeThickness="2.2" Visibility="Collapsed" RenderTransformOrigin="0.9,0.15">
           <Ellipse.RenderTransform><RotateTransform Angle="20"/></Ellipse.RenderTransform>
         </Ellipse>
@@ -888,7 +888,7 @@ function New-Companion {
     $w.Add_MouseEnter({ $script:Comp.CloseTimer.Stop() })
     $w.Add_MouseLeave({ $cc = $script:Comp; if ($cc.FanOpen -or $cc.Menu.Visibility -eq 'Visible') { $cc.CloseTimer.Stop(); $cc.CloseTimer.Start() } })
     # Clignement, regard qui suit la souris, bulle qui disparait, humeur
-    $c.BlinkTimer = New-CompTimer 3000 { Invoke-CompBlink; $script:Comp.BlinkTimer.Interval = [TimeSpan]::FromMilliseconds((Get-Random -Minimum 2200 -Maximum 6500)) }
+    $c.BlinkTimer = New-CompTimer 3000 { Invoke-CompBlink; if ((Get-Random -Maximum 3) -eq 0) { try { Invoke-CompGesture } catch {} }; $script:Comp.BlinkTimer.Interval = [TimeSpan]::FromMilliseconds((Get-Random -Minimum 2200 -Maximum 6500)) }
     $c.LookTimer = New-CompTimer 100 { if (-not $script:Comp.Hidden) { Update-CompLook } }
     $c.SayTimer = New-CompTimer 5000 { $script:Comp.SayTimer.Stop(); Hide-CompSay }
     $c.MoodTimer = New-CompTimer 1000 { Update-CompMood }
@@ -962,6 +962,46 @@ function Invoke-CompBlink {
         [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.LinearDoubleKeyFrame(0.1, [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds(70)))))
         [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame($lvl, [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds(170)), (New-CompEase 'sine' 'EaseOut'))))
         $b.BeginAnimation([Windows.Media.ScaleTransform]::ScaleYProperty, $a)
+    }
+}
+# Petit geste propre a chaque allure, de temps en temps (anime puis s'arrete : rien ne tourne en continu)
+function Start-CompTwitch($target, $prop, [double]$base, [double]$amp, [int]$count, [int]$ms) {
+    if ($script:CompNoAnim) { return }
+    $a = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames; $a.FillBehavior = 'Stop'; $t = 0
+    for ($i = 0; $i -lt $count; $i++) { foreach ($v in $amp, 0) { $t += $ms; [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.EasingDoubleKeyFrame(($base + $v * (1 - $i / ($count + 1.0))), [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($t)), (New-CompEase)))) } }
+    $target.BeginAnimation($prop, $a)
+}
+function Invoke-CompGesture {
+    $c = $script:Comp
+    if ($script:CompNoAnim -or $c.Hidden -or $c.Sleeping -or $c.Mood -in 'dizzy', 'poke') { return }
+    $ang = [Windows.Media.RotateTransform]::AngleProperty; $side = Get-Random -Maximum 2
+    switch ($c.Style) {
+        'chat' { $e = @($c.EarL, $c.EarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(-14, 14)[$side]) 2 70 }
+        'lapin' { $e = @($c.BunL, $c.BunR)[$side]; $b = $e.RenderTransform.Angle; Start-CompTwitch $e.RenderTransform $ang $b (@(-22, 22)[$side]) 2 110 }
+        'robot' { Start-CompAnim $c.AntBall ([Windows.UIElement]::OpacityProperty) 0.15 120 1 -repeat 3 }
+        'fantome' {
+            Start-CompAnim $c.Body ([Windows.UIElement]::OpacityProperty) 0.55 450 1 -repeat 1
+            Start-CompWiggle $c.Rot $ang 5 2 260
+        }
+        'goutte' { Start-CompSquash 1.1 0.88 140 650 }
+        'nuage' { Start-CompSquash 1.07 1.07 380 900 'sine' }
+        'poussin' {
+            Start-CompTwitch $c.WingL.RenderTransform $ang 20 28 3 65; Start-CompTwitch $c.WingR.RenderTransform $ang -20 -28 3 65
+            Start-CompTwitch $c.Tuft.RenderTransform $ang 0 10 2 90
+        }
+        'pixel' {
+            $a = New-Object Windows.Media.Animation.DoubleAnimationUsingKeyFrames; $a.FillBehavior = 'Stop'; $t = 0
+            foreach ($v in 2, -2, 1, 0) { $t += 60; [void]$a.KeyFrames.Add((New-Object Windows.Media.Animation.DiscreteDoubleKeyFrame($v, [Windows.Media.Animation.KeyTime]::FromTimeSpan([TimeSpan]::FromMilliseconds($t))))) }
+            $c.Jump.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $a)
+        }
+        default { Start-CompSquash 0.94 1.06 160 700 }
+    }
+}
+# Endormi : oreilles du lapin et du chat qui tombent, houppette du poussin qui se couche
+function Set-CompSleepPose($c, [bool]$on) {
+    $ang = [Windows.Media.RotateTransform]::AngleProperty
+    foreach ($x in @(@($c.BunL, -12, -58), @($c.BunR, 12, 58), @($c.EarL, 0, -16), @($c.EarR, 0, 16), @($c.Tuft, 0, 20))) {
+        Start-CompAnim $x[0].RenderTransform $ang $(if ($on) { $x[2] } else { $x[1] }) 700 -ease (New-CompEase 'cubic' 'EaseInOut')
     }
 }
 # Regard : il ne suit la souris que quand elle s'approche (ou que l'eventail est ouvert). Sinon ses
@@ -1042,6 +1082,7 @@ function Set-CompMood([string]$mood) {
     $c.EyeL.Visibility = $(if ($mood -in 'happy', 'dizzy', 'poke') { 'Collapsed' } else { 'Visible' }); $c.EyeR.Visibility = $c.EyeL.Visibility
     $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; busy = 'M 29,41 Q 32,43 35,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
     $c.Mouth.Data = [Windows.Media.Geometry]::Parse($(if ($mouth) { $mouth } else { 'M 27,40 Q 32,44.5 37,40' }))
+    if ($c.Sleeping -ne ($mood -eq 'sleep')) { Set-CompSleepPose $c ($mood -eq 'sleep') }
     $c.Sleeping = $mood -eq 'sleep'
     $eye = $(switch ($mood) { 'sleep' { 0.22 } 'worried' { 1.15 } 'waiting' { 1.15 } 'busy' { 0.72 } default { 1 } })   # concentre : yeux mi-clos ; guette : grands ouverts
     $c.EyeLevel = $eye
@@ -1291,8 +1332,13 @@ function Show-CompCard($entry, [double]$x, [double]$y) {
             }
             if ($q.WeekBack) { [void](Add-CompText $info ((T 'quota.back' (T 'quota.week') $q.WeekBack.ToString('t', $ci))) 11.5 '#8CEBD7' -Bold -margin '0,3,0,0') }
             elseif ($null -ne $q.Week) { Add-CompQuotaLine $info (T 'quota.week') $q.Week $(if ($q.WeekReset) { $q.WeekReset.ToString('ddd HH:mm', $ci) } else { '' }) '0,3,0,0' }
+            # Semaine sur 7 jours : petite courbe
+            $sp = New-QuotaSpark $q.WeekCurve 120 18
+            if ($sp) { $sp.Margin = '0,5,0,0'; $sp.HorizontalAlignment = 'Left'; $sp.ToolTip = T 'quota.curve'; [void]$info.Children.Add($sp) }
             [void](Add-CompText $info (T 'quota.ago' (Format-Ago $q.At)) 10.5 '#9890AE' -margin '0,4,0,0')
         } else { [void](Add-CompText $info (T 'comp.noquota') 11 '#9890AE' -margin '0,6,0,0') }
+        $wt = Get-WorkTime $acc.id
+        if ($wt.TotalMinutes -ge 1) { [void](Add-CompText $info (T 'work.today' (Format-WorkTime $wt)) 10.5 '#B79CFF' -margin '0,3,0,0') }
         [void]$top.Children.Add($info)
         [void]$p.Children.Add($top)
         $ss = @(Get-CompAccSessions $acc.id | Select-Object -First 3)
@@ -1309,6 +1355,13 @@ function Show-CompCard($entry, [double]$x, [double]$y) {
                 if ($pc -and $s.Status -eq 'busy') { $r3 = New-Object Windows.Documents.Run("  $pc"); $r3.Foreground = CBrush '#B79CFF'; $r3.FontWeight = 'SemiBold'; $tb.Inlines.Add($r3) }
                 [void]$row.Children.Add($tb)
                 [void]$p.Children.Add($row)
+                # Ce qu'il demande (attend) ou ce qu'il a repondu (fini)
+                $det = $(if ($s.Reply) { if ($s.Status -eq 'waiting') { $(if ($s.Reply.Ask) { $s.Reply.Ask } else { $s.Reply.Last }) } elseif ($s.Status -eq 'done') { $s.Reply.Last } })
+                if ($det) {
+                    $dt = New-Object Windows.Controls.TextBlock; $dt.FontSize = 10.5; $dt.Margin = '22,1,0,2'; $dt.TextWrapping = 'Wrap'; $dt.MaxWidth = 214; $dt.MaxHeight = 30; $dt.TextTrimming = 'CharacterEllipsis'
+                    $dt.Text = $det; $dt.Foreground = CBrush $(if ($s.Status -eq 'waiting') { '#FFCFAE' } else { '#A9A0BE' }); $dt.FontStyle = 'Italic'
+                    [void]$p.Children.Add($dt)
+                }
                 # Les etapes de Claude : faites, en cours, a venir
                 if ($pc -and $s.Status -eq 'busy') {
                     foreach ($it in @($s.Plan.Items | Select-Object -First 8)) {
