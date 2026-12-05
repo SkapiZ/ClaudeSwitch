@@ -3,7 +3,7 @@
     "importance": "normal",
     "notes": "• Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
     "sha256": {
-        "ClaudeSwitch.ps1": "578B176C332B46465E6C18E4A6D656CA132EEB7C2F47D0F6981E316C893FB51D",
+        "ClaudeSwitch.ps1": "3B42E8FE46695868A1FBEAF9553D4A726938875C495A8B040D2804FC4F4E77D7",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "EC89356A8C732CFE255898BB7FB3885D343AACF389480E5559E2FA5E983EFC36",
         "ClaudeSwitch.Compagnon.ps1": "422C94B8BB7F153FD634D690B8D597F4B0D43450EC4AF5788E0BAB399F84C64B",

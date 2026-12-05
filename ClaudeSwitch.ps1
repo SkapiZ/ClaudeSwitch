@@ -348,10 +348,13 @@ function Find-ClaudeInstall {
         return (New-MsixInstall $pkg.Name $pkg.PackageFamilyName $pkg.InstallLocation $appId)
     }
     # 2. Claude ouvert en ce moment : son chemin dit comment il est installe
-    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -Property ExecutablePath -ErrorAction SilentlyContinue)) {
-        $i = ConvertFrom-ClaudeExe $p.ExecutablePath
+    # (Get-Process en plus : sur certains PC, Windows ne donne pas le chemin d'une app du Store par WMI)
+    $paths = @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -Property ExecutablePath -ErrorAction SilentlyContinue | ForEach-Object ExecutablePath) +
+             @(Get-Process -Name 'claude' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch {} })
+    foreach ($x in @($paths | Where-Object { $_ } | Sort-Object -Unique)) {
+        $i = ConvertFrom-ClaudeExe $x
         if ($i) { return $i }
-        if ($p.ExecutablePath) { $why += "ignore : $($p.ExecutablePath)" }
+        $why += "ignore : $x"
     }
     # 3. Dossiers connus d'une installation classique
     foreach ($exe in @(
