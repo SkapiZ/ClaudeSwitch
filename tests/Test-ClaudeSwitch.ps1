@@ -709,16 +709,23 @@ try {
     $cwJ = ($cvW | ConvertTo-Json)
     $u1 = '11111111-1111-1111-1111-111111111111'; $u2 = '22222222-2222-2222-2222-222222222222'; $u3 = '33333333-3333-3333-3333-333333333333'; $u4 = '44444444-4444-4444-4444-444444444444'
     $wl = { param($id, [string[]]$lines) [IO.File]::WriteAllText((Join-Path $cvP "$id.jsonl"), ($lines -join "`n") + "`n", (New-Object Text.UTF8Encoding($false))) }
-    & $wl $u1 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"ai-title","aiTitle":"Titre auto"}', '{"type":"custom-title","customTitle":"Mon \"projet\" é"}', '{"type":"ai-title","aiTitle":"Plus recent mais auto"}')
-    & $wl $u2 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"last-prompt","lastPrompt":"corrige   le\nbug"}')
-    & $wl $u3 @('{"type":"user","cwd":"C:\\nexiste\\pas"}', '{"type":"ai-title","aiTitle":"Dossier disparu"}')
-    & $wl $u4 @("{`"type`":`"user`",`"cwd`":$cwJ}")
+    $u5 = '55555555-5555-5555-5555-555555555555'
+    $tsJ = { param([double]$h) '"timestamp":"' + (Get-Date).ToUniversalTime().AddHours(-$h).ToString('yyyy-MM-ddTHH:mm:ss.fffZ') + '"' }
+    $asst = { param([double]$h) '{"type":"assistant",' + (& $tsJ $h) + ',"cwd":' + $cwJ + '}' }
+    # u1 : renomme apres coup par une ligne au format espace (json.dumps) ; u2 : "cwd" d'une commande (/c/...) avant le vrai
+    & $wl $u1 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"ai-title","aiTitle":"Titre auto"}', '{"type":"custom-title","customTitle":"Ancien nom"}', (& $asst 2), '{"type": "custom-title", "customTitle": "Mon \"projet\" é"}', '{"type":"ai-title","aiTitle":"Plus recent mais auto"}')
+    & $wl $u2 @('{"type":"user","cwd":"C:\\nexiste\\pas"}', (& $asst 1), '{"type":"user","message":{"input":{"cwd":"/c/Users/x"}}}', '{"type":"last-prompt","lastPrompt":"corrige   le\nbug"}')
+    & $wl $u3 @('{"type":"user","cwd":"C:\\nexiste\\pas"}', '{"type":"assistant"}', '{"type":"ai-title","aiTitle":"Dossier disparu"}')
+    & $wl $u4 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"ai-title","aiTitle":"Juste /clear"}')
+    # u5 : fichier touche a l'instant, mais dernier message il y a 3 jours -> en dernier
+    & $wl $u5 @((& $asst 72), '{"type":"ai-title","aiTitle":"Vieille"}')
     & $wl 'pas-une-conversation' @("{`"cwd`":$cwJ,`"aiTitle`":`"x`"}")
     (Get-Item (Join-Path $cvP "$u1.jsonl")).LastWriteTime = (Get-Date).AddHours(-2)
     $cvs = @(Get-AccountConversations $tsAcc)
-    Check 'reprendre : titre donne prioritaire, guillemets et accents lus' ($cvs.Count -eq 2 -and $cvs[1].Id -eq $u1 -and $cvs[1].Title -eq 'Mon "projet" é' -and $cvs[1].Cwd -eq $cvW)
-    Check 'reprendre : sinon dernier message, plus recente d''abord' ($cvs[0].Id -eq $u2 -and $cvs[0].Title -eq 'corrige le bug')
-    Check 'reprendre : dossier disparu, conversation vide ou fichier etranger ignores' (-not ($cvs.Id -contains $u3) -and -not ($cvs.Id -contains $u4))
+    Check 'reprendre : titre donne prioritaire (meme ecrit avec espaces), guillemets et accents lus' ($cvs.Count -eq 3 -and $cvs[1].Id -eq $u1 -and $cvs[1].Title -eq 'Mon "projet" é' -and $cvs[1].Cwd -eq $cvW)
+    Check 'reprendre : sinon dernier message ; vrai dossier malgre le "cwd" d''une commande' ($cvs[0].Id -eq $u2 -and $cvs[0].Title -eq 'corrige le bug' -and $cvs[0].Cwd -eq $cvW)
+    Check 'reprendre : classees par dernier message, pas par date du fichier' ($cvs[2].Id -eq $u5 -and $cvs[2].At -lt (Get-Date).AddDays(-2))
+    Check 'reprendre : dossier disparu, sans reponse de Claude ou fichier etranger ignores' (-not ($cvs.Id -contains $u3) -and -not ($cvs.Id -contains $u4))
     Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
     Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)
     $ta = [pscustomobject]@{ id = 'z' }

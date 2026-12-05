@@ -1,10 +1,10 @@
 {
-    "version": "1.26.1",
+    "version": "1.26.2",
     "importance": "normal",
-    "notes": "• Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
+    "notes": "• Reprendre : les conversations renommées gardent leur nouveau nom, sont classées par dernier message (une vieille conversation ne remonte plus toute seule), s'ouvrent dans leur vrai dossier ; la conversation en cours n'est plus oubliée, et celles où Claude n'a jamais répondu ne s'affichent plus",
     "sha256": {
         "ClaudeSwitch.ps1": "079DA9504E8A9428538432FAFF0DB8E1585A029700CF67E45B824548044A9D6C",
-        "ClaudeSwitch.Sessions.ps1": "C23E65570AD79DF8A816208C8512A1153238BE2A2BDBEBA4A1FF6DA6641DF8F2",
+        "ClaudeSwitch.Sessions.ps1": "F0E28AC3E94E95A8204A652DD6E881A49B67FCB28085DEF8934EBED654EC0CF2",
         "ClaudeSwitch.Compagnon.ps1": "1063FA9AA12BDEEEA1A9814406819D158FF883CCD00DEDDDB2F75EFF3ADDBB1D",
         "ClaudeSwitch.xaml": "7CC8E4C01AE5C5BEE6689989032E60093DA628461B024E3043A8E9D2188E2D66",
         "ClaudeSwitch.lang.json": "6FA5543D01C239B2FABAE5F06D36C8409B0B70A37DED94AF72DB7F2691484E17",
@@ -32,16 +32,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
-        "en": "• Each account's terminal button now offers two choices: a new conversation (in one of your folders), or resume one of its recent Claude Code conversations, listed with their title, folder and when you last worked on them; it reopens right where you left off",
-        "es": "• El botón de terminal de cada cuenta ofrece dos opciones: una conversación nueva (en una de tus carpetas) o retomar una de sus últimas conversaciones de Claude Code, con su título, su carpeta y cuándo trabajaste en ella; se reabre donde la dejaste",
-        "de": "• Der Terminal-Knopf jedes Kontos bietet zwei Möglichkeiten: ein neues Gespräch (in einem deiner Ordner) oder eines der letzten Claude-Code-Gespräche fortsetzen, mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; es öffnet sich genau dort, wo du aufgehört hast",
-        "pt": "• O botão do terminal de cada conta oferece duas opções: uma nova conversa (numa das tuas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando trabalhaste nela; reabre onde a deixaste",
-        "pt-BR": "• O botão do terminal de cada conta oferece duas opções: uma nova conversa (em uma das suas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando você trabalhou nela; reabre de onde você parou",
-        "it": "• Il pulsante del terminale di ogni account offre due scelte: una nuova conversazione (in una delle tue cartelle) o riprendere una delle sue ultime conversazioni di Claude Code, con titolo, cartella e quando ci hai lavorato; si riapre dove l'avevi lasciata",
-        "nl": "• De terminalknop van elk account biedt twee keuzes: een nieuw gesprek (in een van je mappen) of een van de laatste Claude Code-gesprekken hervatten, met titel, map en wanneer je eraan werkte; het opent precies waar je was gebleven"
+        "fr": "• Reprendre : les conversations renommées gardent leur nouveau nom, sont classées par dernier message (une vieille conversation ne remonte plus toute seule), s'ouvrent dans leur vrai dossier ; la conversation en cours n'est plus oubliée, et celles où Claude n'a jamais répondu ne s'affichent plus",
+        "en": "• Resume: renamed conversations keep their new name, are sorted by last message (an old conversation no longer jumps to the top), open in their real folder; the current conversation is no longer missing, and ones Claude never answered are hidden",
+        "es": "• Retomar: las conversaciones renombradas conservan su nuevo nombre, se ordenan por último mensaje (una conversación vieja ya no sube sola), se abren en su carpeta real; la conversación actual ya no falta y se ocultan las que Claude nunca respondió",
+        "de": "• Fortsetzen: umbenannte Gespräche behalten ihren neuen Namen, werden nach letzter Nachricht sortiert (ein altes Gespräch rutscht nicht mehr nach oben), öffnen sich im richtigen Ordner; das aktuelle Gespräch fehlt nicht mehr, und solche ohne Antwort von Claude werden ausgeblendet",
+        "pt": "• Retomar: as conversas renomeadas mantêm o novo nome, são ordenadas pela última mensagem (uma conversa antiga já não sobe sozinha), abrem na pasta certa; a conversa atual já não falta e as que o Claude nunca respondeu ficam ocultas",
+        "pt-BR": "• Retomar: as conversas renomeadas mantêm o novo nome, são ordenadas pela última mensagem (uma conversa antiga não sobe mais sozinha), abrem na pasta certa; a conversa atual não some mais e as que o Claude nunca respondeu ficam ocultas",
+        "it": "• Riprendi: le conversazioni rinominate mantengono il nuovo nome, sono ordinate per ultimo messaggio (una conversazione vecchia non risale più da sola), si aprono nella cartella giusta; la conversazione in corso non manca più e quelle senza risposta di Claude sono nascoste",
+        "nl": "• Hervatten: hernoemde gesprekken houden hun nieuwe naam, staan op volgorde van laatste bericht (een oud gesprek springt niet meer naar boven), openen in hun echte map; het huidige gesprek ontbreekt niet meer en gesprekken zonder antwoord van Claude worden verborgen"
     },
     "history": [
+        {
+            "version": "1.26.2",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Reprendre : les conversations renommées gardent leur nouveau nom, sont classées par dernier message (une vieille conversation ne remonte plus toute seule), s'ouvrent dans leur vrai dossier ; la conversation en cours n'est plus oubliée, et celles où Claude n'a jamais répondu ne s'affichent plus",
+                "en": "[fix] Resume: renamed conversations keep their new name, are sorted by last message (an old conversation no longer jumps to the top), open in their real folder; the current conversation is no longer missing, and ones Claude never answered are hidden",
+                "es": "[fix] Retomar: las conversaciones renombradas conservan su nuevo nombre, se ordenan por último mensaje (una conversación vieja ya no sube sola), se abren en su carpeta real; la conversación actual ya no falta y se ocultan las que Claude nunca respondió",
+                "de": "[fix] Fortsetzen: umbenannte Gespräche behalten ihren neuen Namen, werden nach letzter Nachricht sortiert (ein altes Gespräch rutscht nicht mehr nach oben), öffnen sich im richtigen Ordner; das aktuelle Gespräch fehlt nicht mehr, und solche ohne Antwort von Claude werden ausgeblendet",
+                "pt": "[fix] Retomar: as conversas renomeadas mantêm o novo nome, são ordenadas pela última mensagem (uma conversa antiga já não sobe sozinha), abrem na pasta certa; a conversa atual já não falta e as que o Claude nunca respondeu ficam ocultas",
+                "pt-BR": "[fix] Retomar: as conversas renomeadas mantêm o novo nome, são ordenadas pela última mensagem (uma conversa antiga não sobe mais sozinha), abrem na pasta certa; a conversa atual não some mais e as que o Claude nunca respondeu ficam ocultas",
+                "it": "[fix] Riprendi: le conversazioni rinominate mantengono il nuovo nome, sono ordinate per ultimo messaggio (una conversazione vecchia non risale più da sola), si aprono nella cartella giusta; la conversazione in corso non manca più e quelle senza risposta di Claude sono nascoste",
+                "nl": "[fix] Hervatten: hernoemde gesprekken houden hun nieuwe naam, staan op volgorde van laatste bericht (een oud gesprek springt niet meer naar boven), openen in hun echte map; het huidige gesprek ontbreekt niet meer en gesprekken zonder antwoord van Claude worden verborgen"
+            }
+        },
         {
             "version": "1.26.1",
             "date": "2026-12-05",

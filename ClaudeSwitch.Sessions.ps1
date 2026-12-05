@@ -785,37 +785,54 @@ function Read-FileSlice([string]$f, [bool]$tail, [int]$bytes = 262144) {
     } finally { $fs.Dispose() }
 }
 function Get-JsonStringField([string]$text, [string]$field, [bool]$last = $true) {
-    $ms = [regex]::Matches($text, '"' + $field + '":"((?:[^"\\]|\\.)*)"')
+    $ms = [regex]::Matches($text, '"' + $field + '"\s*:\s*"((?:[^"\\]|\\.)*)"')
     if (-not $ms.Count) { return '' }
     $m = $(if ($last) { $ms[$ms.Count - 1] } else { $ms[0] })
     try { return [string]('"' + $m.Groups[1].Value + '"' | ConvertFrom-Json) } catch { return '' }
 }
+# Classees par dernier message (et pas par date du fichier : Claude Code ajoute parfois des lignes a une
+# vieille conversation sans qu'on y touche). Conversations sans reponse de Claude (juste /clear) ignorees.
 function Get-AccountConversations($acc, [int]$max = 12) {
     $pd = Join-Path (Get-CodeDir $acc) 'projects'
     if (-not (Test-Path -LiteralPath $pd)) { return @() }
     $files = @(Get-ChildItem -LiteralPath $pd -Directory -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue } | Sort-Object LastWriteTime -Descending)
-    $out = @()
+    $out = @(); $seen = 0
     foreach ($f in $files) {
-        if ($out.Count -ge $max) { break }
+        if ($seen -ge $max * 3) { break }
         if ($f.BaseName -notmatch '^[0-9a-fA-F-]{36}$') { continue }
+        $seen++
         try {
             $head = Read-FileSlice $f.FullName $false 65536
-            $cwd = Get-JsonStringField $head 'cwd' $false
-            if (-not $cwd -or -not (Test-Path -LiteralPath $cwd)) { continue }
             $tail = $(if ($f.Length -gt 65536) { Read-FileSlice $f.FullName $true } else { $head })
+            # Dossier de travail : le dernier dossier Windows qui existe encore (une conversation peut changer
+            # de dossier ; les "cwd" des commandes lancees, ex. /c/Users/..., sont ecartes)
+            $cwd = ''
+            foreach ($txt in $tail, $head) {
+                $ms = [regex]::Matches($txt, '"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')
+                for ($i = $ms.Count - 1; $i -ge 0 -and -not $cwd; $i--) {
+                    $c = ''; try { $c = [string]('"' + $ms[$i].Groups[1].Value + '"' | ConvertFrom-Json) } catch {}
+                    if ($c -match '^([A-Za-z]:\\|\\\\)' -and (Test-Path -LiteralPath $c)) { $cwd = $c }
+                }
+                if ($cwd) { break }
+            }
+            if (-not $cwd) { continue }
+            if ($tail -notmatch '"type"\s*:\s*"assistant"' -and $head -notmatch '"type"\s*:\s*"assistant"') { continue }
             $title = ''
             foreach ($k in 'customTitle', 'aiTitle', 'lastPrompt') {
                 $title = Get-JsonStringField $tail $k
                 if (-not $title -and $tail -ne $head) { $title = Get-JsonStringField $head $k }
                 if ($title) { break }
             }
-            if (-not $title) { continue }   # conversation vide
+            if (-not $title) { continue }
             $title = ($title -replace '\s+', ' ').Trim()
             if ($title.Length -gt 70) { $title = $title.Substring(0, 69) + [char]0x2026 }
-            $out += [pscustomobject]@{ Id = $f.BaseName; Title = $title; Cwd = $cwd; At = $f.LastWriteTime }
+            $at = $f.LastWriteTime
+            $ts = Get-JsonStringField $tail 'timestamp'
+            if ($ts) { try { $at = ([DateTimeOffset]::Parse($ts, [Globalization.CultureInfo]::InvariantCulture)).LocalDateTime } catch {} }
+            $out += [pscustomobject]@{ Id = $f.BaseName; Title = $title; Cwd = $cwd; At = $at }
         } catch { Write-Log "Conversation $($f.Name) illisible : $_" }
     }
-    return $out
+    return @($out | Sort-Object At -Descending | Select-Object -First $max)
 }
 function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$resume = '') {
     if ($resume -and $resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }
