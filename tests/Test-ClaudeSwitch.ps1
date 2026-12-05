@@ -847,9 +847,13 @@ try {
     Check 'a deux : messages recus (les miens et les inconnus ignores, dans l''ordre)' ($pm.Last -eq '305' -and $pm.Events.Count -eq 2 -and $pm.Events[0].Kind -eq 'hug' -and $pm.Events[0].From -eq 'Léa' -and $pm.Events[1].Kind -eq 'text' -and $pm.Events[1].From -eq 'Léa' -and $pm.Events[1].Text -eq 'Coucou depuis le tel :chat: @everyone')
     Check 'a deux : prenoms et textes nettoyes' ((Get-DuoClean ("a" + [char]7 + "*b*_c_`n<x>") 40) -eq 'a bc x' -and (Get-DuoClean ('z' * 50) 10).Length -eq 10)
     # Faux Discord : repond aux lectures, garde les envois
-    $port = Get-Random -Minimum 40000 -Maximum 50000
     $fake = [hashtable]::Synchronized(@{ Posts = (New-Object Collections.ArrayList); Auth = '' })
-    $hl = New-Object Net.HttpListener; $hl.Prefixes.Add("http://localhost:$port/"); $hl.Start()
+    # Port au hasard, un autre s'il est deja pris (arrive sur la CI)
+    for ($try = 0; $try -lt 10; $try++) {
+        $port = Get-Random -Minimum 40000 -Maximum 50000
+        $hl = New-Object Net.HttpListener; $hl.Prefixes.Add("http://localhost:$port/")
+        try { $hl.Start(); break } catch { $hl.Close(); if ($try -eq 9) { throw } }
+    }
     $rs = [runspacefactory]::CreateRunspace(); $rs.Open(); $ps = [powershell]::Create(); $ps.Runspace = $rs
     [void]$ps.AddScript({ param($hl, $fake)
         while ($hl.IsListening) {
