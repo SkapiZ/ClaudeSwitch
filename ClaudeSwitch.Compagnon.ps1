@@ -568,11 +568,15 @@ function Show-CompMagnet {
     $ra = New-Object Windows.Media.Animation.DoubleAnimation(0.7, 0, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $ra.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($ra, 30)
     $m.RingAnim = $ra
     $m.WA = Get-CompScreen
-    $m.Window.Left = $m.WA.L; $m.Window.Top = $m.WA.T; $m.Window.Width = $m.WA.R - $m.WA.L; $m.Window.Height = $m.WA.B - $m.WA.T
+    # Petite fenetre (pas tout l'ecran) : une fenetre transparente est recopiee a chaque image, et en plein
+    # ecran ca saccadait le glisser. Elle suit l'endroit vise (Update-CompMagnet).
+    $m.Window.Width = $CompMagBox; $m.Window.Height = $CompMagBox
+    $m.Window.Left = $m.WA.L; $m.Window.Top = $m.WA.T; $m.OX = $null; $m.Sig = ''
     foreach ($el in $m.Bar, $m.Core, $m.Bar2, $m.Core2, $m.Ghost) { $el.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $el.Opacity = 0 }
     $m.Ring.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $m.Ring.Opacity = 0
     $m.Window.Show()
 }
+$CompMagBox = 320   # cote de la fenetre de l'aimant : bords qui brillent (260) et cercle vise y tiennent
 function Update-CompMagnet {
     $c = $script:Comp; $m = $c.Mag
     if (-not $m -or -not $m.Window.IsVisible) { return }
@@ -584,6 +588,13 @@ function Update-CompMagnet {
         return
     }
     $W = $wa.R - $wa.L; $H = $wa.B - $wa.T; $gx = $t.TX - $wa.L; $gy = $t.TY - $wa.T
+    # La fenetre de l'aimant se place autour de l'endroit vise, collee aux bords de l'ecran
+    $ox = [Math]::Round([Math]::Max(0, [Math]::Min($W - $CompMagBox, $gx - $CompMagBox / 2)))
+    $oy = [Math]::Round([Math]::Max(0, [Math]::Min($H - $CompMagBox, $gy - $CompMagBox / 2)))
+    if ($m.OX -ne $ox -or $m.OY -ne $oy) { $m.OX = $ox; $m.OY = $oy; $m.Window.Left = $wa.L + $ox; $m.Window.Top = $wa.T + $oy; $m.Sig = '' }
+    $sig = "$($t.Dock)|$([int]$gx)|$([int]$gy)|$([Math]::Round([Math]::Max(0.0, [Math]::Min(1.0, 1 - $t.Dist / $CompMagnet)), 1))"
+    if ($sig -eq $m.Sig) { return }
+    $m.Sig = $sig
     $len = 260.0
     # Bords qui brillent : un seul le long d'un bord, deux (en L) dans un coin
     $segs = @(switch ($t.Dock) {
@@ -606,13 +617,13 @@ function Update-CompMagnet {
         foreach ($s in @(@(0, 0.0), @(255, 0.5), @(0, 1.0))) { $g.GradientStops.Add((New-Object Windows.Media.GradientStop([Windows.Media.Color]::FromArgb($s[0], $cc.R, $cc.G, $cc.B), $s[1]))) }
         foreach ($pair in @(@($bar, 12.0), @($core, 4.0))) {
             $el = $pair[0]; $th = $pair[1]; $el.Fill = $g
-            if ($sg.V) { $el.Width = $th; $el.Height = $len; [Windows.Controls.Canvas]::SetLeft($el, $(if ($sg.Side -eq 'left') { 0 } else { $W - $th })); [Windows.Controls.Canvas]::SetTop($el, $sg.Pos - $len / 2) }
-            else { $el.Height = $th; $el.Width = $len; [Windows.Controls.Canvas]::SetTop($el, $(if ($sg.Side -eq 'top') { 0 } else { $H - $th })); [Windows.Controls.Canvas]::SetLeft($el, $sg.Pos - $len / 2) }
+            if ($sg.V) { $el.Width = $th; $el.Height = $len; [Windows.Controls.Canvas]::SetLeft($el, $(if ($sg.Side -eq 'left') { 0 } else { $W - $th }) - $ox); [Windows.Controls.Canvas]::SetTop($el, $sg.Pos - $len / 2 - $oy) }
+            else { $el.Height = $th; $el.Width = $len; [Windows.Controls.Canvas]::SetTop($el, $(if ($sg.Side -eq 'top') { 0 } else { $H - $th }) - $oy); [Windows.Controls.Canvas]::SetLeft($el, $sg.Pos - $len / 2 - $ox) }
         }
         # Plus il est pres, plus le bord brille
         $bar.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $bar.Opacity = 0.45 + 0.55 * $k
     }
-    foreach ($el in $m.Ghost, $m.Ring) { [Windows.Controls.Canvas]::SetLeft($el, $gx - 34); [Windows.Controls.Canvas]::SetTop($el, $gy - 34) }
+    foreach ($el in $m.Ghost, $m.Ring) { [Windows.Controls.Canvas]::SetLeft($el, $gx - 34 - $ox); [Windows.Controls.Canvas]::SetTop($el, $gy - 34 - $oy) }
     if ($m.Key -ne $t.Dock) {
         $m.Key = $t.Dock
         foreach ($i in 0..($segs.Count - 1)) { Start-CompAnim $pairs[$i][1] ([Windows.UIElement]::OpacityProperty) 1 160 }
@@ -625,6 +636,47 @@ function Update-CompMagnet {
 function Stop-CompMagRing($m) {
     $m.Ring.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $m.Key = ''
     foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { $m.Ring.RenderTransform.BeginAnimation($p, $null) }
+}
+# Glisser-deposer : il suit la souris une fois par image affichee, pas a chaque mouvement de souris
+# (une souris rapide en envoie des centaines par seconde : ils s'empilaient, puis il rattrapait d'un
+# coup, d'ou des petits sauts). La fenetre est deplacee en un seul appel (gauche et haut ensemble).
+function Start-CompDrag {
+    $c = $script:Comp; Stop-CompDrag
+    $c.DragHandler = [EventHandler] { try { Step-CompDrag } catch { Write-Log "Compagnon (glisser) : $_" } }
+    [Windows.Media.CompositionTarget]::add_Rendering($c.DragHandler)
+}
+function Stop-CompDrag {
+    $c = $script:Comp
+    if ($c -and $c.DragHandler) { [Windows.Media.CompositionTarget]::remove_Rendering($c.DragHandler); $c.DragHandler = $null }
+}
+function Move-CompWindow([double]$l, [double]$t) {
+    $c = $script:Comp
+    if ([Math]::Abs($c.Window.Left - $l) -lt 0.5 -and [Math]::Abs($c.Window.Top - $t) -lt 0.5) { return }
+    try {
+        if (-not $c.Hwnd) { $c.Hwnd = (New-Object Windows.Interop.WindowInteropHelper($c.Window)).Handle }
+        if ([CsComp.Fs]::SetWindowPos($c.Hwnd, [IntPtr]::Zero, [int][Math]::Round($l * $c.Scale), [int][Math]::Round($t * $c.Scale), 0, 0, 0x15)) { return }
+    } catch {}
+    $c.Window.Left = $l; $c.Window.Top = $t
+}
+function Step-CompDrag {
+    $cc = $script:Comp; $d = $cc.Drag
+    if (-not $d -or -not $d.Moved) { return }
+    # Bouton relache sans qu'il le sache (capture perdue) : il arrete de suivre
+    if ([Windows.Forms.Control]::MouseButtons -ne 'Left' -and $cc.DragHandler) { Stop-CompDrag; return }
+    $p = [Windows.Forms.Cursor]::Position
+    if ($p.X -eq $d.LX -and $p.Y -eq $d.LY) { return }   # souris immobile : rien a faire
+    $d.LX = $p.X; $d.LY = $p.Y
+    Move-CompWindow ($d.L + ($p.X - $d.X) / $cc.Scale) ($d.T + ($p.Y - $d.Y) / $cc.Scale)
+    # Secoue : demi-tours rapides (gauche-droite ou haut-bas) ; il reagit tout de suite
+    foreach ($ax in 'X', 'Y') {
+        $v = $(if ($ax -eq 'X') { $p.X } else { $p.Y }); $pv = $d["P$ax"]; $dr = $d["Dir$ax"]; $delta = $v - $pv
+        if ($dr -eq 0) { if ([Math]::Abs($delta) -gt 40) { $d["Dir$ax"] = [Math]::Sign($delta); $d["P$ax"] = $v } }
+        elseif ([Math]::Sign($delta) -eq $dr) { $d["P$ax"] = $v }
+        elseif ([Math]::Abs($delta) -gt 40) { $d.Flips += Get-Date; $d["Dir$ax"] = - $dr; $d["P$ax"] = $v }
+    }
+    $now = Get-Date
+    if (-not $d.Dizzy -and @($d.Flips | Where-Object { ($now - $_).TotalSeconds -lt 1.6 }).Count -ge 5) { $d.Dizzy = $true; Invoke-CompReact 'dizzy' (T 'comp.dizzy') '#B79CFF' 4 }
+    Update-CompMagnet
 }
 # Glisse jusqu'a sa place (synchronise avec l'affichage : sans a-coups), depasse un peu, puis
 # s'ecrase contre le bord et reprend sa forme
@@ -806,6 +858,7 @@ if (-not ('CsComp.Fs' -as [type])) {
     Add-Type -Name Fs -Namespace CsComp -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 public struct RECT { public int Left, Top, Right, Bottom; }
@@ -893,28 +946,19 @@ function New-Companion {
         $cc = $script:Comp; $d = $cc.Drag
         $p = [Windows.Forms.Cursor]::Position
         if (-not $d) { Update-CompPet $p.X; return }
+        if ($d.Moved) { return }   # deja en route : il suit la souris a chaque image (Step-CompDrag)
         $dx = ($p.X - $d.X) / $cc.Scale; $dy = ($p.Y - $d.Y) / $cc.Scale
-        if (-not $d.Moved -and ([Math]::Abs($dx) + [Math]::Abs($dy)) -gt 5) {
+        if (([Math]::Abs($dx) + [Math]::Abs($dy)) -gt 5) {
             $d.Moved = $true; Close-CompFan; Hide-CompSay
             Start-CompAnim $cc.Pop ([Windows.Media.ScaleTransform]::ScaleXProperty) 1.12 120; Start-CompAnim $cc.Pop ([Windows.Media.ScaleTransform]::ScaleYProperty) 0.9 120
             Show-CompMagnet
-        }
-        if ($d.Moved) {
-            $cc.Window.Left = $d.L + $dx; $cc.Window.Top = $d.T + $dy
-            # Secoue : demi-tours rapides (gauche-droite ou haut-bas) ; il reagit tout de suite
-            foreach ($ax in 'X', 'Y') {
-                $v = $(if ($ax -eq 'X') { $p.X } else { $p.Y }); $pv = $d["P$ax"]; $dr = $d["Dir$ax"]; $delta = $v - $pv
-                if ($dr -eq 0) { if ([Math]::Abs($delta) -gt 40) { $d["Dir$ax"] = [Math]::Sign($delta); $d["P$ax"] = $v } }
-                elseif ([Math]::Sign($delta) -eq $dr) { $d["P$ax"] = $v }
-                elseif ([Math]::Abs($delta) -gt 40) { $d.Flips += Get-Date; $d["Dir$ax"] = - $dr; $d["P$ax"] = $v }
-            }
-            $now = Get-Date
-            if (-not $d.Dizzy -and @($d.Flips | Where-Object { ($now - $_).TotalSeconds -lt 1.6 }).Count -ge 5) { $d.Dizzy = $true; Invoke-CompReact 'dizzy' (T 'comp.dizzy') '#B79CFF' 4 }
-            Update-CompMagnet
+            Start-CompDrag
         }
     })
     $c.Body.Add_MouseLeftButtonUp({ param($s, $e)
-        $cc = $script:Comp; $d = $cc.Drag; $cc.Drag = $null; $cc.Body.ReleaseMouseCapture(); $e.Handled = $true
+        $cc = $script:Comp; $d = $cc.Drag
+        if ($d -and $d.Moved) { Stop-CompDrag; Step-CompDrag }   # derniere position exacte avant de le poser
+        $cc.Drag = $null; $cc.Body.ReleaseMouseCapture(); $e.Handled = $true
         if (-not $d) { return }
         if ($d.Moved) {
             foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Start-CompAnim $cc.Pop $p 1 300 -ease (New-CompEase 'back' 'EaseOut') }
@@ -966,6 +1010,7 @@ function Close-Companion {
     if (-not $c) { return }
     foreach ($t in @($c.Timers)) { $t.Stop() }
     Stop-CompMove
+    Stop-CompDrag
     if ($c.Mag) { try { $c.Mag.Window.Close() } catch {} }
     $c.Window.Close(); $script:Comp = $null
 }

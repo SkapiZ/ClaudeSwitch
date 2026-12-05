@@ -1,12 +1,12 @@
 {
-    "version": "1.41.3",
+    "version": "1.41.4",
     "importance": "normal",
-    "notes": "• Le bilan de santé ne compte plus les erreurs d'avant la dernière mise à jour : elles venaient d'une ancienne version",
+    "notes": "• Glisser le compagnon est fluide : plus de petits sauts. Il suit la souris à chaque image, et l'aimant n'occupe plus tout l'écran",
     "sha256": {
         "ClaudeSwitch.ps1": "1F10CF83DBC405D99B8D17AFFDA0C2EA7DBEAF38D077AECCAE2435510CD203C8",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "7ABAB6EBF004DB4B093A3E80FF3D37FA67892DD787947F7CEB518F784621C2BD",
-        "ClaudeSwitch.Compagnon.ps1": "841CFB1D3ABC862D93059CCA5D592F55DFFCEE181B64AB3C400E3E0CB1E0AF27",
+        "ClaudeSwitch.Compagnon.ps1": "DD0ED86FFC48233372DA79DF81861B7AD40742B56C9DA3CD473977AA1539A3C0",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "F2D59F51B26640D19181A176BE59D5F62003C2D4ECEA0055D271295528C0D574",
         "ClaudeSwitch.xaml": "15E8DC23C94076D2A088B1F2D96DED02BB06C013DA4C77A8F79A450AAB804D1B",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Le bilan de santé ne compte plus les erreurs d'avant la dernière mise à jour : elles venaient d'une ancienne version",
-        "en": "• The health check no longer counts errors from before the last update: they came from an older version",
-        "es": "• El chequeo de estado ya no cuenta los errores anteriores a la última actualización: venían de una versión antigua",
-        "de": "• Die Zustandsprüfung zählt keine Fehler mehr von vor dem letzten Update: Sie stammten aus einer älteren Version",
-        "pt": "• A verificação de estado já não conta os erros de antes da última atualização: vinham de uma versão antiga",
-        "pt-BR": "• A verificação de saúde não conta mais os erros de antes da última atualização: eles vinham de uma versão antiga",
-        "it": "• Il controllo dello stato non conta più gli errori precedenti all'ultimo aggiornamento: venivano da una versione vecchia",
-        "nl": "• De statuscontrole telt geen fouten meer van vóór de laatste update: die kwamen van een oudere versie"
+        "fr": "• Glisser le compagnon est fluide : plus de petits sauts. Il suit la souris à chaque image, et l'aimant n'occupe plus tout l'écran",
+        "en": "• Dragging the companion is smooth: no more little jumps. It follows the mouse on every frame, and the magnet no longer covers the whole screen",
+        "es": "• Arrastrar al compañero es fluido: se acabaron los saltitos. Sigue al ratón en cada imagen y el imán ya no ocupa toda la pantalla",
+        "de": "• Den Begleiter zu ziehen ist flüssig: keine kleinen Sprünge mehr. Er folgt der Maus in jedem Bild, und der Magnet belegt nicht mehr den ganzen Bildschirm",
+        "pt": "• Arrastar o companheiro é fluido: acabaram-se os pequenos saltos. Segue o rato em cada imagem e o íman já não ocupa o ecrã inteiro",
+        "pt-BR": "• Arrastar o companheiro ficou fluido: chega de pulinhos. Ele segue o mouse a cada quadro, e o ímã não ocupa mais a tela inteira",
+        "it": "• Trascinare il compagno è fluido: niente più piccoli salti. Segue il mouse a ogni fotogramma e la calamita non occupa più tutto lo schermo",
+        "nl": "• De metgezel slepen gaat vloeiend: geen kleine sprongetjes meer. Hij volgt de muis bij elk beeld en de magneet beslaat niet meer het hele scherm"
     },
     "history": [
+        {
+            "version": "1.41.4",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Glisser le compagnon est fluide : plus de petits sauts. Il suit la souris à chaque image, et l'aimant n'occupe plus tout l'écran",
+                "en": "[fix] Dragging the companion is smooth: no more little jumps. It follows the mouse on every frame, and the magnet no longer covers the whole screen",
+                "es": "[fix] Arrastrar al compañero es fluido: se acabaron los saltitos. Sigue al ratón en cada imagen y el imán ya no ocupa toda la pantalla",
+                "de": "[fix] Den Begleiter zu ziehen ist flüssig: keine kleinen Sprünge mehr. Er folgt der Maus in jedem Bild, und der Magnet belegt nicht mehr den ganzen Bildschirm",
+                "pt": "[fix] Arrastar o companheiro é fluido: acabaram-se os pequenos saltos. Segue o rato em cada imagem e o íman já não ocupa o ecrã inteiro",
+                "pt-BR": "[fix] Arrastar o companheiro ficou fluido: chega de pulinhos. Ele segue o mouse a cada quadro, e o ímã não ocupa mais a tela inteira",
+                "it": "[fix] Trascinare il compagno è fluido: niente più piccoli salti. Segue il mouse a ogni fotogramma e la calamita non occupa più tutto lo schermo",
+                "nl": "[fix] De metgezel slepen gaat vloeiend: geen kleine sprongetjes meer. Hij volgt de muis bij elk beeld en de magneet beslaat niet meer het hele scherm"
+            }
+        },
         {
             "version": "1.41.3",
             "date": "2026-12-05",

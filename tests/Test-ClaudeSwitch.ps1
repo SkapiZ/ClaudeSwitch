@@ -500,6 +500,13 @@ try {
         $script:dragPos = Set-CompSnap
         Hide-CompMagnet -Snapped
     }
+    # Suivi de la souris : une fois par image, depuis la position du curseur
+    $cur = [Windows.Forms.Cursor]::Position; $l0 = $cmp.Window.Left; $t0 = $cmp.Window.Top
+    $cmp.Drag = @{ X = $cur.X - 40; Y = $cur.Y - 30; L = $l0; T = $t0; Moved = $true; PX = $cur.X; PY = $cur.Y; DirX = 0; DirY = 0; Flips = @(); Dizzy = $false }
+    $stepErr = Throws { Step-CompDrag }
+    $followOk = [Math]::Abs($cmp.Window.Left - ($l0 + 40 / $cmp.Scale)) -lt 1.5 -and [Math]::Abs($cmp.Window.Top - ($t0 + 30 / $cmp.Scale)) -lt 1.5
+    $cmp.Drag = $null
+    Check 'compagnon : glisser, il suit le curseur (gauche et haut ensemble)' ($stepErr -eq '' -and $followOk) "$stepErr / $($cmp.Window.Left),$($cmp.Window.Top) depuis $l0,$t0"
     $script:CompNoAnim = $true
     if ($cmp.Mag) { $cmp.Mag.HideTimer.Stop(); $cmp.Mag.Window.Hide() }
     $dragDock = $cmp.Dock
