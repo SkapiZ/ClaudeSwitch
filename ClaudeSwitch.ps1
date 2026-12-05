@@ -272,33 +272,101 @@ function Get-ClaudeInstall {
     return $v
 }
 
-function Find-ClaudeInstall {
-    $pkg = Get-AppxPackage -Name 'Claude' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($pkg) {
-        $appId  = ((Get-AppxPackageManifest $pkg).Package.Applications.Application | Select-Object -First 1).Id
-        $suffix = $pkg.PackageFamilyName.Split('_')[-1]
-        $exe    = Get-Item (Join-Path $pkg.InstallLocation 'app\claude.exe') -ErrorAction SilentlyContinue
-        if (-not $exe) { $exe = Get-ChildItem $pkg.InstallLocation -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
-        return [pscustomobject]@{
-            Kind        = 'msix'
-            ProcPattern = "*\WindowsApps\Claude_*_$suffix\*"
-            Launch      = "shell:AppsFolder\$($pkg.PackageFamilyName)!$appId"
-            Exe         = $(if ($exe) { $exe.FullName } else { $null })
-            Candidates  = @(
-                (Join-Path $env:LOCALAPPDATA "Claude-Data\claude_$suffix"),
-                (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalCache\Roaming\Claude")
-            )
-        }
+# Claude installe en paquet Windows (MSIX, l'installeur actuel et le Microsoft Store)
+function New-MsixInstall([string]$name, [string]$family, [string]$location, [string]$appId) {
+    $suffix = $family.Split('_')[-1]
+    $exe = $null
+    if ($location) {
+        $exe = Get-Item -LiteralPath (Join-Path $location 'app\claude.exe') -ErrorAction SilentlyContinue
+        if (-not $exe) { $exe = Get-ChildItem -LiteralPath $location -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
     }
-    $classic = Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe'
-    if (Test-Path $classic) {
-        return [pscustomobject]@{
-            Kind        = 'classic'
-            ProcPattern = (Join-Path $env:LOCALAPPDATA 'AnthropicClaude') + '\*'
-            Launch      = $classic
-            Exe         = $classic
-            Candidates  = @((Join-Path $env:APPDATA 'Claude'))
+    if (-not $appId) { $appId = 'Claude' }
+    return [pscustomobject]@{
+        Kind        = 'msix'
+        ProcPattern = "*\WindowsApps\$($name)_*_$suffix\*"
+        Launch      = "shell:AppsFolder\$family!$appId"
+        Exe         = $(if ($exe) { $exe.FullName } else { $null })
+        Candidates  = @(
+            (Join-Path $env:LOCALAPPDATA "Claude-Data\claude_$suffix"),
+            (Join-Path $env:LOCALAPPDATA "Packages\$family\LocalCache\Roaming\Claude")
+        )
+    }
+}
+# Claude installe en programme classique (claude.exe donne)
+function New-ClassicInstall([string]$exe) {
+    $dir = Split-Path $exe
+    # Installeur Squirrel : claude.exe lance app-<version>\claude.exe, dans le meme dossier
+    if ((Split-Path $dir -Leaf) -like 'app-*') { $dir = Split-Path $dir; $top = Join-Path $dir 'claude.exe'; if (Test-Path -LiteralPath $top) { $exe = $top } }
+    return [pscustomobject]@{
+        Kind        = 'classic'
+        ProcPattern = $dir + '\*'
+        Launch      = $exe
+        Exe         = $exe
+        Candidates  = @((Join-Path $env:APPDATA 'Claude'))
+    }
+}
+# Chemin d'un claude.exe -> installation (paquet ou classique). $null pour Claude Code (claude.exe en
+# ligne de commande, sans les fichiers de l'app a cote).
+function ConvertFrom-ClaudeExe([string]$exe) {
+    if (-not $exe) { return $null }
+    if ($exe -match '\\WindowsApps\\(([^\\_]+)_[^\\]*__([a-z0-9]+))\\') {
+        $root = $exe.Substring(0, $exe.IndexOf($Matches[1]) + $Matches[1].Length)
+        $appId = $null
+        try { $appId = ([xml][IO.File]::ReadAllText((Join-Path $root 'AppxManifest.xml'))).Package.Applications.Application | Select-Object -First 1 -ExpandProperty Id } catch {}
+        return (New-MsixInstall $Matches[2] "$($Matches[2])_$($Matches[3])" $root $appId)
+    }
+    $dir = Split-Path $exe
+    if (-not ((Test-Path -LiteralPath (Join-Path $dir 'resources\app.asar')) -or (Test-Path -LiteralPath (Join-Path $dir 'Update.exe')) -or @(Get-ChildItem -LiteralPath $dir -Directory -Filter 'app-*' -ErrorAction SilentlyContinue).Count)) { return $null }
+    return (New-ClassicInstall $exe)
+}
+
+# Plusieurs pistes, de la plus sure a la plus large : sur certains PC le paquet n'est pas vu par
+# Get-AppxPackage (module Appx en panne, autre nom de paquet) ou Claude est installe ailleurs.
+$script:InstallWhyLogged = $false
+function Find-ClaudeInstall {
+    $why = @()
+    # 1. Paquet Windows nomme Claude, sinon un paquet d'Anthropic avec Claude dans le nom
+    $pkg = $null
+    try {
+        $pkg = @(Get-AppxPackage -Name 'Claude' -ErrorAction Stop) | Select-Object -First 1
+        if (-not $pkg) { $pkg = @(Get-AppxPackage -ErrorAction Stop | Where-Object { $_.Name -like '*Claude*' -and $_.Publisher -match 'Anthropic' -and -not $_.IsFramework }) | Select-Object -First 1 }
+    } catch { $why += "Get-AppxPackage : $($_.Exception.Message)" }
+    if ($pkg) {
+        $appId = $null
+        try { $appId = ((Get-AppxPackageManifest $pkg).Package.Applications.Application | Select-Object -First 1).Id } catch {}
+        return (New-MsixInstall $pkg.Name $pkg.PackageFamilyName $pkg.InstallLocation $appId)
+    }
+    # 2. Claude ouvert en ce moment : son chemin dit comment il est installe
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -Property ExecutablePath -ErrorAction SilentlyContinue)) {
+        $i = ConvertFrom-ClaudeExe $p.ExecutablePath
+        if ($i) { return $i }
+        if ($p.ExecutablePath) { $why += "ignore : $($p.ExecutablePath)" }
+    }
+    # 3. Dossiers connus d'une installation classique
+    foreach ($exe in @(
+        (Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Claude\Claude.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\claude-desktop\Claude.exe'),
+        (Join-Path $env:ProgramFiles 'Claude\Claude.exe'),
+        (Join-Path $env:ProgramFiles 'AnthropicClaude\claude.exe')
+    )) { if (Test-Path -LiteralPath $exe) { return (New-ClassicInstall $exe) } }
+    # 4. Raccourci « Claude » du menu Demarrer (pour cet utilisateur ou pour tous)
+    try {
+        $sh = New-Object -ComObject WScript.Shell
+        foreach ($m in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')) {
+            foreach ($f in @(Get-ChildItem -LiteralPath $m -Recurse -Filter 'Claude.lnk' -ErrorAction SilentlyContinue)) {
+                $t = $sh.CreateShortcut($f.FullName).TargetPath
+                if ($t -and $t -like '*claude.exe' -and (Test-Path -LiteralPath $t)) { $i = ConvertFrom-ClaudeExe $t; if ($i) { return $i } }
+            }
         }
+    } catch {}
+    # 5. Dossier de donnees d'un paquet Claude, sans le paquet lui-meme (Appx en panne)
+    $pk = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue) | Select-Object -First 1
+    if ($pk) { return (New-MsixInstall 'Claude' $pk.Name $null $null) }
+    # Introuvable : ce qui a ete essaye, une fois par lancement (pour comprendre depuis le journal)
+    if (-not $script:InstallWhyLogged) {
+        $script:InstallWhyLogged = $true
+        Write-Log ("Claude Desktop introuvable (paquet Claude, Claude ouvert, AnthropicClaude, Programs, menu Demarrer)" + $(if ($why) { ' ; ' + ($why -join ' ; ') } else { '' }))
     }
     return $null
 }

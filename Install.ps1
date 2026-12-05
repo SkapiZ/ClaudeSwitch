@@ -15,12 +15,22 @@ $regKey     = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClaudeS
 $psExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $desk       = [Environment]::GetFolderPath('Desktop')
 $menu       = [Environment]::GetFolderPath('Programs')
+$startup    = [Environment]::GetFolderPath('Startup')
+$codeHome   = Join-Path $env:USERPROFILE '.claude'
+# Bac a sable des tests : tout se passe dans ce dossier (et une cle de registre a part). L'app ouverte,
+# les reglages de Windows et de Claude Code ne sont jamais touches, et l'app n'est pas lancee a la fin.
+$sandbox = $env:CLAUDESWITCH_INSTALL_TEST
+if ($sandbox) {
+    $defaultDir = Join-Path $sandbox 'Programs\ClaudeSwitch'; $dataDir = Join-Path $sandbox 'data'
+    $regKey = 'HKCU:\Software\ClaudeSwitchTest\Uninstall'
+    $desk = Join-Path $sandbox 'Bureau'; $menu = Join-Path $sandbox 'Menu'; $startup = Join-Path $sandbox 'Demarrage'; $codeHome = Join-Path $sandbox '.claude'
+}
 $links = @(
     @{ Path = (Join-Path $desk 'Claude Switch.lnk');                    Args = '';      Desc = 'inst.desc' },
     @{ Path = (Join-Path $menu 'Claude Switch.lnk');                    Args = '';      Desc = 'inst.desc' },
     @{ Path = (Join-Path $menu 'Claude Switch - compte suivant.lnk');   Args = ' -Next'; Desc = 'inst.next.desc' }
 )
-$trayLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
+$trayLnk = Join-Path $startup 'Claude Switch (icône).lnk'
 # Fichiers de l'app qu'une ancienne version a pu laisser (en plus de ceux d'update.json)
 $extraFiles = @('update.sig', 'ClaudeSwitch.Updates.ps1', 'ClaudeSwitch.Sessions.ps1', 'ClaudeSwitch.Compagnon.ps1', 'ClaudeSwitch.Duo.ps1', 'ClaudeSwitch.Icone.ps1', 'Rollback.ps1', 'Installer.cmd', 'Désinstaller.cmd', 'LISEZMOI.txt')
 
@@ -106,6 +116,7 @@ function Start-LaterCleanup([string[]]$files, [string[]]$dirs, [string[]]$emptyD
 # Ferme l'icone pres de l'horloge (proprement), puis les fenetres de l'app encore ouvertes.
 # Une copie de developpement (dossier .git) n'est jamais touchee.
 function Stop-App {
+    if ($sandbox) { return }
     $ev = $null
     if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchTrayQuit', [ref]$ev)) { [void]$ev.Set() }
     for ($i = 0; $i -lt 20; $i++) {
@@ -140,10 +151,83 @@ function Register-App([string]$dir) {
     New-ItemProperty -Path $regKey -Name EstimatedSize -Value $size -PropertyType DWord -Force | Out-Null
 }
 
+# Raccourcis de l'app (Bureau, menu Demarrer, demarrage), meme renommes ou vers un ancien dossier,
+# sauf ceux d'une copie de developpement
+function Get-AppShortcuts {
+    $sh = New-Object -ComObject WScript.Shell
+    $out = @()
+    foreach ($d in $desk, $menu, $startup) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -Filter '*.lnk' -ErrorAction SilentlyContinue)) {
+            $a = ''; try { $a = [string]$sh.CreateShortcut($f.FullName).Arguments } catch {}
+            if ($a -match '-File\s+"?([^"]*)\\ClaudeSwitch\.ps1' -and -not (Test-Path -LiteralPath (Join-Path $Matches[1] '.git'))) {
+                $out += [pscustomobject]@{ Path = $f.FullName; Dir = $Matches[1] }
+            }
+        }
+    }
+    return $out
+}
+
+# Copies de l'app deja installees (sauf $except) : dossier inscrit, dossier par defaut, cibles des
+# raccourcis, app ouverte. Jamais une copie de developpement.
+function Get-ExistingInstalls([string]$except) {
+    $dirs = @((Get-RegisteredDir), $defaultDir) + @(Get-AppShortcuts | ForEach-Object Dir)
+    foreach ($p in @($(if (-not $sandbox) { Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -Property CommandLine -ErrorAction SilentlyContinue }))) {
+        if ($p.CommandLine -match '-File\s+"?([^"]*)\\ClaudeSwitch\.ps1') { $dirs += $Matches[1] }
+    }
+    $seen = @{}; $out = @()
+    foreach ($d in $dirs) {
+        if (-not $d) { continue }
+        $f = Get-FullPath $d
+        if ($seen[$f.ToLower()] -or (Test-SamePath $f $except)) { continue }
+        $seen[$f.ToLower()] = $true
+        if (-not (Test-Path -LiteralPath (Join-Path $f 'ClaudeSwitch.ps1')) -or (Test-Path -LiteralPath (Join-Path $f '.git'))) { continue }
+        $v = ''; try { $v = [string](Get-Content (Join-Path $f 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch {}
+        $out += [pscustomobject]@{ Dir = $f; Version = $v }
+    }
+    return $out
+}
+
+# Retire les fichiers de l'app d'un dossier (pas ceux qu'on y a mis soi-meme), puis le dossier s'il est vide.
+# Ce qui est encore verrouille est renvoye, pour le menage d'apres la fin du script.
+function Remove-AppFiles([string]$dir, [switch]$KeepDir) {
+    $left = @()
+    foreach ($f in Get-AppFiles $dir) { try { Remove-Item -LiteralPath $f -Force -ErrorAction Stop } catch { $left += $f } }
+    if (-not $KeepDir -and -not $left -and -not @(Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue).Count) { try { [IO.Directory]::Delete($dir) } catch {} }
+    return $left
+}
+
+# Tout ce que l'app a mis dans Windows hors de ses dossiers : raccourcis, compte Claude Code choisi,
+# notifications et adresse claudeswitch:, profils Windows Terminal (et l'inscription dans les applis)
+function Remove-AppTraces([switch]$KeepRegistration) {
+    foreach ($l in @($links | ForEach-Object { $_.Path }) + @($trayLnk) + @(Get-AppShortcuts | ForEach-Object Path)) {
+        if ($l -and (Test-Path -LiteralPath $l)) { Remove-Item -LiteralPath $l -Force -ErrorAction SilentlyContinue }
+    }
+    if ($sandbox) { if (-not $KeepRegistration) { Remove-Item $regKey -Recurse -Force -ErrorAction SilentlyContinue }; return }
+    # Compte Claude Code : seulement s'il pointe vers un compte de l'app (jamais un reglage a soi)
+    $cfg = [Environment]::GetEnvironmentVariable('CLAUDE_CONFIG_DIR', 'User')
+    if ($cfg -and ((Test-SamePath $cfg $dataDir) -or (Test-Inside $cfg $dataDir))) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User') }
+    $keys = @('HKCU:\Software\Classes\AppUserModelId\ClaudeSwitch.App', 'HKCU:\Software\Classes\claudeswitch')
+    if (-not $KeepRegistration) { $keys += $regKey }
+    foreach ($k in $keys) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\ClaudeSwitch') -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# Donnees de l'app (comptes enregistres, sauvegardes, reglages, journal) et sa note de quota dans ~\.claude.
+# rmdir ne suit pas les jonctions (dossiers partages de Claude Code), contrairement a Remove-Item de
+# PowerShell 5.1 qui pourrait vider ~\.claude. Renvoie $true si tout est parti.
+function Remove-AppData {
+    Remove-Item -LiteralPath (Join-Path $codeHome 'claudeswitch-usage.json') -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 6 -and (Test-Path -LiteralPath $dataDir); $i++) {
+        if ($i) { Start-Sleep -Milliseconds 700 }
+        cmd.exe /c "rmdir /s /q `"$dataDir`" 2>nul" | Out-Null
+    }
+    return (-not (Test-Path -LiteralPath $dataDir))
+}
+
 # ---------------------------------------------------------------------
 #  Fenetre (installation ou desinstallation)
 # ---------------------------------------------------------------------
-function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers) {
+function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers, [object[]]$existing) {
     Add-Type -AssemblyName PresentationFramework, System.Windows.Forms
     $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -171,6 +255,13 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
         <Button x:Name="BtnBrowse" Grid.Column="1" Style="{StaticResource Btn}" Margin="8,0,0,0"/>
       </Grid>
       <TextBlock x:Name="ErrText" Foreground="#FF7A8A" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+      <Border x:Name="ExistingPart" Background="#211C2B" BorderBrush="#332C42" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock x:Name="ExistingText" TextWrapping="Wrap"/>
+          <CheckBox x:Name="FreshBox" Margin="0,10,0,0"/>
+          <TextBlock x:Name="FreshHint" Foreground="#9C93AE" FontSize="12" TextWrapping="Wrap" Margin="22,4,0,0"/>
+        </StackPanel>
+      </Border>
       <CheckBox x:Name="CleanBox" Margin="0,16,0,0"/>
       <TextBlock x:Name="CleanHint" Foreground="#9C93AE" FontSize="12" TextWrapping="Wrap" Margin="22,4,0,0"/>
     </StackPanel>
@@ -188,10 +279,10 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
 '@
     $w = [Windows.Markup.XamlReader]::Parse($xaml)
     $u = @{}
-    foreach ($n in 'Head', 'InstallPart', 'WhereLabel', 'PathBox', 'BtnBrowse', 'ErrText', 'CleanBox', 'CleanHint', 'UninstallPart', 'UnText', 'PurgeBox', 'PurgeHint', 'BtnCancel', 'BtnGo') { $u[$n] = $w.FindName($n) }
+    foreach ($n in 'Head', 'InstallPart', 'WhereLabel', 'PathBox', 'BtnBrowse', 'ErrText', 'ExistingPart', 'ExistingText', 'FreshBox', 'FreshHint', 'CleanBox', 'CleanHint', 'UninstallPart', 'UnText', 'PurgeBox', 'PurgeHint', 'BtnCancel', 'BtnGo') { $u[$n] = $w.FindName($n) }
     try { $w.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri](Join-Path $src 'ClaudeSwitch.ico')) } catch {}
     $u.BtnCancel.Content = Tx 'inst.cancel' 'Annuler'
-    $res = @{ Ok = $false; Target = $target; Clean = $false; Purge = $false }
+    $res = @{ Ok = $false; Target = $target; Clean = $false; Purge = $false; Fresh = $false }
     if ($mode -eq 'install') {
         $w.Title = $u.Head.Text = Tx 'inst.title' 'Installer Claude Switch'
         $u.UninstallPart.Visibility = 'Collapsed'
@@ -204,6 +295,16 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
             $u.CleanBox.IsChecked = $true
             $u.CleanHint.Text = $leftovers -join "`n"
         } else { $u.CleanBox.Visibility = $u.CleanHint.Visibility = 'Collapsed' }
+        # Version deja installee : remplacee proprement ; option pour repartir de zero
+        $hasData = Test-Path -LiteralPath $dataDir
+        if ($existing -or $hasData) {
+            $u.ExistingText.Text = $(if ($existing) {
+                (@($existing | ForEach-Object { (Tx 'inst.existing' 'Claude Switch {0} est déjà installé dans {1} : il sera remplacé proprement.') -f $(if ($_.Version) { $_.Version } else { '?' }), $_.Dir })) -join "`n"
+            } else { Tx 'inst.existing.data' 'Des réglages d''une ancienne installation sont encore sur ce PC.' })
+            $u.FreshBox.Content = Tx 'inst.fresh' 'Repartir de zéro'
+            $u.FreshHint.Text = (Tx 'inst.fresh.hint' 'Efface aussi les comptes enregistrés, les sauvegardes, les réglages et le journal de l''ancienne installation ({0}). Sinon, ils sont gardés.') -f $dataDir
+            if (-not $hasData) { $u.FreshBox.Visibility = $u.FreshHint.Visibility = 'Collapsed' }
+        } else { $u.ExistingPart.Visibility = 'Collapsed' }
         $u.BtnBrowse.Add_Click({
             $fb = New-Object System.Windows.Forms.FolderBrowserDialog
             $fb.Description = Tx 'inst.pick' 'Choisis où installer Claude Switch (un dossier ClaudeSwitch y sera créé).'
@@ -219,7 +320,7 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
                 $u.ErrText.Text = Tx $err 'Impossible d''installer ici.'
                 $u.ErrText.Visibility = 'Visible'; return
             }
-            $res.Ok = $true; $res.Target = $t; $res.Clean = [bool]$u.CleanBox.IsChecked
+            $res.Ok = $true; $res.Target = $t; $res.Clean = [bool]$u.CleanBox.IsChecked; $res.Fresh = [bool]$u.FreshBox.IsChecked
             $w.Close()
         })
         $w.Add_ContentRendered({ $u.BtnGo.Focus() | Out-Null })
@@ -228,6 +329,7 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
         $u.InstallPart.Visibility = 'Collapsed'
         $u.UnText.Text = Tx 'inst.un.text' "L'app, ses raccourcis et son icône près de l'horloge vont être retirés."
         $u.PurgeBox.Content = Tx 'inst.un.purge' 'Tout supprimer'
+        $u.PurgeBox.IsChecked = $true
         $u.PurgeHint.Text = (Tx 'inst.un.purge.hint' 'Retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal ({0}).') -f $dataDir
         $u.BtnGo.Content = Tx 'inst.un.go' 'Désinstaller'
         $u.BtnGo.Add_Click({ $res.Ok = $true; $res.Purge = [bool]$u.PurgeBox.IsChecked; $w.Close() })
@@ -253,7 +355,7 @@ if ($LoadOnly) { return }
 # Captures : les deux fenetres, sans rien installer ni retirer
 if ($env:CLAUDESWITCH_SNAPSHOT) {
     $dlx = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Downloads\ClaudeSwitch-main'
-    [void](Show-InstallDialog 'install' $defaultDir @($dlx, "$dlx.zip"))
+    [void](Show-InstallDialog 'install' $defaultDir @($dlx, "$dlx.zip") @([pscustomobject]@{ Dir = $defaultDir; Version = '1.34.0' }))
     [void](Show-InstallDialog 'uninstall' $defaultDir @())
     exit
 }
@@ -270,28 +372,20 @@ if ($Uninstall) {
         if (-not $r.Ok) { exit }
         $Purge = [switch]$r.Purge
     }
-    foreach ($l in $links) { if (Test-Path -LiteralPath $l.Path) { Remove-Item -LiteralPath $l.Path -Force } }
-    if (Test-Path -LiteralPath $trayLnk) { Remove-Item -LiteralPath $trayLnk -Force }
+    $others = @(Get-ExistingInstalls $dir)
     Stop-App
-    [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User')
-    # Notifications Windows : nom, icone et adresse claudeswitch: enregistres par l'app ; inscription dans les applis
-    foreach ($k in 'HKCU:\Software\Classes\AppUserModelId\ClaudeSwitch.App', 'HKCU:\Software\Classes\claudeswitch', $regKey) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
-    # Profils Windows Terminal des comptes (image et couleur des onglets)
-    Remove-Item (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\ClaudeSwitch') -Recurse -Force -ErrorAction SilentlyContinue
-    # Donnees : rmdir ne suit pas les jonctions (dossiers partages de Claude Code), contrairement a
-    # Remove-Item de PowerShell 5.1 qui pourrait vider ~\.claude
+    Remove-AppTraces
     $left = $false
-    if ($Purge -and (Test-Path -LiteralPath $dataDir)) {
-        for ($i = 0; $i -lt 6 -and (Test-Path -LiteralPath $dataDir); $i++) {
-            if ($i) { Start-Sleep -Milliseconds 700 }
-            cmd.exe /c "rmdir /s /q `"$dataDir`" 2>nul" | Out-Null
-        }
-        $left = Test-Path -LiteralPath $dataDir
+    if ($Purge) { $left = -not (Remove-AppData) }
+    # Autres copies installees (ancien dossier, autre emplacement) : retirees tout de suite
+    $later = @(); $laterDirs = @()
+    foreach ($o in $others) {
+        $l2 = $(if (Test-SamePath $o.Dir $src) { @(Get-AppFiles $o.Dir) } else { @(Remove-AppFiles $o.Dir) })
+        if ($l2) { $later += $l2; $laterDirs += $o.Dir }
     }
     # L'app elle-meme : retiree juste apres la fin de ce script (il tourne peut-etre depuis ce dossier)
-    if ((Test-Path -LiteralPath $dir) -and -not (Test-Path -LiteralPath (Join-Path $dir '.git'))) {
-        Start-LaterCleanup (Get-AppFiles $dir) @() @($dir)
-    }
+    if ((Test-Path -LiteralPath $dir) -and -not (Test-Path -LiteralPath (Join-Path $dir '.git'))) { $later += @(Get-AppFiles $dir); $laterDirs += $dir }
+    Start-LaterCleanup $later @() $laterDirs
     if ($Quiet) { exit }
     $msg = $(if (-not $Purge) { (Tx 'inst.uninstalled' "Claude Switch est désinstallé.`n`nTes sessions sont toujours dans :`n{0}`n(supprime ce dossier si tu n'en as plus besoin).") -f $dataDir }
         elseif ($left) { (Tx 'inst.purge.left' "Claude Switch est désinstallé.`n`nCertains fichiers sont encore utilisés et sont restés dans :`n{0}") -f $dataDir }
@@ -306,15 +400,17 @@ if ($Uninstall) {
 $old = Get-RegisteredDir
 # Relance depuis le dossier installe (Installer.cmd de l'app installee) : on refait juste les raccourcis
 $inPlace = (Test-SamePath $src $old) -or (-not $old -and (Test-SamePath $src $defaultDir))
-$target = $src; $leftovers = @()
+$target = $src; $leftovers = @(); $existing = @(); $fresh = $false
 if (-not $inPlace) {
-    $target = $(if ($Dir) { Get-InstallTarget $Dir } elseif ($old) { $old } else { $defaultDir })
+    $existing = @(Get-ExistingInstalls $src)
+    $target = $(if ($Dir) { Get-InstallTarget $Dir } elseif ($old) { $old } elseif ($existing) { $existing[0].Dir } else { $defaultDir })
     $leftovers = @(Get-DownloadLeftovers $src $target)
     $clean = -not $KeepDownload
+    $fresh = [bool]$Purge
     if (-not $Quiet) {
-        $r = Show-InstallDialog 'install' $target $leftovers
+        $r = Show-InstallDialog 'install' $target $leftovers $existing
         if (-not $r.Ok) { exit }
-        $target = $r.Target; $clean = $r.Clean
+        $target = $r.Target; $clean = $r.Clean; $fresh = $r.Fresh
         $leftovers = @(Get-DownloadLeftovers $src $target)
     } else {
         $err = Test-InstallTarget $target
@@ -324,6 +420,19 @@ if (-not $inPlace) {
 }
 
 Stop-App
+$later = @(); $laterDirs = @()
+if (-not $inPlace) {
+    # Installation propre : raccourcis et fichiers des copies deja installees retires (dossier choisi compris,
+    # pour ne pas garder de fichiers d'une ancienne version) ; donnees aussi pour repartir de zero
+    # Raccourcis (ils sont refaits juste apres) ; pour repartir de zero, aussi le reste et les donnees
+    if ($fresh) { Remove-AppTraces -KeepRegistration; [void](Remove-AppData) }
+    else { foreach ($l in @(Get-AppShortcuts | ForEach-Object Path)) { Remove-Item -LiteralPath $l -Force -ErrorAction SilentlyContinue } }
+    foreach ($e in $existing) {
+        $isTarget = Test-SamePath $e.Dir $target
+        $l2 = @(Remove-AppFiles $e.Dir -KeepDir:$isTarget)
+        if ($l2 -and -not $isTarget) { $later += $l2; $laterDirs += $e.Dir }
+    }
+}
 if (-not (Test-SamePath $src $target)) {
     $files = @((Get-Content (Join-Path $src 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).files)
     New-Item -ItemType Directory -Force -Path $target | Out-Null
@@ -347,11 +456,9 @@ foreach ($l in $links) {
 if (Test-Path -LiteralPath $trayLnk) { Remove-Item -LiteralPath $trayLnk -Force }
 Register-App $target
 
-# Ancienne installation ailleurs (nouveau dossier choisi) et dossier telecharge : retires apres ce script
-$oldFiles = @(); $oldDirs = @()
-if ($old -and -not (Test-SamePath $old $target) -and -not (Test-SamePath $old $src) -and -not (Test-Path -LiteralPath (Join-Path $old '.git'))) { $oldFiles = Get-AppFiles $old; $oldDirs = @($old) }
+# Dossier telecharge (et ce qui etait encore verrouille) : retires apres ce script
 $dlDirs = @($leftovers | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
 $dlFiles = @($leftovers | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
-Start-LaterCleanup (@($oldFiles) + @($dlFiles)) $dlDirs $oldDirs
+Start-LaterCleanup (@($later) + @($dlFiles)) $dlDirs $laterDirs
 
-Start-Process -FilePath $psExe -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ps1`"" -WindowStyle Hidden
+if (-not $sandbox) { Start-Process -FilePath $psExe -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ps1`"" -WindowStyle Hidden }

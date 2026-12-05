@@ -1080,6 +1080,17 @@ try {
     $script:State.settings.settingsMaster = ''
     (Get-Acc $A.id).codeDir = $keepA; (Get-Acc $B.id).codeDir = $keepB
 
+    Write-Host 'Detection de Claude Desktop'
+    $m = ConvertFrom-ClaudeExe 'C:\Program Files\WindowsApps\Claude_1.7196.3.0_x64__pzs8sxrjxfjjc\app\Claude.exe'
+    Check 'paquet Windows reconnu depuis le chemin de Claude ouvert' ($m.Kind -eq 'msix' -and $m.Launch -eq 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude' -and $m.ProcPattern -eq '*\WindowsApps\Claude_*_pzs8sxrjxfjjc\*' -and $m.Candidates[1] -like '*\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude')
+    $sq = Join-Path $tmp 'AnthropicClaude'; $sqApp = Join-Path $sq 'app-1.2.3'
+    New-Item -ItemType Directory -Force -Path (Join-Path $sqApp 'resources') | Out-Null
+    foreach ($f in (Join-Path $sq 'claude.exe'), (Join-Path $sqApp 'claude.exe'), (Join-Path $sqApp 'resources\app.asar')) { [IO.File]::WriteAllText($f, 'x') }
+    $c = ConvertFrom-ClaudeExe (Join-Path $sqApp 'claude.exe')
+    Check 'installation classique (Squirrel) : lancee par le claude.exe du haut' ($c.Kind -eq 'classic' -and $c.Launch -eq (Join-Path $sq 'claude.exe') -and $c.ProcPattern -eq "$sq\*")
+    $cli = Join-Path $tmp 'local-bin'; New-Item -ItemType Directory -Force -Path $cli | Out-Null; [IO.File]::WriteAllText((Join-Path $cli 'claude.exe'), 'x')
+    Check 'Claude Code (claude.exe seul) : pas pris pour Claude Desktop' ($null -eq (ConvertFrom-ClaudeExe (Join-Path $cli 'claude.exe')))
+
     Write-Host 'Installation : dossier choisi, menage, desinstallation'
     & {
         . (Join-Path $PSScriptRoot '..\Install.ps1') -LoadOnly
@@ -1111,7 +1122,43 @@ try {
         Check 'desinstallation : fichiers a soi gardes, dossier vide retire' ((Test-Path (Join-Path $dest 'mes-notes.txt')) -and -not (Test-Path (Join-Path $dest 'Install.ps1')) -and -not (Test-Path $vide))
     }
     $instSrc = Get-Content (Join-Path $PSScriptRoot '..\Install.ps1') -Raw -Encoding UTF8
-    Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude' ($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
+    # De bout en bout, dans un bac a sable (raccourcis, registre et donnees a part ; l'app n'est pas lancee)
+    $sb = Join-Path $tmp 'bac-a-sable'
+    foreach ($d in 'Bureau', 'Menu', 'Demarrage', '.claude', 'data', 'Programs\ClaudeSwitch') { New-Item -ItemType Directory -Force -Path (Join-Path $sb $d) | Out-Null }
+    $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    $dlApp = Join-Path $sb 'Telechargements\ClaudeSwitch-main'; New-Item -ItemType Directory -Force -Path $dlApp | Out-Null
+    foreach ($f in @((Get-Content (Join-Path $repo 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).files)) { Copy-Item (Join-Path $repo $f) (Join-Path $dlApp $f) }
+    $oldApp = Join-Path $sb 'Programs\ClaudeSwitch'
+    [IO.File]::WriteAllText((Join-Path $oldApp 'ClaudeSwitch.ps1'), '# ancienne')
+    [IO.File]::WriteAllText((Join-Path $oldApp 'update.json'), '{"version":"1.34.0","files":["ClaudeSwitch.ps1","Rollback.ps1"]}')
+    [IO.File]::WriteAllText((Join-Path $oldApp 'Rollback.ps1'), '# ancienne')
+    $wsh = New-Object -ComObject WScript.Shell
+    $ol = $wsh.CreateShortcut((Join-Path $sb 'Bureau\Mon Claude Switch.lnk')); $ol.TargetPath = 'powershell.exe'; $ol.Arguments = "-File `"$oldApp\ClaudeSwitch.ps1`""; $ol.Save()
+    [IO.File]::WriteAllText((Join-Path $sb 'data\state.json'), '{"accounts":[]}')
+    [IO.File]::WriteAllText((Join-Path $sb '.claude\claudeswitch-usage.json'), '{}')
+    $newApp = Join-Path $sb 'Apps\ClaudeSwitch'
+    $env:CLAUDESWITCH_INSTALL_TEST = $sb
+    try {
+        $psx = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        & $psx -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dlApp 'Install.ps1') -Quiet -Dir (Join-Path $sb 'Apps')
+        $reg = [string](Get-ItemProperty 'HKCU:\Software\ClaudeSwitchTest\Uninstall' -ErrorAction SilentlyContinue).InstallLocation
+        $lnks = @(Get-ChildItem (Join-Path $sb 'Bureau'), (Join-Path $sb 'Menu') -Filter '*.lnk' | ForEach-Object Name)
+        Check 'reinstallation ailleurs : nouvelle copie, retenue dans les applis' ((Test-Path (Join-Path $newApp 'ClaudeSwitch.Duo.ps1')) -and $reg -eq $newApp) $reg
+        Check 'reinstallation : ancienne copie retiree, dossier compris' (-not (Test-Path $oldApp))
+        Check 'reinstallation : ancien raccourci (meme renomme) remplace par les nouveaux' ($lnks -notcontains 'Mon Claude Switch.lnk' -and $lnks.Count -eq 3 -and ($wsh.CreateShortcut((Join-Path $sb 'Bureau\Claude Switch.lnk')).Arguments -like "*$newApp\ClaudeSwitch.ps1*")) ($lnks -join ', ')
+        Check 'reinstallation : comptes et reglages gardes' (Test-Path (Join-Path $sb 'data\state.json'))
+        for ($i = 0; $i -lt 40 -and (Test-Path $dlApp); $i++) { Start-Sleep -Milliseconds 250 }
+        Check 'reinstallation : dossier telecharge retire' (-not (Test-Path $dlApp))
+        & $psx -NoProfile -ExecutionPolicy Bypass -File (Join-Path $newApp 'Install.ps1') -Uninstall -Quiet -Purge
+        for ($i = 0; $i -lt 40 -and (Test-Path $newApp); $i++) { Start-Sleep -Milliseconds 250 }
+        $rest = @(Get-ChildItem $sb -Recurse -Force | Where-Object { -not $_.PSIsContainer } | ForEach-Object { $_.FullName.Substring($sb.Length) })
+        Check 'desinstallation complete : plus aucun fichier de l''app, ni donnees, ni raccourci' ($rest.Count -eq 0 -and -not (Test-Path $newApp) -and -not (Test-Path (Join-Path $sb 'data'))) ($rest -join ', ')
+        Check 'desinstallation complete : retiree des applis de Windows' (-not (Test-Path 'HKCU:\Software\ClaudeSwitchTest\Uninstall'))
+    } finally {
+        Remove-Item Env:\CLAUDESWITCH_INSTALL_TEST -ErrorAction SilentlyContinue
+        Remove-Item 'HKCU:\Software\ClaudeSwitchTest' -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude'($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
 
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')

@@ -6,6 +6,8 @@ INSTALLATION
 2. Double-clique sur « Installer.cmd ».
    -> choisis le dossier d'installation (par défaut %LOCALAPPDATA%\Programs\ClaudeSwitch) ;
       le dossier téléchargé et le zip sont supprimés ensuite (case à décocher pour les garder)
+   -> une version déjà installée est remplacée proprement (case « Repartir de zéro » pour
+      effacer aussi les comptes enregistrés et les réglages)
    -> un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer.
 
 RACCOURCI CLAVIER (facultatif)
@@ -57,4 +59,4 @@ CONFIDENTIALITÉ
   (gardées 30 jours, puis supprimées automatiquement).
 - Tes réglages ont une copie de secours (state.json.bak), reprise toute seule si besoin.
 - Pour désinstaller : Paramètres Windows > Applications > Claude Switch, ou « Désinstaller.cmd ».
-  Coche « Tout supprimer » pour retirer aussi les comptes enregistrés, les sauvegardes et les réglages.
+  « Tout supprimer » (coché par défaut) retire aussi les comptes enregistrés, les sauvegardes et les réglages.
