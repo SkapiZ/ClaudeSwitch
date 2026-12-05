@@ -968,6 +968,11 @@ try {
     [IO.File]::WriteAllLines($LogFile, @(((Get-Date).AddDays(-9).ToString('yyyy-MM-dd HH:mm:ss') + '  ERREUR vieille'), ((Get-Date).AddHours(-2).ToString('yyyy-MM-dd HH:mm:ss') + '  Bascule ok'), ((Get-Date).AddHours(-1).ToString('yyyy-MM-dd HH:mm:ss') + '  ERREUR bascule : acces refuse')))
     $le = Get-LogErrors 7
     Check 'journal : erreurs des 7 derniers jours seulement, la derniere citee' ($le.Count -eq 1 -and $le.Last -eq 'ERREUR bascule : acces refuse')
+    [IO.File]::AppendAllText($LogFile, ((Get-Date).AddMinutes(-30).ToString('yyyy-MM-dd HH:mm:ss') + "  Mise a jour : v1.0.0 -> v1.1.0 (ancienne version : x)`r`n"))
+    $le2 = Get-LogErrors 7
+    [IO.File]::AppendAllText($LogFile, ((Get-Date).AddMinutes(-5).ToString('yyyy-MM-dd HH:mm:ss') + "  ERREUR rattrapee (icone) : x`r`n"))
+    $le3 = Get-LogErrors 7
+    Check 'journal : erreurs d''avant la derniere mise a jour oubliees' ($le2.Count -eq 0 -and $le3.Count -eq 1 -and $le3.Last -like '*rattrapee*')
     $LogFile = $oldLog
     # Recherche dans Reprendre
     $cvq = [pscustomobject]@{ Title = 'Refonte du Menu'; Cwd = 'C:\proj\site-web' }

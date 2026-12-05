@@ -172,13 +172,16 @@ function Get-FormatIssues([int]$minAge = 0) {
     $now = Get-Date
     @($script:FormatSeen.Keys | Where-Object { ($now - $script:FormatSeen[$_].Since).TotalSeconds -ge $minAge } | Sort-Object)
 }
-# Erreurs du journal ces derniers jours : @{ Count; Last }
+# Erreurs du journal ces derniers jours : @{ Count; Last }. Seulement depuis la derniere mise a jour :
+# les erreurs d'avant venaient d'une ancienne version, souvent deja corrigee
 function Get-LogErrors([int]$days = 7) {
     $r = [pscustomobject]@{ Count = 0; Last = '' }
     if (-not (Test-Path $LogFile)) { return $r }
     $from = (Get-Date).AddDays(-$days).ToString('yyyy-MM-dd HH:mm:ss')
     foreach ($l in (Read-FileSlice $LogFile $true 262144) -split "`r?`n") {
-        if ($l.Length -gt 21 -and $l.Substring(0, 19) -ge $from -and $l -match '^\S+ \S+\s+ERREUR') { $r.Count++; $r.Last = $l.Substring(21).Trim() }
+        if ($l.Length -le 21 -or $l.Substring(0, 19) -lt $from) { continue }
+        if ($l -match '^\S+ \S+\s+Mise a jour : v\S+ -> v') { $r.Count = 0; $r.Last = ''; continue }
+        if ($l -match '^\S+ \S+\s+ERREUR') { $r.Count++; $r.Last = $l.Substring(21).Trim() }
     }
     return $r
 }

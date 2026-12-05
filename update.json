@@ -1,11 +1,11 @@
 {
-    "version": "1.41.2",
+    "version": "1.41.3",
     "importance": "normal",
-    "notes": "• Mise à jour plus fiable : un téléchargement coupé (PC sorti de veille, Wi-Fi qui change) est réessayé tout seul au lieu d'afficher « Téléchargement impossible »\n• Le journal note la vraie raison d'un téléchargement qui échoue",
+    "notes": "• Le bilan de santé ne compte plus les erreurs d'avant la dernière mise à jour : elles venaient d'une ancienne version",
     "sha256": {
         "ClaudeSwitch.ps1": "1F10CF83DBC405D99B8D17AFFDA0C2EA7DBEAF38D077AECCAE2435510CD203C8",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
-        "ClaudeSwitch.Sessions.ps1": "F7C0BFCFF08DC88E38F9AECC638F62D0D2BE4C1DBAE694A23D32D6CAD24A3840",
+        "ClaudeSwitch.Sessions.ps1": "7ABAB6EBF004DB4B093A3E80FF3D37FA67892DD787947F7CEB518F784621C2BD",
         "ClaudeSwitch.Compagnon.ps1": "841CFB1D3ABC862D93059CCA5D592F55DFFCEE181B64AB3C400E3E0CB1E0AF27",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "F2D59F51B26640D19181A176BE59D5F62003C2D4ECEA0055D271295528C0D574",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Mise à jour plus fiable : un téléchargement coupé (PC sorti de veille, Wi-Fi qui change) est réessayé tout seul au lieu d'afficher « Téléchargement impossible »\n• Le journal note la vraie raison d'un téléchargement qui échoue",
-        "en": "• More reliable updates: an interrupted download (PC waking from sleep, Wi-Fi changing) is retried automatically instead of showing \"Download failed\"\n• The log records the real reason a download fails",
-        "es": "• Actualización más fiable: una descarga cortada (PC que sale de suspensión, Wi-Fi que cambia) se reintenta sola en vez de mostrar «Descarga imposible»\n• El registro anota la verdadera causa de una descarga fallida",
-        "de": "• Zuverlässigere Updates: Ein abgebrochener Download (PC aus dem Ruhezustand, WLAN-Wechsel) wird automatisch wiederholt, statt „Download nicht möglich“ anzuzeigen\n• Das Protokoll nennt den wahren Grund eines fehlgeschlagenen Downloads",
-        "pt": "• Atualização mais fiável: uma transferência interrompida (PC a sair da suspensão, Wi-Fi a mudar) é repetida sozinha em vez de mostrar «Transferência impossível»\n• O registo anota a verdadeira causa de uma transferência falhada",
-        "pt-BR": "• Atualização mais confiável: um download interrompido (PC saindo da suspensão, Wi-Fi mudando) é repetido sozinho em vez de mostrar \"Download impossível\"\n• O log anota o motivo real de um download que falha",
-        "it": "• Aggiornamento più affidabile: un download interrotto (PC che esce dalla sospensione, Wi-Fi che cambia) viene ritentato da solo invece di mostrare «Download impossibile»\n• Il registro annota il vero motivo di un download fallito",
-        "nl": "• Betrouwbaardere updates: een onderbroken download (pc uit slaapstand, wifi die wisselt) wordt vanzelf opnieuw geprobeerd in plaats van 'Downloaden mislukt' te tonen\n• Het logboek noteert de echte reden van een mislukte download"
+        "fr": "• Le bilan de santé ne compte plus les erreurs d'avant la dernière mise à jour : elles venaient d'une ancienne version",
+        "en": "• The health check no longer counts errors from before the last update: they came from an older version",
+        "es": "• El chequeo de estado ya no cuenta los errores anteriores a la última actualización: venían de una versión antigua",
+        "de": "• Die Zustandsprüfung zählt keine Fehler mehr von vor dem letzten Update: Sie stammten aus einer älteren Version",
+        "pt": "• A verificação de estado já não conta os erros de antes da última atualização: vinham de uma versão antiga",
+        "pt-BR": "• A verificação de saúde não conta mais os erros de antes da última atualização: eles vinham de uma versão antiga",
+        "it": "• Il controllo dello stato non conta più gli errori precedenti all'ultimo aggiornamento: venivano da una versione vecchia",
+        "nl": "• De statuscontrole telt geen fouten meer van vóór de laatste update: die kwamen van een oudere versie"
     },
     "history": [
+        {
+            "version": "1.41.3",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[better] Le bilan de santé ne compte plus les erreurs d'avant la dernière mise à jour : elles venaient d'une ancienne version",
+                "en": "[better] The health check no longer counts errors from before the last update: they came from an older version",
+                "es": "[better] El chequeo de estado ya no cuenta los errores anteriores a la última actualización: venían de una versión antigua",
+                "de": "[better] Die Zustandsprüfung zählt keine Fehler mehr von vor dem letzten Update: Sie stammten aus einer älteren Version",
+                "pt": "[better] A verificação de estado já não conta os erros de antes da última atualização: vinham de uma versão antiga",
+                "pt-BR": "[better] A verificação de saúde não conta mais os erros de antes da última atualização: eles vinham de uma versão antiga",
+                "it": "[better] Il controllo dello stato non conta più gli errori precedenti all'ultimo aggiornamento: venivano da una versione vecchia",
+                "nl": "[better] De statuscontrole telt geen fouten meer van vóór de laatste update: die kwamen van een oudere versie"
+            }
+        },
         {
             "version": "1.41.2",
             "date": "2026-12-05",
