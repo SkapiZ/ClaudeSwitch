@@ -1,5 +1,5 @@
 {
-    "version": "1.26.0",
+    "version": "1.26.1",
     "importance": "normal",
     "notes": "• Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
     "sha256": {
@@ -43,7 +43,7 @@
     },
     "history": [
         {
-            "version": "1.26.0",
+            "version": "1.26.1",
             "date": "2026-12-05",
             "importance": "normal",
             "notes": {
