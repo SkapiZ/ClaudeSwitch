@@ -2685,8 +2685,17 @@ function New-Card($acc) {
         $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag)
         $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
     })
+    # Reprendre une conversation Claude Code de ce compte (liste avec leurs titres)
+    $res = New-Object Windows.Controls.Button
+    $res.Style = $Window.FindResource('IconBtn'); $res.Content = [string][char]0xE81C; $res.Margin = '6,0,0,0'
+    $res.ToolTip = T 'card.resume'; $res.Tag = $acc.id
+    $res.Add_Click({ param($s, $e)
+        $e.Handled = $true
+        $s.ContextMenu = New-ResumeMenu (Get-Acc $s.Tag)
+        $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
+    })
     $btns = New-Object Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.VerticalAlignment = 'Center'
-    [void]$btns.Children.Add($term); [void]$btns.Children.Add($more)
+    [void]$btns.Children.Add($res); [void]$btns.Children.Add($term); [void]$btns.Children.Add($more)
     [Windows.Controls.Grid]::SetColumn($btns, 3); [void]$g.Children.Add($btns)
 
     $card.Child = $g
@@ -2780,6 +2789,35 @@ function Open-AccountTerminal([string]$id, [string]$dir) {
         Add-TerminalDir $acc $dir
         Save-State
     } catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+}
+# Menu du bouton Reprendre : conversations recentes du compte (titre, dossier, il y a...)
+function New-ResumeMenu($acc) {
+    $menu = New-Object Windows.Controls.ContextMenu
+    $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    $list = @(); try { $list = @(Get-AccountConversations $acc) } catch { Write-Log "Conversations : $_" }
+    if (-not $list.Count) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = T 'resume.none'; $mi.IsEnabled = $false
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi)
+        return $menu
+    }
+    foreach ($cv in $list) {
+        $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 360
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $cv.Title; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+        $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd }); if (-not $leaf) { $leaf = $cv.Cwd }
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)); $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
+        $t2.ToolTip = $cv.Cwd
+        [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $sp; $mi.Tag = $cv
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Add_Click({ param($s, $e)
+            $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
+            try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
+            catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+        })
+        [void]$menu.Items.Add($mi)
+    }
+    $menu.Tag = $acc.id
+    return $menu
 }
 # Menu du bouton terminal d'une carte : derniers dossiers, puis "Autre dossier..."
 function New-TerminalMenu($acc) {

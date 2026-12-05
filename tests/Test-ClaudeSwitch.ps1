@@ -703,6 +703,24 @@ try {
     Check 'remise a zero : secondes, millisecondes ou date ISO' ((ConvertFrom-ResetTime 1738425600).Year -eq 2025 -and (ConvertFrom-ResetTime 1738425600000).Year -eq 2025 -and (ConvertFrom-ResetTime '2025-02-01T16:00:00Z').Year -eq 2025 -and $null -eq (ConvertFrom-ResetTime ''))
     Set-Content (Join-Path $tsAcc.codeDir 'settings.json') '{ "statusLine": { "type": "command", "command": "moi" } }'
     Check 'ligne d''etat de l''utilisateur jamais remplacee' (-not (@(Get-TerminalArgs $tsAcc) -contains '--settings'))
+    # Bouton Reprendre : conversations du compte avec leur titre (nom donne > titre auto > dernier message)
+    $cvP = Join-Path $tsAcc.codeDir 'projects\C--proj'; New-Item -ItemType Directory -Force -Path $cvP | Out-Null
+    $cvW = Join-Path $tmp 'proj'; New-Item -ItemType Directory -Force -Path $cvW | Out-Null
+    $cwJ = ($cvW | ConvertTo-Json)
+    $u1 = '11111111-1111-1111-1111-111111111111'; $u2 = '22222222-2222-2222-2222-222222222222'; $u3 = '33333333-3333-3333-3333-333333333333'; $u4 = '44444444-4444-4444-4444-444444444444'
+    $wl = { param($id, [string[]]$lines) [IO.File]::WriteAllText((Join-Path $cvP "$id.jsonl"), ($lines -join "`n") + "`n", (New-Object Text.UTF8Encoding($false))) }
+    & $wl $u1 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"ai-title","aiTitle":"Titre auto"}', '{"type":"custom-title","customTitle":"Mon \"projet\" é"}', '{"type":"ai-title","aiTitle":"Plus recent mais auto"}')
+    & $wl $u2 @("{`"type`":`"user`",`"cwd`":$cwJ}", '{"type":"last-prompt","lastPrompt":"corrige   le\nbug"}')
+    & $wl $u3 @('{"type":"user","cwd":"C:\\nexiste\\pas"}', '{"type":"ai-title","aiTitle":"Dossier disparu"}')
+    & $wl $u4 @("{`"type`":`"user`",`"cwd`":$cwJ}")
+    & $wl 'pas-une-conversation' @("{`"cwd`":$cwJ,`"aiTitle`":`"x`"}")
+    (Get-Item (Join-Path $cvP "$u1.jsonl")).LastWriteTime = (Get-Date).AddHours(-2)
+    $cvs = @(Get-AccountConversations $tsAcc)
+    Check 'reprendre : titre donne prioritaire, guillemets et accents lus' ($cvs.Count -eq 2 -and $cvs[1].Id -eq $u1 -and $cvs[1].Title -eq 'Mon "projet" é' -and $cvs[1].Cwd -eq $cvW)
+    Check 'reprendre : sinon dernier message, plus recente d''abord' ($cvs[0].Id -eq $u2 -and $cvs[0].Title -eq 'corrige le bug')
+    Check 'reprendre : dossier disparu, conversation vide ou fichier etranger ignores' (-not ($cvs.Id -contains $u3) -and -not ($cvs.Id -contains $u4))
+    Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
+    Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)
     $ta = [pscustomobject]@{ id = 'z' }
     foreach ($dd in 'C:\1', 'C:\2', 'C:\3', 'C:\4', 'C:\5', 'C:\6', 'C:\3') { Add-TerminalDir $ta $dd }
     Check 'terminal : 5 derniers dossiers, le plus recent d''abord, sans doublon' ((@($ta.termDirs) -join ',') -eq 'C:\3,C:\6,C:\5,C:\4,C:\2')

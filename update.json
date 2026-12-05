@@ -1,13 +1,13 @@
 {
-    "version": "1.25.1",
+    "version": "1.26.0",
     "importance": "normal",
-    "notes": "• Ouvrir un terminal remarche : le bouton « Ouvrir » de la fenêtre du nom de conversation ne faisait plus rien\n• Changer de compte depuis le compagnon ou l'icône : plus de notification Windows en double quand le compagnon l'annonce déjà",
+    "notes": "• Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
     "sha256": {
-        "ClaudeSwitch.ps1": "5D510C8FF0C1AEEADE4530EDD8BD0B99862E56CE5E4B155CDF595B6562B87B19",
-        "ClaudeSwitch.Sessions.ps1": "F9610045A19BA5B21E9A573B36C1334CA40C36C3CAC1672C7EEA13F158B41A06",
+        "ClaudeSwitch.ps1": "56F9B8D79B062D20EEB39307F7DA43E703E97FD04025F3DF4D26C050E9CDABD6",
+        "ClaudeSwitch.Sessions.ps1": "00E4042EA753A85D818F3EBEACB82A1A9412A42EEF6E1340072118DB1B4017CC",
         "ClaudeSwitch.Compagnon.ps1": "1063FA9AA12BDEEEA1A9814406819D158FF883CCD00DEDDDB2F75EFF3ADDBB1D",
         "ClaudeSwitch.xaml": "7CC8E4C01AE5C5BEE6689989032E60093DA628461B024E3043A8E9D2188E2D66",
-        "ClaudeSwitch.lang.json": "1FFD3F2618F1D5F59ACC03E9B9EA37C947FED159309831B32849E2C6ECB62310",
+        "ClaudeSwitch.lang.json": "9C8966E15343677AAE5A5C805F0580E547063D2AE85A09C51632421FB61034F1",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
@@ -32,16 +32,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Ouvrir un terminal remarche : le bouton « Ouvrir » de la fenêtre du nom de conversation ne faisait plus rien\n• Changer de compte depuis le compagnon ou l'icône : plus de notification Windows en double quand le compagnon l'annonce déjà",
-        "en": "• Opening a terminal works again: the \"Open\" button of the conversation name window did nothing\n• Switching account from the companion or the tray icon: no more duplicate Windows notification when the companion already says it",
-        "es": "• Abrir un terminal vuelve a funcionar: el botón «Abrir» de la ventana del nombre de la conversación no hacía nada\n• Cambiar de cuenta desde el compañero o el icono: sin notificación de Windows repetida cuando el compañero ya lo anuncia",
-        "de": "• Terminal öffnen klappt wieder: Der Knopf „Öffnen“ im Fenster für den Gesprächsnamen tat nichts\n• Kontowechsel über den Begleiter oder das Symbol: keine doppelte Windows-Benachrichtigung mehr, wenn der Begleiter es schon sagt",
-        "pt": "• Abrir um terminal volta a funcionar: o botão «Abrir» da janela do nome da conversa não fazia nada\n• Mudar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já o anuncia",
-        "pt-BR": "• Abrir um terminal voltou a funcionar: o botão \"Abrir\" da janela do nome da conversa não fazia nada\n• Trocar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já avisa",
-        "it": "• Aprire un terminale funziona di nuovo: il pulsante «Apri» della finestra del nome della conversazione non faceva nulla\n• Cambio account dal compagno o dall'icona: niente più notifica di Windows doppia quando il compagno lo annuncia già",
-        "nl": "• Een terminal openen werkt weer: de knop ‘Openen’ in het venster voor de gespreksnaam deed niets\n• Van account wisselen via de metgezel of het pictogram: geen dubbele Windows-melding meer als de metgezel het al zegt"
+        "fr": "• Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
+        "en": "• Resume button on each account: a list of its Claude Code conversations with their title, folder and when you last worked on them; one click reopens it in a terminal, right where you left off",
+        "es": "• Botón Retomar en cada cuenta: la lista de sus conversaciones de Claude Code con su título, su carpeta y cuándo trabajaste en ellas; un clic la reabre en una terminal, donde la dejaste",
+        "de": "• Knopf Fortsetzen bei jedem Konto: die Liste seiner Claude-Code-Gespräche mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; ein Klick öffnet es im Terminal genau dort, wo du aufgehört hast",
+        "pt": "• Botão Retomar em cada conta: a lista das conversas do Claude Code com o título, a pasta e quando trabalhaste nelas; um clique reabre-a num terminal, onde a deixaste",
+        "pt-BR": "• Botão Retomar em cada conta: a lista das conversas do Claude Code com título, pasta e quando você trabalhou nelas; um clique reabre no terminal, de onde você parou",
+        "it": "• Pulsante Riprendi su ogni account: l'elenco delle sue conversazioni di Claude Code con titolo, cartella e quando ci hai lavorato; un clic la riapre in un terminale, dove l'avevi lasciata",
+        "nl": "• Knop Hervatten bij elk account: de lijst van zijn Claude Code-gesprekken met titel, map en wanneer je eraan werkte; één klik opent het in een terminal, precies waar je was gebleven"
     },
     "history": [
+        {
+            "version": "1.26.0",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
+                "en": "[new] Resume button on each account: a list of its Claude Code conversations with their title, folder and when you last worked on them; one click reopens it in a terminal, right where you left off",
+                "es": "[new] Botón Retomar en cada cuenta: la lista de sus conversaciones de Claude Code con su título, su carpeta y cuándo trabajaste en ellas; un clic la reabre en una terminal, donde la dejaste",
+                "de": "[new] Knopf Fortsetzen bei jedem Konto: die Liste seiner Claude-Code-Gespräche mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; ein Klick öffnet es im Terminal genau dort, wo du aufgehört hast",
+                "pt": "[new] Botão Retomar em cada conta: a lista das conversas do Claude Code com o título, a pasta e quando trabalhaste nelas; um clique reabre-a num terminal, onde a deixaste",
+                "pt-BR": "[new] Botão Retomar em cada conta: a lista das conversas do Claude Code com título, pasta e quando você trabalhou nelas; um clique reabre no terminal, de onde você parou",
+                "it": "[new] Pulsante Riprendi su ogni account: l'elenco delle sue conversazioni di Claude Code con titolo, cartella e quando ci hai lavorato; un clic la riapre in un terminale, dove l'avevi lasciata",
+                "nl": "[new] Knop Hervatten bij elk account: de lijst van zijn Claude Code-gesprekken met titel, map en wanneer je eraan werkte; één klik opent het in een terminal, precies waar je was gebleven"
+            }
+        },
         {
             "version": "1.25.1",
             "date": "2026-12-05",

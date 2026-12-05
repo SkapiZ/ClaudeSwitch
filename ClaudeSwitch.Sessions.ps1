@@ -770,15 +770,68 @@ function Start-TerminalLook($acc, [string]$title, [string]$title2, [string]$rela
     $args2 = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $(& $q $f) -Title $(& $q $title) -Title2 $(& $q $title2) -Ico $(& $q $ico) -AppId $(& $q "ClaudeSwitch.Terminal.$($acc.id)") -Name $(& $q $title) -Relaunch $(& $q $relaunch)"
     Start-Process $PsExe -ArgumentList $args2 -WindowStyle Hidden
 }
-function Start-AccountTerminal($acc, [string]$dir, [string]$name = '') {
+# Conversations Claude Code d'un compte, les plus recentes d'abord : <dossier Claude Code>\projects\
+# <dossier>\<id>.jsonl. Titre = nom donne (custom-title), sinon titre automatique (ai-title), sinon dernier
+# message. Seuls le debut (dossier de travail) et la fin (titres, souvent repetes) des fichiers sont lus :
+# certains font des dizaines de Mo.
+function Read-FileSlice([string]$f, [bool]$tail, [int]$bytes = 262144) {
+    $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite, Delete')
+    try {
+        $n = [int][Math]::Min([long]$bytes, $fs.Length)
+        if ($tail) { [void]$fs.Seek(-$n, 'End') }
+        $buf = New-Object byte[] $n; $got = 0
+        while ($got -lt $n) { $r = $fs.Read($buf, $got, $n - $got); if ($r -le 0) { break }; $got += $r }
+        return [Text.Encoding]::UTF8.GetString($buf, 0, $got)
+    } finally { $fs.Dispose() }
+}
+function Get-JsonStringField([string]$text, [string]$field, [bool]$last = $true) {
+    $ms = [regex]::Matches($text, '"' + $field + '":"((?:[^"\\]|\\.)*)"')
+    if (-not $ms.Count) { return '' }
+    $m = $(if ($last) { $ms[$ms.Count - 1] } else { $ms[0] })
+    try { return [string]('"' + $m.Groups[1].Value + '"' | ConvertFrom-Json) } catch { return '' }
+}
+function Get-AccountConversations($acc, [int]$max = 12) {
+    $pd = Join-Path (Get-CodeDir $acc) 'projects'
+    if (-not (Test-Path -LiteralPath $pd)) { return @() }
+    $files = @(Get-ChildItem -LiteralPath $pd -Directory -ErrorAction SilentlyContinue | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.jsonl' -File -ErrorAction SilentlyContinue } | Sort-Object LastWriteTime -Descending)
+    $out = @()
+    foreach ($f in $files) {
+        if ($out.Count -ge $max) { break }
+        if ($f.BaseName -notmatch '^[0-9a-fA-F-]{36}$') { continue }
+        try {
+            $head = Read-FileSlice $f.FullName $false 65536
+            $cwd = Get-JsonStringField $head 'cwd' $false
+            if (-not $cwd -or -not (Test-Path -LiteralPath $cwd)) { continue }
+            $tail = $(if ($f.Length -gt 65536) { Read-FileSlice $f.FullName $true } else { $head })
+            $title = ''
+            foreach ($k in 'customTitle', 'aiTitle', 'lastPrompt') {
+                $title = Get-JsonStringField $tail $k
+                if (-not $title -and $tail -ne $head) { $title = Get-JsonStringField $head $k }
+                if ($title) { break }
+            }
+            if (-not $title) { continue }   # conversation vide
+            $title = ($title -replace '\s+', ' ').Trim()
+            if ($title.Length -gt 70) { $title = $title.Substring(0, 69) + [char]0x2026 }
+            $out += [pscustomobject]@{ Id = $f.BaseName; Title = $title; Cwd = $cwd; At = $f.LastWriteTime }
+        } catch { Write-Log "Conversation $($f.Name) illisible : $_" }
+    }
+    return $out
+}
+function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$resume = '') {
     $cli = Find-ClaudeCli
     if (-not $cli) { throw (T 'term.nocli') }
     if (-not (Test-Path -LiteralPath $dir)) { throw (T 'term.nodir' $dir) }
     if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
     $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
     $launcher = Join-Path $tdir "$($acc.id).ps1"
-    if (-not $name) { $name = Get-TerminalName $acc $dir }
-    $cliArgs = @(Get-TerminalArgs $acc) + @('--name', $name)
+    # Reprise d'une conversation : elle garde son nom ; sinon nouvelle conversation nommee
+    if ($resume) {
+        if ($resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }
+        $cliArgs = @(Get-TerminalArgs $acc) + @('--resume', $resume)
+    } else {
+        if (-not $name) { $name = Get-TerminalName $acc $dir }
+        $cliArgs = @(Get-TerminalArgs $acc) + @('--name', $name)
+    }
     [IO.File]::WriteAllText($launcher, (New-TerminalScript $acc $dir $cli $cliArgs),(New-Object Text.UTF8Encoding($true)))
     $psArgs = "-NoExit -NoLogo -ExecutionPolicy Bypass -File `"$launcher`""
     $wt = Get-Command wt.exe -ErrorAction SilentlyContinue
@@ -797,7 +850,7 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '') {
         $relaunch = "`"$PsExe`" $psArgs"
     }
     try { Start-TerminalLook $acc $title ('Claude Code · ' + $acc.name) $relaunch } catch { Write-Log "Icone du terminal : $_" }
-    Write-Log "Terminal Claude Code : $($acc.name) dans $dir"
+    Write-Log "Terminal Claude Code : $($acc.name) dans $dir$(if ($resume) { " (reprise $resume)" })"
 }
 # Derniers dossiers ouverts dans un terminal pour ce compte (le plus recent d'abord, 5 au plus)
 function Add-TerminalDir($acc, [string]$dir) {
