@@ -1147,9 +1147,9 @@ try {
         & $psx -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dlApp 'Install.ps1') -Quiet -Dir (Join-Path $sb 'Apps')
         $reg = [string](Get-ItemProperty 'HKCU:\Software\ClaudeSwitchTest\Uninstall' -ErrorAction SilentlyContinue).InstallLocation
         $lnks = @(Get-ChildItem (Join-Path $sb 'Bureau'), (Join-Path $sb 'Menu') -Filter '*.lnk' | ForEach-Object Name)
-        Check 'reinstallation ailleurs : nouvelle copie, retenue dans les applis' ((Test-Path (Join-Path $newApp 'ClaudeSwitch.Duo.ps1')) -and $reg -eq $newApp) $reg
+        Check 'reinstallation ailleurs : nouvelle copie, retenue dans les applis' ((Test-Path (Join-Path $newApp 'ClaudeSwitch.Duo.ps1')) -and $reg -eq [IO.Path]::GetFullPath($newApp)) $reg
         Check 'reinstallation : ancienne copie retiree, dossier compris' (-not (Test-Path $oldApp))
-        Check 'reinstallation : ancien raccourci (meme renomme) remplace par les nouveaux' ($lnks -notcontains 'Mon Claude Switch.lnk' -and $lnks.Count -eq 3 -and ($wsh.CreateShortcut((Join-Path $sb 'Bureau\Claude Switch.lnk')).Arguments -like "*$newApp\ClaudeSwitch.ps1*")) ($lnks -join ', ')
+        Check 'reinstallation : ancien raccourci (meme renomme) remplace par les nouveaux' ($lnks -notcontains 'Mon Claude Switch.lnk' -and $lnks.Count -eq 3 -and ($wsh.CreateShortcut((Join-Path $sb 'Bureau\Claude Switch.lnk')).Arguments -like "*$([IO.Path]::GetFullPath($newApp))\ClaudeSwitch.ps1*")) ($lnks -join ', ')
         Check 'reinstallation : comptes et reglages gardes' (Test-Path (Join-Path $sb 'data\state.json'))
         for ($i = 0; $i -lt 40 -and (Test-Path $dlApp); $i++) { Start-Sleep -Milliseconds 250 }
         Check 'reinstallation : dossier telecharge retire' (-not (Test-Path $dlApp))
