@@ -1,12 +1,12 @@
 {
-    "version": "1.40.1",
+    "version": "1.40.2",
     "importance": "normal",
-    "notes": "• Le compagnon ne disparaît plus quand on le glisse : l'effet d'aimant faisait planter l'icône de la zone de notification (depuis la 1.34)\n• Une erreur imprévue est notée dans le journal, avec l'endroit où elle s'est produite, au lieu de fermer l'app",
+    "notes": "• Les petites bulles de réflexion partent toujours de la tête du compagnon vers le nuage, où qu'il soit (en haut de l'écran, elles étaient cachées)\n• Le compagnon ne disparaît plus quand on le glisse : l'effet d'aimant faisait planter l'icône de la zone de notification (depuis la 1.34)\n• Une erreur imprévue est notée dans le journal, avec l'endroit où elle s'est produite, au lieu de fermer l'app",
     "sha256": {
         "ClaudeSwitch.ps1": "853A19B47B41D4040B06F5DA55DF90248538F42939F757DC8D044202368D5EC7",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "EC89356A8C732CFE255898BB7FB3885D343AACF389480E5559E2FA5E983EFC36",
-        "ClaudeSwitch.Compagnon.ps1": "1F06F8AB05F9EF3A1E26384573782A24F9A936DE55B5534DEF5FADEC81BC54C1",
+        "ClaudeSwitch.Compagnon.ps1": "FAB3915B23CF019D8427DF474C65FAE77772DFAA2C3CFB35E294B00CCC7622B8",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "0CF2DADE5B95417B219E0518BEBBD84986B73A63853B9D81C8ED6B5784EF23CB",
         "ClaudeSwitch.xaml": "C0733882EA9165A3403280AF69CE96D82716DCC34507C5EA5AB84CE5C6B9B596",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Le compagnon ne disparaît plus quand on le glisse : l'effet d'aimant faisait planter l'icône de la zone de notification (depuis la 1.34)\n• Une erreur imprévue est notée dans le journal, avec l'endroit où elle s'est produite, au lieu de fermer l'app",
-        "en": "• The companion no longer disappears when dragged: the magnet effect crashed the notification area icon (since 1.34)\n• An unexpected error is written to the log, with where it happened, instead of closing the app",
-        "es": "• El compañero ya no desaparece al arrastrarlo: el efecto imán bloqueaba el icono del área de notificación (desde la 1.34)\n• Un error imprevisto se anota en el registro, con el lugar donde ocurrió, en vez de cerrar la app",
-        "de": "• Der Begleiter verschwindet beim Ziehen nicht mehr: Der Magnet-Effekt brachte das Symbol im Infobereich zum Absturz (seit 1.34)\n• Ein unerwarteter Fehler wird mit seiner Stelle ins Protokoll geschrieben, statt die App zu schließen",
-        "pt": "• O companheiro já não desaparece ao arrastá-lo: o efeito íman fazia falhar o ícone da área de notificação (desde a 1.34)\n• Um erro inesperado é anotado no registo, com o sítio onde ocorreu, em vez de fechar a app",
-        "pt-BR": "• O companheiro não some mais ao ser arrastado: o efeito ímã travava o ícone da área de notificação (desde a 1.34)\n• Um erro inesperado é anotado no log, com o lugar onde ocorreu, em vez de fechar o app",
-        "it": "• Il compagno non sparisce più quando lo trascini: l'effetto calamita mandava in crash l'icona dell'area di notifica (dalla 1.34)\n• Un errore imprevisto viene annotato nel registro, con il punto in cui è avvenuto, invece di chiudere l'app",
-        "nl": "• De metgezel verdwijnt niet meer bij het slepen: het magneeteffect liet het pictogram in het systeemvak crashen (sinds 1.34)\n• Een onverwachte fout komt met de plek waar hij gebeurde in het logboek, in plaats van de app te sluiten"
+        "fr": "• Les petites bulles de réflexion partent toujours de la tête du compagnon vers le nuage, où qu'il soit (en haut de l'écran, elles étaient cachées)\n• Le compagnon ne disparaît plus quand on le glisse : l'effet d'aimant faisait planter l'icône de la zone de notification (depuis la 1.34)\n• Une erreur imprévue est notée dans le journal, avec l'endroit où elle s'est produite, au lieu de fermer l'app",
+        "en": "• The small thought bubbles always go from the companion's head to the cloud, wherever it is (at the top of the screen they were hidden)\n• The companion no longer disappears when dragged: the magnet effect crashed the notification area icon (since 1.34)\n• An unexpected error is written to the log, with where it happened, instead of closing the app",
+        "es": "• Las burbujas de pensamiento van siempre de la cabeza del compañero a la nube, esté donde esté (arriba de la pantalla quedaban ocultas)\n• El compañero ya no desaparece al arrastrarlo: el efecto imán bloqueaba el icono del área de notificación (desde la 1.34)\n• Un error imprevisto se anota en el registro, con el lugar donde ocurrió, en vez de cerrar la app",
+        "de": "• Die kleinen Denkblasen gehen immer vom Kopf des Begleiters zur Wolke, wo sie auch ist (oben am Bildschirm waren sie verdeckt)\n• Der Begleiter verschwindet beim Ziehen nicht mehr: Der Magnet-Effekt brachte das Symbol im Infobereich zum Absturz (seit 1.34)\n• Ein unerwarteter Fehler wird mit seiner Stelle ins Protokoll geschrieben, statt die App zu schließen",
+        "pt": "• As pequenas bolhas de pensamento vão sempre da cabeça do companheiro até à nuvem, esteja onde estiver (no topo do ecrã ficavam escondidas)\n• O companheiro já não desaparece ao arrastá-lo: o efeito íman fazia falhar o ícone da área de notificação (desde a 1.34)\n• Um erro inesperado é anotado no registo, com o sítio onde ocorreu, em vez de fechar a app",
+        "pt-BR": "• As bolhinhas de pensamento sempre vão da cabeça do companheiro até a nuvem, onde quer que esteja (no topo da tela ficavam escondidas)\n• O companheiro não some mais ao ser arrastado: o efeito ímã travava o ícone da área de notificação (desde a 1.34)\n• Um erro inesperado é anotado no log, com o lugar onde ocorreu, em vez de fechar o app",
+        "it": "• Le bollicine di pensiero vanno sempre dalla testa del compagno alla nuvola, ovunque sia (in cima allo schermo erano nascoste)\n• Il compagno non sparisce più quando lo trascini: l'effetto calamita mandava in crash l'icona dell'area di notifica (dalla 1.34)\n• Un errore imprevisto viene annotato nel registro, con il punto in cui è avvenuto, invece di chiudere l'app",
+        "nl": "• De kleine denkbelletjes gaan altijd van het hoofd van de metgezel naar de wolk, waar die ook is (bovenaan het scherm waren ze verborgen)\n• De metgezel verdwijnt niet meer bij het slepen: het magneeteffect liet het pictogram in het systeemvak crashen (sinds 1.34)\n• Een onverwachte fout komt met de plek waar hij gebeurde in het logboek, in plaats van de app te sluiten"
     },
     "history": [
+        {
+            "version": "1.40.2",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Les petites bulles de réflexion partent toujours de la tête du compagnon vers le nuage, où qu'il soit (en haut de l'écran, elles étaient cachées)\n[fix] Le compagnon ne disparaît plus quand on le glisse : l'effet d'aimant faisait planter l'icône de la zone de notification (depuis la 1.34)\n[better] Une erreur imprévue est notée dans le journal, avec l'endroit où elle s'est produite, au lieu de fermer l'app",
+                "en": "[fix] The small thought bubbles always go from the companion's head to the cloud, wherever it is (at the top of the screen they were hidden)\n[fix] The companion no longer disappears when dragged: the magnet effect crashed the notification area icon (since 1.34)\n[better] An unexpected error is written to the log, with where it happened, instead of closing the app",
+                "es": "[fix] Las burbujas de pensamiento van siempre de la cabeza del compañero a la nube, esté donde esté (arriba de la pantalla quedaban ocultas)\n[fix] El compañero ya no desaparece al arrastrarlo: el efecto imán bloqueaba el icono del área de notificación (desde la 1.34)\n[better] Un error imprevisto se anota en el registro, con el lugar donde ocurrió, en vez de cerrar la app",
+                "de": "[fix] Die kleinen Denkblasen gehen immer vom Kopf des Begleiters zur Wolke, wo sie auch ist (oben am Bildschirm waren sie verdeckt)\n[fix] Der Begleiter verschwindet beim Ziehen nicht mehr: Der Magnet-Effekt brachte das Symbol im Infobereich zum Absturz (seit 1.34)\n[better] Ein unerwarteter Fehler wird mit seiner Stelle ins Protokoll geschrieben, statt die App zu schließen",
+                "pt": "[fix] As pequenas bolhas de pensamento vão sempre da cabeça do companheiro até à nuvem, esteja onde estiver (no topo do ecrã ficavam escondidas)\n[fix] O companheiro já não desaparece ao arrastá-lo: o efeito íman fazia falhar o ícone da área de notificação (desde a 1.34)\n[better] Um erro inesperado é anotado no registo, com o sítio onde ocorreu, em vez de fechar a app",
+                "pt-BR": "[fix] As bolhinhas de pensamento sempre vão da cabeça do companheiro até a nuvem, onde quer que esteja (no topo da tela ficavam escondidas)\n[fix] O companheiro não some mais ao ser arrastado: o efeito ímã travava o ícone da área de notificação (desde a 1.34)\n[better] Um erro inesperado é anotado no log, com o lugar onde ocorreu, em vez de fechar o app",
+                "it": "[fix] Le bollicine di pensiero vanno sempre dalla testa del compagno alla nuvola, ovunque sia (in cima allo schermo erano nascoste)\n[fix] Il compagno non sparisce più quando lo trascini: l'effetto calamita mandava in crash l'icona dell'area di notifica (dalla 1.34)\n[better] Un errore imprevisto viene annotato nel registro, con il punto in cui è avvenuto, invece di chiudere l'app",
+                "nl": "[fix] De kleine denkbelletjes gaan altijd van het hoofd van de metgezel naar de wolk, waar die ook is (bovenaan het scherm waren ze verborgen)\n[fix] De metgezel verdwijnt niet meer bij het slepen: het magneeteffect liet het pictogram in het systeemvak crashen (sinds 1.34)\n[better] Een onverwachte fout komt met de plek waar hij gebeurde in het logboek, in plaats van de app te sluiten"
+            }
+        },
         {
             "version": "1.40.1",
             "date": "2026-12-05",

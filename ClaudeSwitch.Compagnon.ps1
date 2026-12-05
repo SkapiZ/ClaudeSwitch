@@ -693,7 +693,8 @@ function Set-CompThinkPos($c) {
     # Range en haut de l'ecran : pas de place au-dessus. La bulle se met a cote, retournee : les petites
     # bulles partent de la tete et le nuage descend le long du corps
     $top = $c.DY -gt 0.5
-    if ($top) { $x = $c.BX + $side * 26 * $k; $y = $c.BY - 24 * $k }
+    # (assez loin de la tete pour que les petites bulles se voient entre les deux)
+    if ($top) { $x = $c.BX + $side * (31 * $k + 7); $y = $c.BY - 24 * $k }
     else { $x = $c.BX + $side * 12 * $k; $y = $c.BY - 30 * $k - 44 }
     if ($side -lt 0) { $x -= 56 }
     $c.Think.RenderTransform.ScaleX = $(if ($side -lt 0) { -1 } else { 1 })
@@ -703,6 +704,21 @@ function Set-CompThinkPos($c) {
     $c.ThinkText.RenderTransform.ScaleX = $c.Think.RenderTransform.ScaleX
     $c.ThinkText.RenderTransform.ScaleY = $c.Think.RenderTransform.ScaleY
     [Windows.Controls.Canvas]::SetLeft($c.Think, $x); [Windows.Controls.Canvas]::SetTop($c.Think, $y)
+    # Petites bulles : toujours de la tete vers le nuage (calculees, ou que soit le nuage). Le nuage peut
+    # etre retourne : passage du repere de la fenetre a celui du nuage (miroir autour de son origine)
+    $sx = $c.Think.RenderTransform.ScaleX; $sy = $c.Think.RenderTransform.ScaleY
+    $ox = $(if ($side -lt 0) { 28.0 } else { 0.0 }); $oy = $(if ($top) { 22.0 } else { 44.0 })
+    $toRoot = { param($lx, $ly) @(($x + $ox + ($lx - $ox) * $sx), ($y + $oy + ($ly - $oy) * $sy)) }
+    $toLocal = { param($rx, $ry) @(($ox + ($rx - $x - $ox) * $sx), ($oy + ($ry - $y - $oy) * $sy)) }
+    $a = & $toRoot 18 25                                  # bas du nuage, cote tete
+    $vx = $a[0] - $c.BX; $vy = $a[1] - $c.BY; $len = [Math]::Sqrt($vx * $vx + $vy * $vy)
+    if ($len -lt 1) { return }
+    $r = 31 * $k + 3                                      # bord de la tete, un peu au-dela
+    $hx = $c.BX + $vx / $len * $r; $hy = $c.BY + $vy / $len * $r
+    foreach ($b in @(@($c.TB1, 0.22, 5.0), @($c.TB2, 0.6, 8.0))) {
+        $p = & $toLocal ($hx + ($a[0] - $hx) * $b[1]) ($hy + ($a[1] - $hy) * $b[1])
+        [Windows.Controls.Canvas]::SetLeft($b[0], $p[0] - $b[2] / 2); [Windows.Controls.Canvas]::SetTop($b[0], $p[1] - $b[2] / 2)
+    }
 }
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
 # sueur (inquiet), contour qui s'illumine en tournant (travaille)
