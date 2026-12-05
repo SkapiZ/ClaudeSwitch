@@ -414,8 +414,12 @@ try {
     $pending = @{ pid = $dead.Id; appDir = $app; backup = $bak; changed = @('ClaudeSwitch.ps1'); added = @('Nouveau.ps1'); from = '1.0.0'; to = '2.0.0' }
     [IO.File]::WriteAllText((Join-Path $rb 'update-pending.json'), (ConvertTo-Json $pending))
     $rbScript = Join-Path $PSScriptRoot '..\Rollback.ps1'
+    # Signal "icone, ferme-toi" de la vraie app : un essai ne doit jamais l'envoyer (il fermait l'icone et le
+    # compagnon de l'utilisateur a chaque serie de tests)
+    $realQuit = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, 'Local\ClaudeSwitchTrayQuit')
     $p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$rbScript`" -Root `"$rb`" -NoRelaunch -TimeoutSec 20"
     $p.WaitForExit()
+    Check 'retour (essai) : ne ferme jamais l''icone de la vraie app' (-not $realQuit.WaitOne(0)); $realQuit.Dispose()
     Check 'ancienne version remise' ((Get-Content (Join-Path $app 'ClaudeSwitch.ps1') -Raw).Trim() -eq 'v1')
     Check 'fichier ajoute retire' (-not (Test-Path (Join-Path $app 'Nouveau.ps1')))
     Check 'version fautive notee' ((Get-Content (Join-Path $rb 'update-skip.txt') -Raw).Trim() -eq '2.0.0')

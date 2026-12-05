@@ -1430,7 +1430,7 @@ namespace ClaudeSwitchUi {
         $ev = $null
         if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) { $ev.Dispose(); $script:WindowSeen = $true; return }
         # La fenetre vient de se fermer : on laisse souffler le PC quelques secondes
-        if ($script:WindowSeen) { $script:WindowSeen = $false; $script:StandbyNext = [datetime]::Max((Get-Date).AddSeconds(8), $script:StandbyNext) }
+        if ($script:WindowSeen) { $script:WindowSeen = $false; $soon = (Get-Date).AddSeconds(8); if ($soon -gt $script:StandbyNext) { $script:StandbyNext = $soon } }
         if ((Get-Date) -lt $script:StandbyNext) { return }
         $script:StandbyNext = (Get-Date).AddSeconds(60)   # si elle n'arrive pas a demarrer : un essai par minute
         Start-AppProcess '-Standby'

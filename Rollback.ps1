@@ -34,10 +34,13 @@ while ($true) {
 }
 
 Write-Log "La version $($p.to) n'a pas demarre : retour a la version $($p.from)"
-# L'icone pres de l'horloge a peut-etre ete lancee avec le nouveau code
+# L'icone pres de l'horloge a peut-etre ete lancee avec le nouveau code. Seulement pour la vraie app :
+# un essai (tests, autre dossier de donnees) ne doit jamais fermer l'icone de l'utilisateur.
+$realRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'ClaudeSwitch')).TrimEnd('\')
+$isReal = [IO.Path]::GetFullPath($Root).TrimEnd('\') -eq $realRoot
 $ev = $null
-if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchTrayQuit', [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
-for ($i = 0; $i -lt 20; $i++) {
+if ($isReal -and [Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchTrayQuit', [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
+for ($i = 0; $i -lt 20 -and $isReal; $i++) {
     $m = $null
     if (-not [Threading.Mutex]::TryOpenExisting('Local\ClaudeSwitchTray', [ref]$m)) { break }
     $m.Dispose(); Start-Sleep -Milliseconds 250

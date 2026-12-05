@@ -1,9 +1,9 @@
 {
-    "version": "1.30.1",
+    "version": "1.30.2",
     "importance": "normal",
-    "notes": "• Le halo du compagnon n'est plus coupé net sur les bords (surtout en taille moyenne et grande)\n• Les touches 1 à 9 et les flèches pour choisir un compte marchent vraiment (elles croyaient qu'une touche Ctrl était toujours enfoncée)\n• La fenêtre préparée en avance apparaît encore un peu plus vite",
+    "notes": "• Le filet de sécurité des mises à jour ne ferme plus l'icône et le compagnon quand il est seulement essayé\n• La fenêtre préparée en avance se refait proprement après chaque fermeture",
     "sha256": {
-        "ClaudeSwitch.ps1": "32F0707B214D07510612FBB5C336579CA404CF3089B16A7A7EC7FB51AFD79853",
+        "ClaudeSwitch.ps1": "CCD7BB5A3F843BE4DC66AA32657BED16F3B5441C1F70AD03B35CEB921A0BEBD2",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "A3B20C00CA2D0762F49A4C6D47612665E7F0DE86504CF5F21049CF3B659A4CBA",
         "ClaudeSwitch.Compagnon.ps1": "963F8EEB99366F7DC2B1E450131C78294313CF052F40F440410BC1E03A9FC512",
@@ -12,7 +12,7 @@
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
-        "Rollback.ps1": "431348117A739FF852178808D9E8CDE01CAB36BF1B01EA8B45EBFD20D5029E87",
+        "Rollback.ps1": "B6D7BAA6AA6DD3BE38115A016E4AD52CE0E433A17954964B20E21BB1B4E4F470",
         "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
         "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
         "LISEZMOI.txt": "C657183F77E75FB225BA32C268A79904CCDBDA4DCF287A05BA2104E5933B11E3"
@@ -34,16 +34,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Le halo du compagnon n'est plus coupé net sur les bords (surtout en taille moyenne et grande)\n• Les touches 1 à 9 et les flèches pour choisir un compte marchent vraiment (elles croyaient qu'une touche Ctrl était toujours enfoncée)\n• La fenêtre préparée en avance apparaît encore un peu plus vite",
-        "en": "• The companion's glow is no longer cut off at the edges (especially in medium and large size)\n• Keys 1 to 9 and the arrows for picking an account really work now (they thought a Ctrl key was always held down)\n• The window prepared in advance shows up a little faster still",
-        "es": "• El halo del compañero ya no se corta en los bordes (sobre todo en tamaño mediano y grande)\n• Las teclas 1 a 9 y las flechas para elegir una cuenta funcionan de verdad (creían que una tecla Ctrl estaba siempre pulsada)\n• La ventana preparada de antemano aparece aún un poco más rápido",
-        "de": "• Der Schein des Begleiters wird an den Rändern nicht mehr abgeschnitten (vor allem in mittlerer und großer Größe)\n• Die Tasten 1 bis 9 und die Pfeile zur Kontowahl funktionieren jetzt wirklich (sie dachten, eine Strg-Taste sei immer gedrückt)\n• Das vorab bereite Fenster erscheint noch etwas schneller",
-        "pt": "• O halo do companheiro já não é cortado nas bordas (sobretudo em tamanho médio e grande)\n• As teclas 1 a 9 e as setas para escolher uma conta funcionam mesmo (achavam que uma tecla Ctrl estava sempre premida)\n• A janela preparada antecipadamente aparece ainda um pouco mais depressa",
-        "pt-BR": "• O halo do companheiro não é mais cortado nas bordas (principalmente nos tamanhos médio e grande)\n• As teclas 1 a 9 e as setas para escolher uma conta funcionam de verdade (achavam que uma tecla Ctrl estava sempre pressionada)\n• A janela preparada com antecedência aparece ainda um pouco mais rápido",
-        "it": "• L'alone del compagno non viene più tagliato sui bordi (soprattutto nelle taglie media e grande)\n• I tasti da 1 a 9 e le frecce per scegliere un account funzionano davvero (credevano che un tasto Ctrl fosse sempre premuto)\n• La finestra pronta in anticipo compare ancora un po' più in fretta",
-        "nl": "• De gloed van de metgezel wordt niet meer afgesneden aan de randen (vooral bij middel en groot formaat)\n• De toetsen 1 tot 9 en de pijltjes om een account te kiezen werken nu echt (ze dachten dat er altijd een Ctrl-toets was ingedrukt)\n• Het vooraf klaargezette venster verschijnt nog iets sneller"
+        "fr": "• Le filet de sécurité des mises à jour ne ferme plus l'icône et le compagnon quand il est seulement essayé\n• La fenêtre préparée en avance se refait proprement après chaque fermeture",
+        "en": "• The update safety net no longer closes the tray icon and companion when it is only being tried out\n• The window prepared in advance is rebuilt properly after each close",
+        "es": "• La red de seguridad de las actualizaciones ya no cierra el icono ni el compañero cuando solo se está probando\n• La ventana preparada de antemano se rehace bien tras cada cierre",
+        "de": "• Das Sicherheitsnetz für Updates schließt Symbol und Begleiter nicht mehr, wenn es nur getestet wird\n• Das vorab bereite Fenster wird nach jedem Schließen sauber neu vorbereitet",
+        "pt": "• A rede de segurança das atualizações já não fecha o ícone e o companheiro quando está só a ser testada\n• A janela preparada antecipadamente é refeita corretamente depois de cada fecho",
+        "pt-BR": "• A rede de segurança das atualizações não fecha mais o ícone e o companheiro quando está só sendo testada\n• A janela preparada com antecedência é refeita corretamente depois de cada fechamento",
+        "it": "• La rete di sicurezza degli aggiornamenti non chiude più l'icona e il compagno quando viene solo provata\n• La finestra pronta in anticipo viene rifatta correttamente dopo ogni chiusura",
+        "nl": "• Het vangnet voor updates sluit het pictogram en de metgezel niet meer als het alleen wordt getest\n• Het vooraf klaargezette venster wordt na elke sluiting netjes opnieuw voorbereid"
     },
     "history": [
+        {
+            "version": "1.30.2",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Le filet de sécurité des mises à jour ne ferme plus l'icône et le compagnon quand il est seulement essayé\n[fix] La fenêtre préparée en avance se refait proprement après chaque fermeture",
+                "en": "[fix] The update safety net no longer closes the tray icon and companion when it is only being tried out\n[fix] The window prepared in advance is rebuilt properly after each close",
+                "es": "[fix] La red de seguridad de las actualizaciones ya no cierra el icono ni el compañero cuando solo se está probando\n[fix] La ventana preparada de antemano se rehace bien tras cada cierre",
+                "de": "[fix] Das Sicherheitsnetz für Updates schließt Symbol und Begleiter nicht mehr, wenn es nur getestet wird\n[fix] Das vorab bereite Fenster wird nach jedem Schließen sauber neu vorbereitet",
+                "pt": "[fix] A rede de segurança das atualizações já não fecha o ícone e o companheiro quando está só a ser testada\n[fix] A janela preparada antecipadamente é refeita corretamente depois de cada fecho",
+                "pt-BR": "[fix] A rede de segurança das atualizações não fecha mais o ícone e o companheiro quando está só sendo testada\n[fix] A janela preparada com antecedência é refeita corretamente depois de cada fechamento",
+                "it": "[fix] La rete di sicurezza degli aggiornamenti non chiude più l'icona e il compagno quando viene solo provata\n[fix] La finestra pronta in anticipo viene rifatta correttamente dopo ogni chiusura",
+                "nl": "[fix] Het vangnet voor updates sluit het pictogram en de metgezel niet meer als het alleen wordt getest\n[fix] Het vooraf klaargezette venster wordt na elke sluiting netjes opnieuw voorbereid"
+            }
+        },
         {
             "version": "1.30.1",
             "date": "2026-12-05",
