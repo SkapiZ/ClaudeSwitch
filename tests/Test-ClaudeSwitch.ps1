@@ -1094,7 +1094,7 @@ try {
         Check 'dossier d''installation accessible' ((Test-InstallTarget $dest) -eq '' -and (Test-Path $dest))
         Check 'dossier refuse : donnees de l''app, relatif, dans le telechargement' ((Test-InstallTarget (Join-Path $dataDir 'x')) -eq 'inst.err.data' -and (Test-InstallTarget 'Apps\x') -eq 'inst.err.write' -and (Test-InstallTarget (Join-Path $inner 'ClaudeSwitch')) -eq 'inst.err.src')
         $left = @(Get-DownloadLeftovers $inner $dest)
-        Check 'menage : dossier dezippe (et son double) + zip, rien d''autre' ($left.Count -eq 2 -and $left[0] -eq $outer -and $left[1] -eq (Join-Path $dl 'ClaudeSwitch-main.zip')) ($left -join ' | ')
+        Check 'menage : dossier dezippe (et son double) + zip, rien d''autre' ($left.Count -eq 2 -and $left[0] -eq (Get-FullPath $outer) -and $left[1] -eq (Get-FullPath (Join-Path $dl 'ClaudeSwitch-main.zip'))) ($left -join ' | ')
         Check 'menage : jamais Telechargements lui-meme' (@(Get-DownloadLeftovers $dl $dest).Count -eq 0)
         Check 'menage : rien si on installe dans le dossier telecharge' (@(Get-DownloadLeftovers $inner $inner).Count -eq 0)
         New-Item -ItemType Directory -Force -Path (Join-Path $inner '.git') | Out-Null
