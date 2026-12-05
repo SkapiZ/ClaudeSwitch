@@ -12,3 +12,19 @@ jobs:
       - name: Tests Claude Switch
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-ClaudeSwitch.ps1
+  # La fenetre en vrai (captures, clavier, recherche, fenetre preparee). Essai : ne bloque pas encore
+  # les mises a jour tant qu'on ne sait pas si les machines de GitHub affichent bien les fenetres.
+  fenetre:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fenetre Claude Switch
+        continue-on-error: true   # sur l'etape : le job reste vert (l'app attend que tous les jobs soient verts)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File outils\Test-Fenetre.ps1 -Out "$env:RUNNER_TEMP\captures"
+      - name: Captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: ${{ runner.temp }}/captures/*.png

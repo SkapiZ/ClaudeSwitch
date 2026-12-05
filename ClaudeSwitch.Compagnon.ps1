@@ -854,10 +854,15 @@ function Close-Companion {
     if ($c.Mag) { try { $c.Mag.Window.Close() } catch {} }
     $c.Window.Close(); $script:Comp = $null
 }
+# Rayon du halo autour du centre (tete 32 + halo 7 + flou 14, a l'echelle) et un peu de marge
+function Get-CompInset([double]$k) { if ($k -le 0) { $k = 1.0 }; [Math]::Max(46, [Math]::Ceiling(56 * $k) + 4) }
 function Set-CompDock([string]$dock, [double]$dx, [double]$dy) {
     $c = $script:Comp; $c.Dock = $dock; $c.DX = $dx; $c.DY = $dy
-    # Le compagnon se place dans sa fenetre du cote du bord : l'eventail et la fiche ont la place vers l'interieur
-    $c.BX = $CompW / 2 - $dx * ($CompW / 2 - 46); $c.BY = $CompH / 2 - $dy * ($CompH / 2 - 46)
+    # Le compagnon se place dans sa fenetre du cote du bord : l'eventail et la fiche ont la place vers l'interieur.
+    # Ecart au bord de la fenetre : assez pour tout son halo (flou compris), qui grandit avec la taille
+    # (46 fixes coupaient le halo net en taille moyenne et grande)
+    $in = Get-CompInset $c.SizeK
+    $c.BX = $CompW / 2 - $dx * ($CompW / 2 - $in); $c.BY = $CompH / 2 - $dy * ($CompH / 2 - $in)
     [Windows.Controls.Canvas]::SetLeft($c.Body, $c.BX - 32); [Windows.Controls.Canvas]::SetTop($c.Body, $c.BY - 32)
     Set-CompThinkPos $c
 }

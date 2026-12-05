@@ -465,6 +465,12 @@ try {
     Check 'compagnon : couleur du compte actif, pastille et humeur "reflechit" quand une session travaille' ($cmp.BaseColor -eq '#FF8CC8' -and $cmp.Shell.Stroke.Color -eq (Get-MixColor '#FF8CC8' '#1A1622' 0.5) -and $cmp.Dot.Visibility -eq 'Visible' -and $cmp.Mood -eq 'busy' -and $cmp.Spinner.Visibility -eq 'Visible')
     $lay = Get-CompFanLayout 6 -1e9 1e9
     $ys = @($lay.Points | ForEach-Object { [int]$_.Y }); $xs = @($lay.Points | ForEach-Object { $_.X })
+    # Halo (tete 32 + halo 7 + flou 14) entierement dans la fenetre, quel que soit le bord et la taille
+    $haloOk = $true
+    foreach ($k in 1.0, 1.25, 1.5) { $in = Get-CompInset $k; if ($in -lt 53 * $k) { $haloOk = $false } }
+    $cmp.SizeK = 1.5; Set-CompSide 'top'; $topBY = $cmp.BY; Set-CompSide 'left'; $leftBX = $cmp.BX; Set-CompSide 'right'
+    Check 'compagnon : halo jamais coupe par le bord de sa fenetre (grande taille)' ($haloOk -and $topBY -ge 53 * 1.5 -and $leftBX -ge 53 * 1.5 -and ($CompW - $cmp.BX) -ge 53 * 1.5)
+    $cmp.SizeK = Get-CompSizeK; Set-CompSide 'right'
     Check 'compagnon : eventail en arc, bulles distinctes, tournees vers l''interieur (range a droite)' ((@($ys | Sort-Object -Unique).Count -eq 6) -and -not @($xs | Where-Object { $_ -ge $cmp.BX }).Count -and (($ys -join ',') -eq ((@($ys | Sort-Object)) -join ',')))
     $lay = Get-CompFanLayout 6 ($cmp.Window.Top + $cmp.BY - 60) 1e9
     Check 'compagnon : pres du haut de l''ecran, l''arc descend pour rester visible' (-not @($lay.Points | Where-Object { $cmp.Window.Top + $_.Y -lt $cmp.Window.Top + $cmp.BY - 60 + 28 }).Count)

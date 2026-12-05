@@ -2787,7 +2787,13 @@ function Update-ConvSearchList($lb, $all, [string]$q) {
 function Show-ConversationSearch($acc) {
     if (-not $acc) { return }
     $Window.Cursor = [Windows.Input.Cursors]::Wait
-    $all = @(); try { $all = @(Get-AccountConversations $acc 60) } catch { Write-Log "Conversations : $_" } finally { $Window.Cursor = $null }
+    try { $d = New-ConversationSearchDialog $acc } finally { $Window.Cursor = $null }
+    if (-not $d.Window.ShowDialog()) { return }
+    $sel = $d.List.SelectedItem
+    if ($sel -is [Windows.Controls.StackPanel]) { Resume-Conversation $acc $sel.Tag }
+}
+function New-ConversationSearchDialog($acc) {
+    $all = @(); try { $all = @(Get-AccountConversations $acc 60) } catch { Write-Log "Conversations : $_" }
     $openIds = @{}
     try { foreach ($os in @(Get-CodeSessions (Get-CodeDir $acc))) { if ($os.SessionId) { $openIds[$os.SessionId] = $os.Where } } } catch {}
     foreach ($cv in $all) { $cv | Add-Member OpenWhere ([string]$openIds[$cv.Id]) -Force }
@@ -2807,9 +2813,7 @@ function Show-ConversationSearch($acc) {
         elseif ($e.Key -eq 'Up' -and $lb.SelectedIndex -gt 0) { $lb.SelectedIndex--; $lb.ScrollIntoView($lb.SelectedItem); $e.Handled = $true }
     })
     $lb.Add_MouseDoubleClick({ param($s) if ($s.SelectedItem -is [Windows.Controls.StackPanel]) { ([Windows.Window]::GetWindow($s)).DialogResult = $true } })
-    if (-not $w.ShowDialog()) { return }
-    $sel = $lb.SelectedItem
-    if ($sel -is [Windows.Controls.StackPanel]) { Resume-Conversation $acc $sel.Tag }
+    return [pscustomobject]@{ Window = $w; Box = $d.Box; List = $lb }
 }
 
 function Confirm-Remove($acc) {
@@ -3619,7 +3623,7 @@ $Window.Add_KeyDown({ param($s, $e)
     # Touches 1 a 9 : bascule sur le compte de cette position dans la liste
     if ($script:CapturingHotkey -or $ui.ViewAccounts.Visibility -ne 'Visible') { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
-    if ([Windows.Input.Keyboard]::Modifiers -ne 'None') { return }
+    if ([int][Windows.Input.Keyboard]::Modifiers -ne 0) { return }
     if ("$($e.Key)" -match '^(D|NumPad)([1-9])$') {
         $accs = @($script:State.accounts)
         $n = [int]$Matches[2]
@@ -3643,7 +3647,7 @@ function Show-KbSel {
 $Window.Add_PreviewKeyDown({ param($s, $e)
     if ($script:CapturingHotkey -or $ui.ViewAccounts.Visibility -ne 'Visible') { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
-    if ($e.OriginalSource -is [Windows.Controls.TextBox] -or [Windows.Input.Keyboard]::Modifiers -ne 'None') { return }
+    if ($e.OriginalSource -is [Windows.Controls.TextBox] -or [int][Windows.Input.Keyboard]::Modifiers -ne 0) { return }
     $n = $ui.AccountList.Children.Count
     if (-not $n) { return }
     if ($e.Key -eq 'Down' -or $e.Key -eq 'Up') {
@@ -3884,6 +3888,78 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $mbb = New-Object Windows.Media.Imaging.RenderTargetBitmap(380, [int]$mb.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $mbb.Render($mb)
                 $me = New-Object Windows.Media.Imaging.PngBitmapEncoder; $me.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($mbb))
                 $mf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-menu-terminal.png")); try { $me.Save($mf) } finally { $mf.Close() }
+                # --- Verifications automatiques (outils\Test-Fenetre.ps1 lit verifs-<langue>.txt) ---
+                $vf = Join-Path $env:CLAUDESWITCH_SNAPSHOT "verifs-$script:Lang.txt"; Set-Content $vf '' -Encoding UTF8
+                function Write-Verif([string]$name, [bool]$ok) { Add-Content $vf ($(if ($ok) { 'OK    ' } else { 'ECHEC ' }) + $name) -Encoding UTF8 }
+                function Save-Element($el, [int]$w, [string]$name) {
+                    $el.Measure((New-Object Windows.Size($w, [double]::PositiveInfinity))); $el.Arrange((New-Object Windows.Rect(0, 0, $w, $el.DesiredSize.Height))); $el.UpdateLayout()
+                    $eb = New-Object Windows.Media.Imaging.RenderTargetBitmap($w, [int]$el.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $eb.Render($el)
+                    $ee = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ee.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($eb))
+                    $ef = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-$name.png")); try { $ee.Save($ef) } finally { $ef.Close() }
+                }
+                function Send-Key([string]$k) {
+                    # Comme une vraie touche : d'abord PreviewKeyDown, puis KeyDown si personne ne l'a prise
+                    $src = [Windows.PresentationSource]::FromVisual($Window)
+                    $ka = New-Object Windows.Input.KeyEventArgs([Windows.Input.Keyboard]::PrimaryDevice, $src, 0, [Windows.Input.Key]$k)
+                    $ka.RoutedEvent = [Windows.UIElement]::PreviewKeyDownEvent; $Window.RaiseEvent($ka)
+                    if ($ka.Handled) { return $true }
+                    $kb = New-Object Windows.Input.KeyEventArgs([Windows.Input.Keyboard]::PrimaryDevice, $src, 0, [Windows.Input.Key]$k)
+                    $kb.RoutedEvent = [Windows.UIElement]::KeyDownEvent; $Window.RaiseEvent($kb)
+                    return $kb.Handled
+                }
+                # Clavier : fleches pour choisir, Entree pour basculer (bascule remplacee le temps du test)
+                try {
+                    $cards = @($ui.AccountList.Children)
+                    $h1 = Send-Key 'Down'
+                    Write-Verif 'clavier : fleche bas choisit la 1re carte (halo)' ($h1 -and $script:KbSel -eq 0 -and $cards[0].Effect -is [Windows.Media.Effects.DropShadowEffect])
+                    [void](Send-Key 'Down'); [void](Send-Key 'Down'); [void](Send-Key 'Down')
+                    Write-Verif 'clavier : reste sur la derniere carte' ($script:KbSel -eq $cards.Count - 1 -and $cards[0].Effect -eq $null)
+                    Save-Snap 'clavier'
+                    [void](Send-Key 'Up')
+                    $realSwitch = ${function:Start-SwitchUi}; $script:SwitchedTo = $null
+                    ${function:script:Start-SwitchUi} = { param($acc) $script:SwitchedTo = $acc.id }
+                    try {
+                        [void](Send-Key 'Return')
+                        Write-Verif 'clavier : Entree bascule sur la carte choisie' ($script:SwitchedTo -eq @($script:State.accounts)[$cards.Count - 2].id)
+                        $script:SwitchedTo = $null; [void](Send-Key 'D2')
+                        Write-Verif 'clavier : touche 2 bascule sur le 2e compte' ($script:SwitchedTo -eq @($script:State.accounts)[1].id)
+                        $script:SwitchedTo = $null; [void](Send-Key 'NumPad1')
+                        Write-Verif 'clavier : pave numerique 1 bascule sur le 1er compte' ($script:SwitchedTo -eq @($script:State.accounts)[0].id)
+                    } finally { ${function:script:Start-SwitchUi} = $realSwitch }
+                    Render-Accounts
+                    Write-Verif 'clavier : le halo survit au rafraichissement des cartes' (@($ui.AccountList.Children)[$script:KbSel].Effect -is [Windows.Media.Effects.DropShadowEffect])
+                    $script:KbSel = $null; Show-KbSel
+                } catch { Write-Verif "clavier : erreur $_" $false }
+                # Recherche dans Reprendre
+                try {
+                    $sd = New-ConversationSearchDialog @($script:State.accounts)[0]
+                    $nAll = $sd.List.Items.Count
+                    Write-Verif "recherche : toutes les conversations listees ($nAll)" ($nAll -eq 4 -and $sd.List.SelectedIndex -eq 0)
+                    $sd.Box.Text = 'MENU'
+                    Write-Verif 'recherche : filtre en tapant (sans casse)' ($sd.List.Items.Count -eq 1 -and $sd.List.Items[0].Tag.Untitled)
+                    $sd.Box.Text = 'corriger notif'
+                    Write-Verif 'recherche : plusieurs mots' ($sd.List.Items.Count -eq 1 -and $sd.List.Items[0].Tag.Title -like 'Corriger*')
+                    $sd.Box.Text = ''
+                    $sc = $sd.Window.Content; $sd.Window.Content = $null; Save-Element $sc 460 'recherche'
+                    $sd.Box.Text = 'zzzz'
+                    Write-Verif 'recherche : message si rien ne correspond' ($sd.List.Items.Count -eq 1 -and $sd.List.Items[0] -is [Windows.Controls.TextBlock])
+                } catch { Write-Verif "recherche : erreur $_" $false }
+                # Panneau de l'icone : dernieres alertes
+                try {
+                    Add-AlertHistory ((T 'comp.done' 'site-web') + ' · Perso') '#8CEBD7'
+                    Add-AlertHistory (T 'comp.quotahigh' 'Travail' 92) '#FF7A8A'
+                    $script:CompSess = @{}
+                    $tp = New-TrayPanel $false
+                    $pc = $tp.Content; $tp.Content = $null; Save-Element $pc 340 'panneau-icone'
+                    $txt = @(); $stack = New-Object Collections.Stack; $stack.Push($pc)
+                    while ($stack.Count) { $o = $stack.Pop(); if ($o -is [Windows.Controls.TextBlock]) { $txt += $(if ($o.Inlines.Count) { (@($o.Inlines | ForEach-Object { if ($_ -is [Windows.Documents.Run]) { $_.Text } }) -join '') } else { $o.Text }) }; for ($ci = 0; $ci -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($o); $ci++) { $stack.Push([Windows.Media.VisualTreeHelper]::GetChild($o, $ci)) } }
+                    $all = $txt -join '|'
+                    Write-Verif 'icone : section des dernieres alertes' ($all -like "*$(T 'tray.alerts')*" -and $all -like '*site-web*' -and $all -like '*Travail*')
+                    $tp.Close()
+                } catch { Write-Verif "icone : erreur $_" $false }
+                # Reglages : nouveaux elements presents et traduits
+                Write-Verif 'reglages : fenetre prete en avance (active par defaut)' ([bool]$ui.TogglePrewarm.IsChecked)
+                Write-Verif 'reglages : boutons sauvegarder / restaurer' ($ui.BtnExport.Content -eq (T 'set.export') -and $ui.BtnImport.Content -eq (T 'set.import') -and $ui.BtnExport.Content -notlike '*@@*')
                 Show-Guide $false
             } else { Show-Guide $true }
             for ($i = 1; $i -le (Get-GuideCount); $i++) { Set-GuideStep $i; Save-Snap "guide$i" }
@@ -3913,7 +3989,11 @@ if ($script:Standby) {
 function Show-StandbyWindow {
     $script:Standby = $false
     [void](Sync-State); Set-Lang
-    if (@($script:State.accounts).Count) { Set-View 'ViewAccounts'; Render-Accounts }
+    if (@($script:State.accounts).Count) {
+        Set-View 'ViewAccounts'
+        # Cartes remises a jour juste apres l'apparition (sinon ~0,3 s d'attente de plus)
+        [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, [Action]{ try { Render-Accounts } catch { Write-Log "Comptes : $_" } })
+    }
     $wa = [Windows.SystemParameters]::WorkArea
     $Window.Left = $wa.Left + [Math]::Max(0, ($wa.Width - $Window.ActualWidth) / 2)
     $Window.Top = $wa.Top + [Math]::Max(0, ($wa.Height - $Window.ActualHeight) / 2)
