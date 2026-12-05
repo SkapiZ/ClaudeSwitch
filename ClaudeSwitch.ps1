@@ -31,7 +31,7 @@ if (-not $LoadOnly -and (Get-Process -Id $PID).MainWindowHandle -ne [IntPtr]::Ze
 # ---------------------------------------------------------------------
 $AppDir     = $PSScriptRoot
 # Morceaux de l'app (fichiers ClaudeSwitch.*.ps1 a cote de celui-ci), charges dans la meme portee
-$AppParts = 'ClaudeSwitch.Sessions.ps1', 'ClaudeSwitch.Compagnon.ps1'
+$AppParts = 'ClaudeSwitch.Updates.ps1', 'ClaudeSwitch.Sessions.ps1', 'ClaudeSwitch.Compagnon.ps1'
 function Get-AppPart([string]$name) {
     $f = Join-Path $AppDir $name
     if (-not (Test-Path -LiteralPath $f)) { throw "Fichier de l'app manquant : $name" }
@@ -928,213 +928,7 @@ function Import-Legacy {
 if (-not $env:CLAUDESWITCH_ROOT) { try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" } }
 try { Convert-HistorySetting } catch { Write-Log "Historique commun (ancien reglage) : $_" }
 
-# Avant d'installer : le script doit etre du PowerShell valide, la fenetre (XAML) doit se charger,
-# et le nouveau code doit se charger jusqu'au bout dans un dossier d'essai (sans toucher a rien).
-function Test-UpdateFiles([string]$dir) {
-    $errs = $null
-    foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter 'ClaudeSwitch*.ps1' -File)) {
-        [void][Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errs)
-        if (@($errs).Count -gt 0) { throw (T 'update.broken') }
-    }
-    $lf = Join-Path $dir 'ClaudeSwitch.lang.json'
-    if (Test-Path $lf) { try { [void]([IO.File]::ReadAllText($lf, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { throw (T 'update.broken') } }
-    try {
-        [xml]$x = Get-Content (Join-Path $dir 'ClaudeSwitch.xaml') -Raw -Encoding UTF8
-        [void][Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-    } catch { throw (T 'update.badwindow') }
-    $old = $env:CLAUDESWITCH_ROOT
-    $env:CLAUDESWITCH_ROOT = Join-Path $dir '_essai'
-    try {
-        $p = Start-Process -FilePath $PsExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $dir 'ClaudeSwitch.ps1')`" -LoadOnly"
-    } finally { $env:CLAUDESWITCH_ROOT = $old }
-    [void]$p.Handle   # sans ca, PowerShell 5.1 ne recupere pas le code de sortie
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 60) { Wait-Pump 200 }
-    if (-not $p.HasExited) { try { $p.Kill() } catch {}; throw (T 'update.noresponse') }
-    if ($p.ExitCode -ne 0) { throw (T 'update.nostart') }
-}
-
-# Historique des versions (update.json, "history", la plus recente d'abord), texte dans la langue choisie
-function Get-NoteText($n) {
-    if (-not $n) { return '' }
-    foreach ($l in $script:Lang, 'en', 'fr') { if ($n.$l) { return [string]$n.$l } }
-    return ''
-}
-# Une ligne pour le bandeau de mise a jour : ce qu'elle vaut, et combien de changements elle apporte
-function Get-UpdateSummary($manifest, [int]$imp) {
-    $n = @{ new = 0; better = 0; fix = 0 }
-    foreach ($h in @($manifest.history)) {
-        try { if (-not $h.version -or [version]$h.version -le [version]$AppVersion) { continue } } catch { continue }
-        foreach ($l in ((Get-NoteText $h.notes) -split "`n")) { if ($l -match '^\[(new|better|fix)\]') { $n[$Matches[1]]++ } }
-    }
-    $parts = @(foreach ($k in 'new', 'better', 'fix') { if ($n[$k]) { T "update.sum.$k" $n[$k] } })
-    return (T "update.imp.$imp") + $(if ($parts.Count) { "`n" + ($parts -join '  ·  ') } else { '' })
-}
-function Get-VersionNotes([string]$since) {
-    $all = @()
-    try { $all = @($localManifest.history) } catch {}
-    # Mise a jour trouvee mais pas encore installee : ses notes sont lisibles dans Nouveautes
-    try {
-        if ($script:Remote) {
-            $have = @($all | ForEach-Object { [string]$_.version })
-            $all = @(@($script:Remote.history) | Where-Object { $_.version -and [string]$_.version -notin $have -and [version]$_.version -gt [version]$AppVersion }) + $all
-        }
-    } catch {}
-    foreach ($h in $all) {
-        if (-not $h.version) { continue }
-        try { if ($since -and [version]$h.version -le [version]$since) { continue } } catch { continue }
-        [pscustomobject]@{ Version = [string]$h.version; Date = [string]$h.date; Text = (Get-NoteText $h.notes); Importance = (Get-ImportanceLevel $h.importance); Ref = $(if ([string]$h.ref -match '^[0-9a-f]{40}$') { [string]$h.ref } else { '' }) }
-    }
-}
-# Texte d'une version -> une ligne par changement. "[new] ...", "[better] ...", "[fix] ..." donnent
-# l'etiquette Nouveau / Ameliore / Corrige ; une ligne sans etiquette (ancien format) reste telle quelle.
-function ConvertFrom-NoteText([string]$text) {
-    foreach ($l in ($text -split "`r?`n")) {
-        $l = $l.Trim(); if (-not $l) { continue }
-        if ($l -match '^\[(new|better|fix)\]\s*(.*)$') { [pscustomobject]@{ Kind = $Matches[1]; Text = $Matches[2] } }
-        else { [pscustomobject]@{ Kind = ''; Text = ($l -replace '^[•\-]\s*', '') } }
-    }
-}
-# Versions ou l'on peut revenir : plus anciennes que celle installee, avec le commit de leur update.json signe
-# Bandeau "Nouveautes" apres une mise a jour : seulement s'il y a du nouveau (version x.y.0) ou une
-# version importante ; une simple correction (x.y.1, x.y.2...) passe sans rien afficher.
-function Test-NotesWorthShowing($missed) {
-    foreach ($h in @($missed)) {
-        try { if (([version]$h.Version).Build -le 0 -or $h.Importance -ge 1) { return $true } } catch { return $true }
-    }
-    return $false
-}
-function Test-CanGoBack($h) { [bool]($h.Ref -and $AppVersion -and [version]$h.Version -lt [version]$AppVersion) }
-# Importance d'une version (update.json, "importance", signee comme le reste) :
-#   0 normale (par defaut)   1 "important" : recommandee   2 "critical" : urgente (faille, perte de donnees...)
-function Get-ImportanceLevel($v) { switch ([string]$v) { 'critical' { 2 } 'important' { 1 } default { 0 } } }
-
-# Importance d'une mise a jour proposee : la plus haute de toutes les versions qu'elle apporte
-# (sauter une version urgente puis recevoir une version normale reste urgent)
-function Get-UpdateImportance($manifest, [string]$from) {
-    $lvl = Get-ImportanceLevel $manifest.importance
-    foreach ($h in @($manifest.history)) {
-        try { if ($h.version -and [version]$h.version -gt [version]$from) { $lvl = [Math]::Max($lvl, (Get-ImportanceLevel $h.importance)) } } catch {}
-    }
-    return $lvl
-}
-
-function Format-NoteDate([string]$d) {
-    try { return ([datetime]::ParseExact($d, 'yyyy-MM-dd', $null)).ToString('d MMMM yyyy', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) } catch { return $d }
-}
-
-# ---------------------------------------------------------------------
-#  Signature des mises a jour
-# ---------------------------------------------------------------------
-# Une mise a jour n'est installee que si :
-#  1. update.json est signe (update.sig) par une de ces cles. Leur partie privee reste sur le PC de
-#     l'auteur (outils\Sign-Release.ps1), jamais sur GitHub : un compte GitHub pirate ne suffit pas.
-#  2. chaque fichier telecharge a exactement l'empreinte SHA-256 notee dans ce update.json signe.
-# Ces verifications passent AVANT que le moindre fichier telecharge soit execute.
-# Cles : principale (chiffree par Windows sur le PC de l'auteur), secours (gardee hors du PC).
-$UpdateKeys = @(
-    '<RSAKeyValue><Modulus>4cVw/lw0uYHnyI3XP1rD7gOOUXCmZIf2g6JtzFlyIQGMyZ3rdJAp2Ye/nczUK8hybM3aUbD16q2gZza5lhoivoR1wKE45/2bBr0a+R1czssLomWqSHqBkaYVfXxMAxx6uy2EVD/yJOQBj+0TBK74IuYjwR+TERDzooxmiBDQc+5DZO3yvxxoLV13xG0D5qm+R/PITZ8UBZMbWfP/zfIHABM5gVReSav/+3mVjOMi5m2QfFC3T5OOOpR+QVJRdPbH+mMJ3fvXcLxltnpsY9iILs/Am0siXwe5qZ0fODpTOhRL/GdtO+tPrmzLiAVNhuWyoH/7eMLdHGLrUgzSRAzxL8EiuCxdNhT0v3+v3aN+1ZZ0AlY4bA58OgnPphTxPKmMzNCpATA5M1GtKzM0riXJ6Kq4bqvfuAW0hw0cvbrpCZ4oWpOhKW+BmgocvLw/fi2hHOeXJfu7Bn7HHjUXNRYE6FYRnUjock7kpHlcEU5k+oAzE7nDTXQMAJw83gg9HYM9</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>',
-    '<RSAKeyValue><Modulus>zrrBEPxGKX446v1nMISWPVI+5sU1F4YRdKhpY/MMsD+7Fbqf6AI/fCe1bGJ7DAI29sHX2inKVOozLMYG69OyYr5/aSkL0TkbvTrmfy9TB3h2z3Ag2a8xh7e2741vIutfNXE+4i5TXeaDZpmDQMSH+NtHhyS4yaPjQfO2s9PpGWO1DmOhyKa/QxOX1lYeZMJVaheAQlUaqU29cEA0Nf68pOeQrHQwCRn+ilnu+Z6kEp95ZNJJA5B3Hku/AI2UVirsteZW3xdH0edZTCWNAD5U7J9rPv4pu+u0bxBcVRpwBrobjvWupA7LYU5cNM6A1MK9JRJe3LS68qh4pxgBW88jj+4AK1l3578A2j5Nsf6nOrWYSSJjtW7ZiUTW14PiwStDhkMKLUuJC/1A3fo7Keuy33vhout+CoqnTGcB3l8IlhDqwp1k+rVDHG/b6xlVX8aW6wN8C4X3+bXVgydJofDdzNz/kl5ENukskUKD9e6h0KmGNXRoyTn/S0B/F9OvU1Pt</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
-)
-
-function Test-UpdateSignature([byte[]]$data, [string]$sigText, [string[]]$keys = $UpdateKeys) {
-    if (-not $data -or -not $sigText) { return $false }
-    try { $sig = [Convert]::FromBase64String($sigText.Trim()) } catch { return $false }
-    foreach ($k in $keys) {
-        $rsa = New-Object Security.Cryptography.RSACryptoServiceProvider
-        try { $rsa.FromXmlString($k); if ($rsa.VerifyData($data, 'SHA256', $sig)) { return $true } } catch {} finally { $rsa.Dispose() }
-    }
-    return $false
-}
-
-# update.json telecharge (octets bruts) -> objet ; le BOM eventuel est ignore
-# Verification en arriere-plan (icone pres de l'horloge) : meme chemin que la fenetre (dernier commit,
-# ses tests, update.json et sa signature), sans rien bloquer. Start-BgUpdateCheck lance, Step-BgUpdateCheck
-# avance d'un cran a chaque appel ; une fois fini, $script:BgUpd.Result = manifeste plus recent (ou $null).
-function Start-BgUpdateCheck {
-    $script:BgUpd = $null
-    if (-not (Get-Setting 'updateCheck' $true)) { return }
-    try {
-        if (-not $script:BgHttp) {
-            Add-Type -AssemblyName System.Net.Http
-            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-            $script:BgHttp = New-Object Net.Http.HttpClient; $script:BgHttp.Timeout = [TimeSpan]::FromSeconds(20)
-            $script:BgHttp.DefaultRequestHeaders.UserAgent.ParseAdd('ClaudeSwitch')
-        }
-        $br = [string](Get-Setting 'updateBranch' 'main'); if ($br -notmatch '^[\w.-]+$') { $br = 'main' }
-        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/$br")
-        $req.Headers.Accept.ParseAdd('application/vnd.github.sha')
-        $script:BgUpd = @{ Step = 'sha'; Ref = $br; Task = $script:BgHttp.SendAsync($req); Done = $false; Result = $null }
-    } catch { Write-Log "Verification de mise a jour : $_" }
-}
-function Step-BgUpdateCheck {
-    $u = $script:BgUpd
-    if (-not $u -or $u.Done -or -not $u.Task.IsCompleted) { return }
-    $url = { param($f) "https://raw.githubusercontent.com/$UpdateRepo/$($u.Ref)/$f" }
-    $ok = $u.Task.Status -eq 'RanToCompletion'
-    try {
-        switch ($u.Step) {
-            'sha' {
-                if ($ok -and $u.Task.Result.IsSuccessStatusCode) {
-                    $sha = $u.Task.Result.Content.ReadAsStringAsync().Result.Trim()
-                    if ($sha -match '^[0-9a-f]{40}$') {
-                        $u.Ref = $sha; $u.Step = 'checks'
-                        $req = New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get, "https://api.github.com/repos/$UpdateRepo/commits/$sha/check-runs")
-                        $req.Headers.Accept.ParseAdd('application/vnd.github+json')
-                        $u.Task = $script:BgHttp.SendAsync($req); return
-                    }
-                }
-                $u.Step = 'json'; $u.Task = $script:BgHttp.GetByteArrayAsync((& $url 'update.json')); return
-            }
-            'checks' {
-                # Tests pas finis ou en echec : pas proposee (on reessaiera plus tard)
-                if ($ok -and $u.Task.Result.IsSuccessStatusCode) {
-                    $runs = @(($u.Task.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json).check_runs)
-                    if (@($runs | Where-Object { $_.status -ne 'completed' -or $_.conclusion -notin 'success', 'neutral', 'skipped' }).Count) { $u.Done = $true; return }
-                }
-                $u.Step = 'json'; $u.Task = $script:BgHttp.GetByteArrayAsync((& $url 'update.json')); return
-            }
-            'json' {
-                if (-not $ok) { $u.Done = $true; return }
-                $u.Json = [byte[]]$u.Task.Result; $u.Step = 'sig'; $u.Task = $script:BgHttp.GetStringAsync((& $url 'update.sig')); return
-            }
-            default {
-                $u.Done = $true
-                $r = ConvertFrom-ManifestBytes $u.Json
-                $mine = '0.0.0'
-                try { $mine = [string]((Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version) } catch {}
-                if ([version]$r.version -le [version]$mine) { return }
-                if (-not $ok -or -not (Test-UpdateSignature $u.Json ([string]$u.Task.Result))) { Write-Log "Mise a jour v$($r.version) ignoree : signature absente ou invalide"; return }
-                $skip = ''; if (Test-Path $SkipFile) { try { $skip = ([IO.File]::ReadAllLines($SkipFile) | Select-Object -First 1).Trim() } catch {} }
-                if ([string]$r.version -eq $skip) { return }
-                $u.Result = $r; $u.From = $mine
-            }
-        }
-    } catch { $u.Done = $true; Write-Log "Verification de mise a jour : $_" }
-}
-function New-UpdateToastXml([string]$version, [string]$body) {
-    $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
-    $x = '<toast launch="claudeswitch:open" activationType="protocol"><visual><binding template="ToastGeneric">'
-    $x += '<text>' + (& $e (T 'update.available.v' $version)) + '</text><text>' + (& $e $body) + '</text></binding></visual>'
-    $x += '<actions><action content="' + (& $e (T 'update.install')) + '" activationType="protocol" arguments="claudeswitch:update"/></actions></toast>'
-    return $x
-}
-
-function ConvertFrom-ManifestBytes([byte[]]$data) {
-    $skip = $(if ($data.Length -ge 3 -and $data[0] -eq 0xEF -and $data[1] -eq 0xBB -and $data[2] -eq 0xBF) { 3 } else { 0 })
-    return ([Text.Encoding]::UTF8.GetString($data, $skip, $data.Length - $skip) | ConvertFrom-Json)
-}
-
-# Chaque fichier de $dir doit avoir l'empreinte notee dans le update.json signe
-function Test-UpdateHashes([string]$dir, $manifest) {
-    foreach ($f in @($manifest.files)) {
-        if ($f -eq 'update.json') { continue }
-        $want = $(if ($manifest.sha256) { [string]$manifest.sha256.$f } else { '' })
-        if (-not $want) { throw (T 'update.unsigned' $f) }
-        $p = Join-Path $dir $f
-        if (-not (Test-Path $p) -or (Get-FileHash $p -Algorithm SHA256).Hash -ne $want.ToUpperInvariant()) { throw (T 'update.tampered' $f) }
-    }
-}
+. (Get-AppPart 'ClaudeSwitch.Updates.ps1')
 
 . (Get-AppPart 'ClaudeSwitch.Sessions.ps1')
 
@@ -2622,7 +2416,7 @@ function New-Card($acc) {
         # meme chose que la session terminee juste en dessous
         $qAgo = Format-Ago $q.At
         $sessAgo = @(Get-CardSessions $script:CodeSess[$acc.id] | Select-Object -First 3 | Where-Object { $_.Status -eq 'done' -and $_.Since } | ForEach-Object { Format-Ago $_.Since })
-        if (((Get-Date) - $q.At).TotalMinutes -ge 10 -and $sessAgo -notcontains $qAgo) { & $addRun ('  ·  ' + (T 'quota.ago' $qAgo)) '#9890AE' }
+        if (((Get-Date) - $q.At).TotalMinutes -ge 10 -and $sessAgo -notcontains $qAgo) { & $addRun ('  ·  ' + (T 'quota.read.ago' $qAgo)) '#9890AE' }
         $tip = T 'quota.tip' (Format-Ago $q.At)
         if ($q.WeekReset) { $tip += "`n" + (T 'quota.reset' (T 'quota.week') $q.WeekReset.ToString('ddd d MMM HH:mm', $ci)) }
         $qt.ToolTip = $tip
@@ -2753,7 +2547,7 @@ function Move-AccountUp([string]$id) {
 
 # Terminal Claude Code d'un compte : $dir vide = choisir le dossier
 # Nom de la session a l'ouverture d'un terminal (propose : dossier + date). $null = annule.
-function New-TerminalNameDialog($acc, [string]$default) {
+function New-TerminalNameDialog($acc, [string]$default, [string]$title = '', [string]$hintText = '', [string]$okText = '') {
     $w = New-Object Windows.Window
     $w.WindowStyle = 'None'; $w.AllowsTransparency = $true; $w.Background = [Windows.Media.Brushes]::Transparent
     $w.SizeToContent = 'Height'; $w.Width = 380; $w.ResizeMode = 'NoResize'; $w.ShowInTaskbar = $false
@@ -2762,13 +2556,13 @@ function New-TerminalNameDialog($acc, [string]$default) {
     $bd = New-Object Windows.Controls.Border
     $bd.Background = Brush '#211C2B'; $bd.BorderBrush = Brush '#3F3754'; $bd.BorderThickness = 1; $bd.CornerRadius = 12; $bd.Padding = 18
     $sp = New-Object Windows.Controls.StackPanel
-    $tt = New-Object Windows.Controls.TextBlock; $tt.Text = T 'term.name.title' $acc.name; $tt.Foreground = Brush '#F2EEF8'; $tt.FontSize = 14; $tt.FontWeight = 'SemiBold'; $tt.TextWrapping = 'Wrap'
-    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = T 'term.name.hint'; $hint.Foreground = Brush '#9C93AE'; $hint.FontSize = 11; $hint.TextWrapping = 'Wrap'; $hint.Margin = '0,4,0,10'
+    $tt = New-Object Windows.Controls.TextBlock; $tt.Text = $(if ($title) { $title } else { T 'term.name.title' $acc.name }); $tt.Foreground = Brush '#F2EEF8'; $tt.FontSize = 14; $tt.FontWeight = 'SemiBold'; $tt.TextWrapping = 'Wrap'
+    $hint = New-Object Windows.Controls.TextBlock; $hint.Text = $(if ($hintText) { $hintText } else { T 'term.name.hint' }); $hint.Foreground = Brush '#9C93AE'; $hint.FontSize = 11; $hint.TextWrapping = 'Wrap'; $hint.Margin = '0,4,0,10'
     $tb = New-Object Windows.Controls.TextBox; $tb.Text = $default; $tb.FontSize = 13; $tb.Padding = '8,6'
     $tb.Background = Brush '#2C2539'; $tb.Foreground = Brush '#F2EEF8'; $tb.CaretBrush = Brush '#F2EEF8'; $tb.BorderBrush = Brush '#4A4060'
     $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = '0,14,0,0'
     $cancel = New-Object Windows.Controls.Button; $cancel.Content = T 'dlg.cancel'; $cancel.Style = $Window.FindResource('GhostBtn'); $cancel.Padding = '14,6'; $cancel.IsCancel = $true
-    $ok = New-Object Windows.Controls.Button; $ok.Content = T 'term.name.open'; $ok.Style = $Window.FindResource('GhostBtn'); $ok.Padding = '14,6'; $ok.Margin = '8,0,0,0'; $ok.IsDefault = $true
+    $ok = New-Object Windows.Controls.Button; $ok.Content = $(if ($okText) { $okText } else { T 'term.name.open' }); $ok.Style = $Window.FindResource('GhostBtn'); $ok.Padding = '14,6'; $ok.Margin = '8,0,0,0'; $ok.IsDefault = $true
     # Les gestionnaires passent par la fenetre recue en parametre : $w n'existe plus quand ils s'executent
     $ok.Add_Click({ param($s) ([Windows.Window]::GetWindow($s)).DialogResult = $true })
     [void]$row.Children.Add($cancel); [void]$row.Children.Add($ok)
@@ -2779,8 +2573,8 @@ function New-TerminalNameDialog($acc, [string]$default) {
     $w.Add_ContentRendered({ param($s) [void]$s.Tag.Focus(); $s.Tag.SelectAll() })
     return [pscustomobject]@{ Window = $w; Box = $tb }
 }
-function Read-TerminalName($acc, [string]$default) {
-    $d = New-TerminalNameDialog $acc $default
+function Read-TerminalName($acc, [string]$default, [string]$title = '', [string]$hintText = '', [string]$okText = '') {
+    $d = New-TerminalNameDialog $acc $default $title $hintText $okText
     $tb = $d.Box
     if (-not $d.Window.ShowDialog()) { return $null }
     $n = ($tb.Text -replace '\s+', ' ').Trim()
@@ -2848,8 +2642,9 @@ function New-TerminalMenu($acc) {
         $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi)
     }
     foreach ($cv in $list) {
-        $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 360
-        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $cv.Title; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+        $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 330
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+        if ($cv.Untitled) { $t1.Text = T 'resume.untitled'; $t1.FontStyle = 'Italic' } else { $t1.Text = $cv.Title }
         $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd }); if (-not $leaf) { $leaf = $cv.Cwd }
         $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)); $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
         $cv | Add-Member OpenWhere ([string]$openIds[$cv.Id]) -Force
@@ -2858,7 +2653,25 @@ function New-TerminalMenu($acc) {
             $t2.Inlines.Add($ro)
         }
         [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
-        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $sp; $mi.Tag = $cv; $mi.ToolTip = $cv.Cwd
+        # Crayon a droite : renommer la conversation (pas si elle est ouverte ailleurs)
+        $row = New-Object Windows.Controls.Grid
+        $c0 = New-Object Windows.Controls.ColumnDefinition; $c1 = New-Object Windows.Controls.ColumnDefinition; $c1.Width = 'Auto'
+        [void]$row.ColumnDefinitions.Add($c0); [void]$row.ColumnDefinitions.Add($c1)
+        $ren = New-Object Windows.Controls.Button; $ren.Style = $Window.FindResource('IconBtn'); $ren.Content = [string][char]0xE70F; $ren.FontSize = 11
+        $ren.Margin = '10,0,0,0'; $ren.VerticalAlignment = 'Center'; $ren.ToolTip = T 'resume.rename'; $ren.Tag = $cv
+        $ren.Add_Click({ param($s, $e)
+            $e.Handled = $true
+            $cv = $s.Tag
+            try { $s.Parent.Parent.Parent.IsOpen = $false } catch {}   # bouton > ligne > element > menu
+            if ($cv.OpenWhere) { [Windows.MessageBox]::Show((T 'resume.rename.open' (T "status.where.$($cv.OpenWhere)")), 'Claude Switch') | Out-Null; return }
+            $acc = [pscustomobject]@{ name = '' }
+            $n = Read-TerminalName $acc $(if ($cv.Untitled) { '' } else { $cv.Title }) (T 'resume.rename.title') (T 'term.name.hint') (T 'resume.rename.ok')
+            if ($n) { try { [void](Rename-Conversation $cv $n) } catch { Write-Log "Renommer : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null } }
+        })
+        [Windows.Controls.Grid]::SetColumn($ren, 1)
+        [void]$row.Children.Add($sp); [void]$row.Children.Add($ren)
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $row; $mi.Tag = $cv
+        $mi.ToolTip = $(if ($cv.Untitled) { "« $($cv.Title) »`n$($cv.Cwd)" } else { $cv.Cwd })
         $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
         $mi.Add_Click({ param($s, $e)
             $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
@@ -2912,6 +2725,7 @@ function Update-CodeSess {
 
 function Render-Accounts {
     Update-CodeSess
+    try { Update-TrayBanner } catch {}
     $ui.AccountList.Children.Clear()
     $n = 0
     foreach ($a in @($script:State.accounts)) {
@@ -2927,13 +2741,8 @@ function Render-Accounts {
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
-    $ui.ToggleNotify.IsChecked = [bool](Get-Setting 'notifyCode' $true)
     Show-TermPrefs
-    $ui.ToggleNotify.IsEnabled = Get-TraySetting; $ui.ToggleNotify.Opacity = $(if ($ui.ToggleNotify.IsEnabled) { 1 } else { 0.5 })
-    $ui.ToggleNotifyQuota.IsChecked = [bool](Get-Setting 'notifyQuota' $true)
-    $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
-    $ui.ToggleCompNotif.IsChecked = [bool](Get-Setting 'compInsteadOfNotif' $true)
-    $ui.ToggleCompNotif.IsEnabled = $ui.ToggleNotify.IsEnabled -and [bool](Get-Setting 'bubble' $false); $ui.ToggleCompNotif.Opacity = $(if ($ui.ToggleCompNotif.IsEnabled) { 1 } else { 0.5 })
+    Update-NotifyToggles
     try { Show-Health } catch { Write-Log "Etat : $_" }
     Show-SharedMaster
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
@@ -3256,7 +3065,11 @@ $ui.BtnNotifTest.Add_Click({
     $script:NotifTestReset.Add_Tick({ $script:NotifTestReset.Stop(); $ui.BtnNotifTest.Content = T 'set.notiftest' })
     $script:NotifTestReset.Start()
 })
-$ui.ToggleCompNotif.Add_Click({ [void](Sync-State); [void](Get-Setting 'compInsteadOfNotif' $true); $script:State.settings.compInsteadOfNotif = [bool]$ui.ToggleCompNotif.IsChecked; Save-State })
+$ui.ToggleCompNotif.Add_Click({
+    [void](Sync-State); [void](Get-Setting 'compInsteadOfNotif' $true); $script:State.settings.compInsteadOfNotif = [bool]$ui.ToggleCompNotif.IsChecked; Save-State
+    if ($ui.ToggleCompNotif.IsChecked -and -not [bool](Get-Setting 'bubble' $false)) { Set-BubbleEnabled $true }   # il faut le compagnon (et donc l'icone)
+    Update-NotifyToggles
+})
 # "Tout fonctionne ?" : ce que l'app voit en ce moment, en clair
 function Show-Health {
     $ui.HealthList.Children.Clear()
@@ -3283,7 +3096,7 @@ function Show-Health {
         else { & $add (T 'health.noquota' $a.name) $false }
     }
 }
-$ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State })
+$ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State; if ($ui.ToggleNotifyQuota.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
 
 # Reglages Claude Code partages : choix du compte principal
 function Show-SharedMaster {
@@ -3346,16 +3159,34 @@ $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecke
 $ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck } })
 $ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
 $ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
-$ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State })
+$ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State; if ($ui.ToggleNotify.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
+# Alertes : elles passent par l'icone pres de l'horloge. Plus d'options grisees : chaque interrupteur montre
+# ce qui marche vraiment (allume seulement si l'icone tourne), et l'allumer demarre l'icone si besoin.
+function Update-NotifyToggles {
+    $tray = [bool](Get-TraySetting); $bub = [bool](Get-Setting 'bubble' $false)
+    $ui.ToggleNotify.IsChecked = $tray -and [bool](Get-Setting 'notifyCode' $true)
+    $ui.ToggleNotifyQuota.IsChecked = $tray -and [bool](Get-Setting 'notifyQuota' $true)
+    $ui.ToggleCompNotif.IsChecked = $tray -and $bub -and [bool](Get-Setting 'compInsteadOfNotif' $true)
+    foreach ($t in $ui.ToggleNotify, $ui.ToggleNotifyQuota, $ui.ToggleCompNotif) { $t.IsEnabled = $true; $t.Opacity = 1 }
+    try { Update-TrayBanner } catch {}
+}
+function Update-TrayBanner { $ui.TrayBanner.Visibility = $(if ((Get-TraySetting) -or -not @($script:State.accounts).Count) { 'Collapsed' } else { 'Visible' }) }
+$ui.BtnTrayOn.Add_Click({ Enable-TrayIfOff; Update-NotifyToggles })
+function Enable-TrayIfOff {
+    if (Get-TraySetting) { return }
+    [void](Sync-State); $script:State.settings.tray = $true; Save-State
+    $ui.ToggleTray.IsChecked = $true
+    try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" }
+    Show-Hotkey
+}
 $ui.ToggleTray.Add_Click({
     [void](Sync-State)
     [void](Get-TraySetting)
     $script:State.settings.tray = [bool]$ui.ToggleTray.IsChecked
     Save-State
     Show-Hotkey
-    $ui.ToggleNotify.IsEnabled = $script:State.settings.tray; $ui.ToggleNotify.Opacity = $(if ($script:State.settings.tray) { 1 } else { 0.5 })
-    $ui.ToggleNotifyQuota.IsEnabled = $ui.ToggleNotify.IsEnabled; $ui.ToggleNotifyQuota.Opacity = $ui.ToggleNotify.Opacity
     try { Set-TrayEnabled $script:State.settings.tray } catch { Write-Log "Icone : $_" }
+    Update-NotifyToggles
 })
 # La bulle vit dans le meme programme que l'icone pres de l'horloge : l'allumer allume l'icone
 # La bulle vit dans le meme programme que l'icone pres de l'horloge : l'allumer allume l'icone
@@ -3367,8 +3198,8 @@ function Set-BubbleEnabled([bool]$on) {
         Save-State
         try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" }
         Show-Hotkey
-        $ui.ToggleNotify.IsEnabled = $true; $ui.ToggleNotify.Opacity = 1; $ui.ToggleNotifyQuota.IsEnabled = $true; $ui.ToggleNotifyQuota.Opacity = 1
     } else { Save-State }
+    Update-NotifyToggles
 }
 $ui.ToggleBubble.Add_Click({ Set-BubbleEnabled ([bool]$ui.ToggleBubble.IsChecked) })
 
@@ -3540,12 +3371,15 @@ function Render-CosmeticOptions {
         [void]$ui.GlowList.Children.Add((New-CosmeticPill (T "style.glow.$o") $o ($o -eq $cur) { param($s, $e) Set-CosmeticSetting 'companionGlow' ([string]$s.Tag) 'acc'; Render-Cosmetics }))
     }
     $halo = [bool](Get-Setting 'companionHalo' $true) -and [string](Get-Setting 'companionGlow' 'acc') -ne 'off'
-    [void]$ui.GlowList.Children.Add((New-CosmeticPill (T 'style.halo') 'halo' $halo {
-        param($s, $e)
-        $on = -not ([bool](Get-Setting 'companionHalo' $true) -and [string](Get-Setting 'companionGlow' 'acc') -ne 'off')
-        if ([string](Get-Setting 'companionGlow' 'acc') -eq 'off') { Set-CosmeticSetting 'companionGlow' 'acc' 'acc' }
-        Set-CosmeticSetting 'companionHalo' $on $true; Render-Cosmetics
-    } $(if ($halo) { [string][char]0xE73E } else { [string][char]0xE711 })))
+    # Halo : sa propre ligne (allume / eteint)
+    $ui.HaloList.Children.Clear()
+    foreach ($o in 'on', 'off') {
+        [void]$ui.HaloList.Children.Add((New-CosmeticPill (T "style.halo.$o") $o (($o -eq 'on') -eq $halo) {
+            param($s, $e)
+            if ([string](Get-Setting 'companionGlow' 'acc') -eq 'off') { Set-CosmeticSetting 'companionGlow' 'acc' 'acc' }
+            Set-CosmeticSetting 'companionHalo' ([string]$s.Tag -eq 'on') $true; Render-Cosmetics
+        }))
+    }
     # Fond
     $ui.BackList.Children.Clear()
     $cur = [string](Get-Setting 'background' 'plain'); if ($cur -eq 'animated') { $cur = 'gradient' }

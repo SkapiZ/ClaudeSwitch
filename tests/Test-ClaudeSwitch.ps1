@@ -732,6 +732,18 @@ try {
     $cv6 = @(Get-AccountConversations $tsAcc) | Where-Object { $_.Id -eq $u6 }
     Check 'reprendre : conversation deplacee -> dossier ou elle est rangee' ($cv6 -and $cv6.Cwd -eq $cvW)
     Check 'reprendre : dossier disparu, sans reponse de Claude ou fichier etranger ignores' (-not ($cvs.Id -contains $u3) -and -not ($cvs.Id -contains $u4))
+    # Sans titre (seulement un message) ; doublons (meme titre, meme dossier) ; renommer
+    $u7 = '77777777-7777-7777-7777-777777777777'; $u8 = '88888888-8888-8888-8888-888888888888'; $u9 = '99999999-9999-9999-9999-999999999999'
+    & $wl $u7 @((& $asst 0.2), '{"type":"last-prompt","lastPrompt":"cd ici ; claude --resume"}')
+    & $wl $u8 @((& $asst 0.3), '{"type":"ai-title","aiTitle":"Meme sujet"}')
+    & $wl $u9 @((& $asst 0.4), '{"type":"ai-title","aiTitle":"Meme sujet"}')
+    $cvs2 = @(Get-AccountConversations $tsAcc)
+    $c7 = $cvs2 | Where-Object { $_.Id -eq $u7 }
+    Check 'reprendre : sans titre -> marquee, le message garde pour le survol' ($c7 -and $c7.Untitled -and $c7.Title -eq 'cd ici ; claude --resume' -and -not ($cvs2 | Where-Object { $_.Id -eq $u1 }).Untitled)
+    Check 'reprendre : doublons (meme titre, meme dossier) -> seule la plus recente' (($cvs2 | Where-Object { $_.Id -eq $u8 }) -and -not ($cvs2 | Where-Object { $_.Id -eq $u9 }))
+    $c8 = $cvs2 | Where-Object { $_.Id -eq $u8 }
+    Check 'reprendre : renommer ajoute le nom, relu ensuite' ((Rename-Conversation $c8 '  Nouveau   nom "é" ') -and ((@(Get-AccountConversations $tsAcc) | Where-Object { $_.Id -eq $u8 }).Title -eq 'Nouveau nom "é"'))
+    Check 'reprendre : renommer refuse un nom vide' (-not (Rename-Conversation $c8 '   '))
     Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
     Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)
     $ta = [pscustomobject]@{ id = 'z' }

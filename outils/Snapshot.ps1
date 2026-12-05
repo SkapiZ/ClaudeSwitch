@@ -53,9 +53,9 @@ foreach ($a in $accs) { $a.codeDir = Join-Path $codeFake $a.id }
 $convDir = Join-Path $codeFake 'a1\projects\x'; New-Item -ItemType Directory -Force -Path $convDir | Out-Null
 $convWork = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $i = 0
-foreach ($t in @('Bouton Reprendre sur la carte du compte', 'Corriger la notification en double', 'Guide plus court')) {
+foreach ($t in @('Bouton Reprendre sur la carte du compte', 'Corriger la notification en double', 'Guide plus court', '')) {
     $i++; $f = Join-Path $convDir ("{0}0000000-0000-0000-0000-000000000000.jsonl" -f $i)
-    [IO.File]::WriteAllText($f, ('{"cwd":' + ($convWork | ConvertTo-Json) + '}' + "`n" + '{"type":"custom-title","customTitle":' + ($t | ConvertTo-Json) + '}' + "`n"), $utf8)
+    [IO.File]::WriteAllText($f, ('{"type":"assistant"}' + "`n" + '{"cwd":' + ($convWork | ConvertTo-Json) + '}' + "`n" + $(if ($t) { '{"type":"custom-title","customTitle":' + ($t | ConvertTo-Json) + '}' } else { '{"type":"last-prompt","lastPrompt":"corrige le bug du menu"}' }) + "`n"), $utf8)
     (Get-Item $f).LastWriteTime = (Get-Date).AddMinutes(-25 * $i * $i)
 }
 $accs[0] | Add-Member termDirs @($convWork) -Force

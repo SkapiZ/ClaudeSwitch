@@ -823,21 +823,43 @@ function Get-AccountConversations($acc, [int]$max = 12) {
             if (-not $cwd) { continue }
             if ($tail -notmatch '"type"\s*:\s*"assistant"' -and $head -notmatch '"type"\s*:\s*"assistant"') { continue }
             $title = ''
+            # Sans nom ni titre automatique : "Sans titre" a l'affichage, le dernier message au survol
+            $untitled = $false
             foreach ($k in 'customTitle', 'aiTitle', 'lastPrompt') {
                 $title = Get-JsonStringField $tail $k
                 if (-not $title -and $tail -ne $head) { $title = Get-JsonStringField $head $k }
-                if ($title) { break }
+                if ($title) { $untitled = $k -eq 'lastPrompt'; break }
             }
             if (-not $title) { continue }
             $title = ($title -replace '\s+', ' ').Trim()
-            if ($title.Length -gt 70) { $title = $title.Substring(0, 69) + [char]0x2026 }
+            if ($title.Length -gt 70 -and -not $untitled) { $title = $title.Substring(0, 69) + [char]0x2026 }
+            if ($untitled -and $title.Length -gt 200) { $title = $title.Substring(0, 199) + [char]0x2026 }
             $at = $f.LastWriteTime
             $ts = Get-JsonStringField $tail 'timestamp'
             if ($ts) { try { $at = ([DateTimeOffset]::Parse($ts, [Globalization.CultureInfo]::InvariantCulture)).LocalDateTime } catch {} }
-            $out += [pscustomobject]@{ Id = $f.BaseName; Title = $title; Cwd = $cwd; At = $at }
+            $out += [pscustomobject]@{ Id = $f.BaseName; Title = $title; Untitled = $untitled; Cwd = $cwd; At = $at; Path = $f.FullName }
         } catch { Write-Log "Conversation $($f.Name) illisible : $_" }
     }
-    return @($out | Sort-Object At -Descending | Select-Object -First $max)
+    # Doublons (suites d'une meme discussion : meme titre, meme dossier) : seule la plus recente reste
+    $keep = @(); $seenT = @{}
+    foreach ($c in @($out | Sort-Object At -Descending)) {
+        $k = "$($c.Title)|$($c.Cwd)".ToLower()
+        if (-not $c.Untitled -and $seenT[$k]) { continue }
+        $seenT[$k] = $true; $keep += $c
+        if ($keep.Count -ge $max) { break }
+    }
+    return $keep
+}
+# Renommer une conversation : meme ligne que la commande /rename de Claude Code, ajoutee a la fin
+function Rename-Conversation($cv, [string]$name) {
+    $name = ($name -replace '\s+', ' ').Trim()
+    if (-not $name -or -not $cv.Path -or $cv.Id -notmatch '^[0-9a-fA-F-]{36}$') { return $false }
+    $line = ([ordered]@{ type = 'custom-title'; customTitle = $name; sessionId = $cv.Id } | ConvertTo-Json -Compress) + "`n"
+    $b = (New-Object Text.UTF8Encoding($false)).GetBytes($line)
+    $fs = [IO.File]::Open($cv.Path, 'Append', 'Write', 'ReadWrite')
+    try { $fs.Write($b, 0, $b.Length) } finally { $fs.Dispose() }
+    Write-Log "Conversation $($cv.Id) renommee"
+    return $true
 }
 function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$resume = '') {
     if ($resume -and $resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }

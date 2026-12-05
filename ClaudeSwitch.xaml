@@ -407,6 +407,17 @@
               <Button x:Name="BtnUpdate" Grid.Column="1" Style="{StaticResource PrimaryBtn}" Content="@@update.install@@" Padding="12,6" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </Grid>
           </Border>
+          <!-- Icone pres de l'horloge arretee : rien n'est suivi, on le dit ici -->
+          <Border x:Name="TrayBanner" Visibility="Collapsed" Background="#2B2433" BorderBrush="#5A4A3A" BorderThickness="1" CornerRadius="12" Padding="12,8" Margin="0,0,0,12">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="@@tray.off.banner@@" Foreground="#FFB38A" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button x:Name="BtnTrayOn" Grid.Column="1" Style="{StaticResource GhostBtn}" Content="@@tray.off.enable@@" Padding="10,5" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
           <TextBlock x:Name="Subtitle" Text="@@subtitle.default@@" Foreground="{StaticResource Muted}" FontSize="12" Margin="2,0,0,14" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
 
@@ -454,7 +465,7 @@
                 <CheckBox x:Name="ToggleCode" Style="{StaticResource Switch}">
                   <StackPanel>
                     <TextBlock Text="@@set.code@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.code.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="@@set.code.hint.short@@" ToolTip="@@set.code.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
                 <CheckBox x:Name="ToggleConfirm" Style="{StaticResource Switch}" Margin="0,10,0,0">
@@ -471,7 +482,7 @@
               <CheckBox x:Name="ToggleHistory" Style="{StaticResource Switch}">
                 <StackPanel>
                   <TextBlock Text="@@set.history@@" Foreground="#F2EEF8"/>
-                  <TextBlock Text="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  <TextBlock Text="@@set.history.hint.short@@" ToolTip="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                 </StackPanel>
               </CheckBox>
             </Border>
@@ -481,7 +492,7 @@
                 <CheckBox x:Name="ToggleNotify" Style="{StaticResource Switch}">
                   <StackPanel>
                     <TextBlock Text="@@set.notify@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.notify.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="@@set.notify.hint.short@@" ToolTip="@@set.notify.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
                 <CheckBox x:Name="ToggleNotifyQuota" Style="{StaticResource Switch}" Margin="0,10,0,0">
@@ -493,7 +504,7 @@
                 <CheckBox x:Name="ToggleCompNotif" Style="{StaticResource Switch}" Margin="0,10,0,0">
                   <StackPanel>
                     <TextBlock Text="@@set.compnotif@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="@@set.compnotif.hint.short@@" ToolTip="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
                 <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
@@ -525,7 +536,7 @@
             <TextBlock Text="@@sec.shared@@" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Group}">
               <StackPanel>
-                <TextBlock Text="@@set.shared.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock Text="@@set.shared.hint.short@@" ToolTip="@@set.shared.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -548,7 +559,7 @@
                 <CheckBox x:Name="ToggleBubble" Style="{StaticResource Switch}" Margin="0,10,0,0">
                   <StackPanel>
                     <TextBlock Text="@@set.bubble@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.bubble.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="@@set.bubble.hint.short@@" ToolTip="@@set.bubble.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
                 <!-- Raccourci clavier global : clic puis appui sur la combinaison -->
@@ -650,6 +661,8 @@
             <WrapPanel x:Name="StyleList"/>
             <TextBlock Text="@@style.glow@@" Style="{StaticResource Section}"/>
             <WrapPanel x:Name="GlowList"/>
+            <TextBlock Text="@@style.halo@@" Style="{StaticResource Section}"/>
+            <WrapPanel x:Name="HaloList"/>
             <TextBlock Text="@@style.size@@" Style="{StaticResource Section}"/>
             <WrapPanel x:Name="SizeList"/>
             <TextBlock Text="@@style.theme@@" Style="{StaticResource Section}"/>
