@@ -1,9 +1,9 @@
 {
-    "version": "1.25.0",
+    "version": "1.25.1",
     "importance": "normal",
-    "notes": "• Les mises à jour se signalent toutes seules : une notification avec un bouton « Mettre à jour » dès qu'une version sort (si la vérification est activée), même fenêtre fermée\n• Le compagnon est plus expressif : lunettes, sourcils froncés et nuage de réflexion quand il travaille (il se fait plus petit), sourcils qui suivent son humeur, petit bond quand il t'attend, étincelles quand il est content\n• Taille du compagnon dans Cosmétique (Petit, Moyen, Grand) ; il est plus gros par défaut\n• Guide résumé à l'essentiel ; plus d'astuces sur ses gestes ni de petit saut au hasard",
+    "notes": "• Ouvrir un terminal remarche : le bouton « Ouvrir » de la fenêtre du nom de conversation ne faisait plus rien\n• Changer de compte depuis le compagnon ou l'icône : plus de notification Windows en double quand le compagnon l'annonce déjà",
     "sha256": {
-        "ClaudeSwitch.ps1": "E22353E7B39FF7564D660FCA0236739F1684141BB4B58AD9D81672C1F2A63E82",
+        "ClaudeSwitch.ps1": "5D510C8FF0C1AEEADE4530EDD8BD0B99862E56CE5E4B155CDF595B6562B87B19",
         "ClaudeSwitch.Sessions.ps1": "F9610045A19BA5B21E9A573B36C1334CA40C36C3CAC1672C7EEA13F158B41A06",
         "ClaudeSwitch.Compagnon.ps1": "1063FA9AA12BDEEEA1A9814406819D158FF883CCD00DEDDDB2F75EFF3ADDBB1D",
         "ClaudeSwitch.xaml": "7CC8E4C01AE5C5BEE6689989032E60093DA628461B024E3043A8E9D2188E2D66",
@@ -32,16 +32,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Les mises à jour se signalent toutes seules : une notification avec un bouton « Mettre à jour » dès qu'une version sort (si la vérification est activée), même fenêtre fermée\n• Le compagnon est plus expressif : lunettes, sourcils froncés et nuage de réflexion quand il travaille (il se fait plus petit), sourcils qui suivent son humeur, petit bond quand il t'attend, étincelles quand il est content\n• Taille du compagnon dans Cosmétique (Petit, Moyen, Grand) ; il est plus gros par défaut\n• Guide résumé à l'essentiel ; plus d'astuces sur ses gestes ni de petit saut au hasard",
-        "en": "• Updates announce themselves: a notification with an \"Update\" button as soon as a version is out (if checking is on), even with the window closed\n• The companion is more expressive: glasses, frowning brows and a thought cloud while it works (it gets smaller), brows that follow its mood, a little hop while it waits for you, sparkles when it's happy\n• Companion size in Style (Small, Medium, Large); it's bigger by default\n• Guide cut down to the essentials; no more gesture tips or random hops",
-        "es": "• Las actualizaciones se anuncian solas: una notificación con un botón «Actualizar» en cuanto sale una versión (si la comprobación está activada), incluso con la ventana cerrada\n• El compañero es más expresivo: gafas, ceño fruncido y nube de pensamiento cuando trabaja (se hace más pequeño), cejas según su humor, un saltito cuando te espera, chispas cuando está contento\n• Tamaño del compañero en Estilo (Pequeño, Mediano, Grande); por defecto es más grande\n• Guía reducida a lo esencial; sin consejos sobre gestos ni saltitos al azar",
-        "de": "• Updates melden sich von selbst: eine Benachrichtigung mit „Aktualisieren“-Knopf, sobald eine Version erscheint (wenn die Prüfung an ist), auch bei geschlossenem Fenster\n• Der Begleiter ist ausdrucksstärker: Brille, gerunzelte Stirn und Gedankenwolke beim Arbeiten (er macht sich kleiner), Augenbrauen je nach Laune, ein kleiner Hüpfer, wenn er auf dich wartet, Funkeln, wenn er sich freut\n• Größe des Begleiters unter Stil (Klein, Mittel, Groß); standardmäßig größer\n• Anleitung aufs Wesentliche gekürzt; keine Gesten-Tipps und keine zufälligen Hüpfer mehr",
-        "pt": "• As atualizações anunciam-se sozinhas: uma notificação com um botão «Atualizar» assim que sai uma versão (se a verificação estiver ativa), mesmo com a janela fechada\n• O companheiro está mais expressivo: óculos, sobrolho franzido e nuvem de pensamento quando trabalha (fica mais pequeno), sobrancelhas conforme o humor, um saltinho quando espera por ti, brilhos quando está contente\n• Tamanho do companheiro em Estilo (Pequeno, Médio, Grande); maior por omissão\n• Guia reduzido ao essencial; sem dicas de gestos nem saltinhos ao acaso",
-        "pt-BR": "• As atualizações se anunciam sozinhas: uma notificação com um botão \"Atualizar\" assim que sai uma versão (se a verificação estiver ativa), mesmo com a janela fechada\n• O companheiro está mais expressivo: óculos, testa franzida e nuvem de pensamento quando trabalha (fica menor), sobrancelhas conforme o humor, um pulinho quando espera você, brilhos quando está feliz\n• Tamanho do companheiro em Estilo (Pequeno, Médio, Grande); maior por padrão\n• Guia resumido ao essencial; sem dicas de gestos nem pulinhos aleatórios",
-        "it": "• Gli aggiornamenti si annunciano da soli: una notifica con un pulsante «Aggiorna» appena esce una versione (se il controllo è attivo), anche a finestra chiusa\n• Il compagno è più espressivo: occhiali, sopracciglia aggrottate e nuvoletta di pensiero mentre lavora (si fa più piccolo), sopracciglia secondo l'umore, un saltello quando ti aspetta, scintille quando è contento\n• Dimensione del compagno in Stile (Piccolo, Medio, Grande); più grande per impostazione predefinita\n• Guida ridotta all'essenziale; niente più consigli sui gesti né saltelli a caso",
-        "nl": "• Updates melden zichzelf: een melding met een knop ‘Bijwerken’ zodra er een versie uit is (als controleren aan staat), ook met het venster dicht\n• De metgezel is expressiever: een bril, gefronste wenkbrauwen en een denkwolkje als hij werkt (hij maakt zich kleiner), wenkbrauwen naar zijn humeur, een sprongetje als hij op je wacht, sterretjes als hij blij is\n• Grootte van de metgezel bij Stijl (Klein, Middel, Groot); standaard groter\n• Gids teruggebracht tot het essentiële; geen gebarentips of willekeurige sprongetjes meer"
+        "fr": "• Ouvrir un terminal remarche : le bouton « Ouvrir » de la fenêtre du nom de conversation ne faisait plus rien\n• Changer de compte depuis le compagnon ou l'icône : plus de notification Windows en double quand le compagnon l'annonce déjà",
+        "en": "• Opening a terminal works again: the \"Open\" button of the conversation name window did nothing\n• Switching account from the companion or the tray icon: no more duplicate Windows notification when the companion already says it",
+        "es": "• Abrir un terminal vuelve a funcionar: el botón «Abrir» de la ventana del nombre de la conversación no hacía nada\n• Cambiar de cuenta desde el compañero o el icono: sin notificación de Windows repetida cuando el compañero ya lo anuncia",
+        "de": "• Terminal öffnen klappt wieder: Der Knopf „Öffnen“ im Fenster für den Gesprächsnamen tat nichts\n• Kontowechsel über den Begleiter oder das Symbol: keine doppelte Windows-Benachrichtigung mehr, wenn der Begleiter es schon sagt",
+        "pt": "• Abrir um terminal volta a funcionar: o botão «Abrir» da janela do nome da conversa não fazia nada\n• Mudar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já o anuncia",
+        "pt-BR": "• Abrir um terminal voltou a funcionar: o botão \"Abrir\" da janela do nome da conversa não fazia nada\n• Trocar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já avisa",
+        "it": "• Aprire un terminale funziona di nuovo: il pulsante «Apri» della finestra del nome della conversazione non faceva nulla\n• Cambio account dal compagno o dall'icona: niente più notifica di Windows doppia quando il compagno lo annuncia già",
+        "nl": "• Een terminal openen werkt weer: de knop ‘Openen’ in het venster voor de gespreksnaam deed niets\n• Van account wisselen via de metgezel of het pictogram: geen dubbele Windows-melding meer als de metgezel het al zegt"
     },
     "history": [
+        {
+            "version": "1.25.1",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Ouvrir un terminal remarche : le bouton « Ouvrir » de la fenêtre du nom de conversation ne faisait plus rien\n[fix] Changer de compte depuis le compagnon ou l'icône : plus de notification Windows en double quand le compagnon l'annonce déjà",
+                "en": "[fix] Opening a terminal works again: the \"Open\" button of the conversation name window did nothing\n[fix] Switching account from the companion or the tray icon: no more duplicate Windows notification when the companion already says it",
+                "es": "[fix] Abrir un terminal vuelve a funcionar: el botón «Abrir» de la ventana del nombre de la conversación no hacía nada\n[fix] Cambiar de cuenta desde el compañero o el icono: sin notificación de Windows repetida cuando el compañero ya lo anuncia",
+                "de": "[fix] Terminal öffnen klappt wieder: Der Knopf „Öffnen“ im Fenster für den Gesprächsnamen tat nichts\n[fix] Kontowechsel über den Begleiter oder das Symbol: keine doppelte Windows-Benachrichtigung mehr, wenn der Begleiter es schon sagt",
+                "pt": "[fix] Abrir um terminal volta a funcionar: o botão «Abrir» da janela do nome da conversa não fazia nada\n[fix] Mudar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já o anuncia",
+                "pt-BR": "[fix] Abrir um terminal voltou a funcionar: o botão \"Abrir\" da janela do nome da conversa não fazia nada\n[fix] Trocar de conta pelo companheiro ou pelo ícone: sem notificação do Windows repetida quando o companheiro já avisa",
+                "it": "[fix] Aprire un terminale funziona di nuovo: il pulsante «Apri» della finestra del nome della conversazione non faceva nulla\n[fix] Cambio account dal compagno o dall'icona: niente più notifica di Windows doppia quando il compagno lo annuncia già",
+                "nl": "[fix] Een terminal openen werkt weer: de knop ‘Openen’ in het venster voor de gespreksnaam deed niets\n[fix] Van account wisselen via de metgezel of het pictogram: geen dubbele Windows-melding meer als de metgezel het al zegt"
+            }
+        },
         {
             "version": "1.25.0",
             "date": "2026-12-05",

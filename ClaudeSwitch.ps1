@@ -1459,7 +1459,8 @@ namespace ClaudeSwitchUi {
         $kind = Get-SwitchKind $acc
         if ($kind -eq 'already') {
             Start-ClaudeIfClosed
-            $ni.ShowBalloonTip(2000, 'Claude Switch', (Get-SwitchMessage $acc $kind), 'Info')
+            if ($script:Comp -and (Test-CompCovers)) { Show-CompSay ((Get-SwitchMessage $acc $kind) -replace "`n", ' ') '#8CEBD7' 4 }
+            else { $ni.ShowBalloonTip(2000, 'Claude Switch', (Get-SwitchMessage $acc $kind), 'Info') }
             return
         }
         if ((Get-Setting 'confirmClose' $true) -and (Test-ClaudeWillClose $acc)) {
@@ -1468,7 +1469,8 @@ namespace ClaudeSwitchUi {
         try {
             Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m" }
             if ($script:SwitchWarning) { $ni.ShowBalloonTip(8000, 'Claude Switch', (T 'sw.attention' $script:SwitchWarning), 'Warning') }
-            else { $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info') }
+            # Le compagnon annonce deja le changement de compte (il tourne sur lui-meme) : pas de doublon
+            elseif (-not ($script:Comp -and (Test-CompCovers))) { $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info') }
         } catch {
             Write-Log "ERREUR : $_"
             $ni.ShowBalloonTip(6000, 'Claude Switch', (T 'sw.fail' $_.Exception.Message), 'Error')
@@ -2739,12 +2741,14 @@ function New-TerminalNameDialog($acc, [string]$default) {
     $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = '0,14,0,0'
     $cancel = New-Object Windows.Controls.Button; $cancel.Content = T 'dlg.cancel'; $cancel.Style = $Window.FindResource('GhostBtn'); $cancel.Padding = '14,6'; $cancel.IsCancel = $true
     $ok = New-Object Windows.Controls.Button; $ok.Content = T 'term.name.open'; $ok.Style = $Window.FindResource('GhostBtn'); $ok.Padding = '14,6'; $ok.Margin = '8,0,0,0'; $ok.IsDefault = $true
-    $ok.Add_Click({ $w.DialogResult = $true })
+    # Les gestionnaires passent par la fenetre recue en parametre : $w n'existe plus quand ils s'executent
+    $ok.Add_Click({ param($s) ([Windows.Window]::GetWindow($s)).DialogResult = $true })
     [void]$row.Children.Add($cancel); [void]$row.Children.Add($ok)
     foreach ($c in $tt, $hint, $tb, $row) { [void]$sp.Children.Add($c) }
     $bd.Child = $sp; $w.Content = $bd
-    $w.Add_MouseLeftButtonDown({ try { $w.DragMove() } catch {} })
-    $w.Add_ContentRendered({ $tb.Focus(); $tb.SelectAll() })
+    $w.Tag = $tb
+    $w.Add_MouseLeftButtonDown({ param($s) try { $s.DragMove() } catch {} })
+    $w.Add_ContentRendered({ param($s) [void]$s.Tag.Focus(); $s.Tag.SelectAll() })
     return [pscustomobject]@{ Window = $w; Box = $tb }
 }
 function Read-TerminalName($acc, [string]$default) {
