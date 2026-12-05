@@ -99,6 +99,9 @@ try {
         $q = $null; [void][Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowQuit-essai', [ref]$q)
         if ($q) { [void]$q.Set() }
         Check 'fermee par Quitter' ($p.WaitForExit(5000))
+        # Le test lache le signal "montrer" de cette fenetre : sinon il lui survit et la suivante en herite
+        $ev.Dispose(); $ev = $null
+        if ($q) { $q.Dispose(); $q = $null }
     }
     $p2 = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$app`" -Standby"
     $procs += $p2
@@ -109,12 +112,47 @@ try {
     $procs += $p3
     Check 'une seule fenetre preparee a la fois' ($p3.WaitForExit(20000))
     $tray.ReleaseMutex(); $tray.Dispose(); $tray = $null
-    Check 'partie seule quand l''icone s''arrete' ($p2.WaitForExit(10000))
+    $sw.Restart(); $p2gone = $p2.WaitForExit(30000)
+    $mm = $null; $still = [Threading.Mutex]::TryOpenExisting('LocalClaudeSwitchTray-essai', [ref]$mm); if ($mm) { $mm.Dispose() }
+    Check "partie seule quand l'icone s'arrete ($([int]($sw.ElapsedMilliseconds / 100) / 10) s)" ($p2gone -and $sw.ElapsedMilliseconds -lt 10000) ("icone encore vue : $still ; p3 fini : $($p3.HasExited) ; journal : " + ((Get-Content (Join-Path $root 'switch.log') -ErrorAction SilentlyContinue | Select-Object -Last 4) -join ' / '))
     $err = @(Get-Content (Join-Path $root 'switch.log') -ErrorAction SilentlyContinue | Where-Object { $_ -match 'ERREUR|erreur|impossible|indisponible' })
     Check 'journal sans erreur' (-not $err.Count) ($err -join ' / ')
 } finally {
     if ($tray) { try { $tray.ReleaseMutex() } catch {}; $tray.Dispose() }
     $procs | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Kill() }
+    Remove-Item Env:\CLAUDESWITCH_ROOT, Env:\CLAUDESWITCH_WINTEST -ErrorAction SilentlyContinue
+    Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host 'Icone pres de l''horloge (et compagnon)' -ForegroundColor Cyan
+$root = Join-Path $env:TEMP ('cs-test-icone-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'code\sessions') | Out-Null
+$state = [pscustomobject]@{
+    accounts = @([pscustomobject]@{ id = 't1'; name = 'Perso'; email = 'perso@example.com'; color = '#FF8CC8'; uuid = ''; codeDir = (Join-Path $root 'code') })
+    desktopActive = 't1'; codeActive = 't1'; dataDir = ''
+    settings = [pscustomobject]@{ switchCode = $false; tray = $true; bubble = $true; updateCheck = $false; prewarm = $false; lastSeenVersion = '99.0.0' }
+}
+[IO.File]::WriteAllText((Join-Path $root 'state.json'), (ConvertTo-Json $state -Depth 6), $utf8)
+$env:CLAUDESWITCH_ROOT = $root; $env:CLAUDESWITCH_WINTEST = '1'
+$tp = $null
+try {
+    $tp = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$app`" -Tray"
+    $log = Join-Path $root 'switch.log'; $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Icone pres de l.horloge lancee' -Quiet)) -and $sw.ElapsedMilliseconds -lt 30000 -and -not $tp.HasExited) { Start-Sleep -Milliseconds 200 }
+    Check "icone lancee ($([int]($sw.ElapsedMilliseconds / 100) / 10) s)" ((Test-Path $log) -and (Select-String -Path $log -Pattern 'Icone pres de l.horloge lancee' -Quiet))
+    Start-Sleep 8   # compagnon affiche, quelques tours de surveillance
+    Check 'icone toujours la apres quelques secondes' (-not $tp.HasExited)
+    # Deuxieme icone lancee par erreur : s'arrete aussitot, sans ouvrir de fenetre
+    $tp2 = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$app`" -Tray"
+    $gone = $tp2.WaitForExit(15000)
+    Check 'deuxieme icone : s''arrete seule, sans fenetre' ($gone -and [CsTest.W]::Find($tp2.Id) -eq [IntPtr]::Zero)
+    if (-not $gone) { $tp2.Kill() }
+    $q = $null; if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchTrayQuit-essai', [ref]$q)) { [void]$q.Set() }
+    Check 'icone fermee par Quitter' ($tp.WaitForExit(10000))
+    $err = @(Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'ERREUR|erreur|impossible|indisponible' })
+    Check 'journal de l''icone sans erreur' (-not $err.Count) ($err -join ' / ')
+} finally {
+    if ($tp -and -not $tp.HasExited) { $tp.Kill() }
     Remove-Item Env:\CLAUDESWITCH_ROOT, Env:\CLAUDESWITCH_WINTEST -ErrorAction SilentlyContinue
     Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
 }

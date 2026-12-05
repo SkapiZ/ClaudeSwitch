@@ -167,7 +167,7 @@ function Start-CompAnim($target, $prop, [double]$to, [int]$ms, $from = $null, [s
     if ($null -ne $from) { $a.From = [double]$from }
     $a.To = $to; $a.Duration = [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms))
     if ($delay) { $a.BeginTime = [TimeSpan]::FromMilliseconds($delay) }
-    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 24) }
+    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 20) }
     elseif ($repeat) { $a.AutoReverse = $true; $a.RepeatBehavior = New-Object Windows.Media.Animation.RepeatBehavior([double]$repeat); $a.FillBehavior = 'Stop' }
     if ($ease) { $a.EasingFunction = $ease }
     $target.BeginAnimation($prop, $a)
@@ -305,7 +305,7 @@ function Set-CompSpinner($c) {
     $dash = [Math]::Round($lap * 0.14, 2)
     $c.Spinner.StrokeDashArray = New-Object Windows.Media.DoubleCollection(,[double[]]@($dash, ($lap - $dash)))
     $c.SpinLap = $lap
-    if ($c.Spinner.Visibility -eq 'Visible') { Start-CompSpinner $c }
+    if ($c.PropAnims -and $c.PropAnims.busy) { Start-CompSpinner $c }
 }
 function Start-CompSpinner($c) {
     if ($script:CompNoAnim -or -not $c.SpinLap) { return }
@@ -313,7 +313,7 @@ function Start-CompSpinner($c) {
     $ms = [Math]::Max(900, 1300 * $c.SpinLap / 62.8)
     $sa = New-Object Windows.Media.Animation.DoubleAnimation(0, -$c.SpinLap, [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms)))
     $sa.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($sa, 30)
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($sa, 20)
     $c.Spinner.BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $sa)
 }
 # Allure : la silhouette, les accessoires (oreilles, antenne, plumes, ailes) et les yeux (carres en pixel)
@@ -516,12 +516,13 @@ function Show-CompMagnet {
         foreach ($el in $bar, $core, $bar2, $core2, $ring, $ghost) { [void]$cv.Children.Add($el) }
         foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) {
             $a = New-Object Windows.Media.Animation.DoubleAnimation(1, 1.55, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-            $rs.BeginAnimation($p, $a)
+            [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 30)
+            $rs.Tag = $a
         }
         $w.Add_SourceInitialized({ param($s, $e)
             try { $h = (New-Object Windows.Interop.WindowInteropHelper($s)).Handle; [void][CsComp.Win]::SetWindowLong($h, -20, ([CsComp.Win]::GetWindowLong($h, -20) -bor 0x080000A0)) } catch {}
         })
-        $c.Mag = @{ Window = $w; Bar = $bar; Core = $core; Bar2 = $bar2; Core2 = $core2; Ghost = $ghost; Ring = $ring; Key = ''; HideTimer = (New-CompTimer 480 { $m = $script:Comp.Mag; $m.HideTimer.Stop(); $m.Window.Hide() }) }
+        $c.Mag = @{ Window = $w; Bar = $bar; Core = $core; Bar2 = $bar2; Core2 = $core2; Ghost = $ghost; Ring = $ring; Key = ''; HideTimer = (New-CompTimer 480 { $m = $script:Comp.Mag; $m.HideTimer.Stop(); $m.Window.Hide(); Stop-CompMagRing $m }) }
         $c.Timers += $c.Mag.HideTimer
     }
     $m = $c.Mag; $m.HideTimer.Stop(); $m.Key = ''
@@ -529,7 +530,7 @@ function Show-CompMagnet {
     $m.Ghost.Stroke = $col; $m.Ring.Stroke = $col; $m.Core.Fill = $col
     $m.Ghost.Fill = New-Object Windows.Media.SolidColorBrush((Get-MixColor $c.BaseColor $c.BaseColor 0 40))
     $ring = $m.Ring
-    $ra = New-Object Windows.Media.Animation.DoubleAnimation(0.7, 0, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $ra.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+    $ra = New-Object Windows.Media.Animation.DoubleAnimation(0.7, 0, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $ra.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($ra, 30)
     $m.RingAnim = $ra
     $m.WA = Get-CompScreen
     $m.Window.Left = $m.WA.L; $m.Window.Top = $m.WA.T; $m.Window.Width = $m.WA.R - $m.WA.L; $m.Window.Height = $m.WA.B - $m.WA.T
@@ -582,8 +583,13 @@ function Update-CompMagnet {
         foreach ($i in 0..($segs.Count - 1)) { Start-CompAnim $pairs[$i][1] ([Windows.UIElement]::OpacityProperty) 1 160 }
         Start-CompAnim $m.Ghost ([Windows.UIElement]::OpacityProperty) 0.9 160
         $m.Ring.BeginAnimation([Windows.UIElement]::OpacityProperty, $m.RingAnim)
+        foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { $m.Ring.RenderTransform.BeginAnimation($p, $m.Ring.RenderTransform.Tag) }
         foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Start-CompAnim $m.Ghost.RenderTransform $p 1 260 0.6 -ease (New-CompEase 'back' 'EaseOut') }
     }
+}
+function Stop-CompMagRing($m) {
+    $m.Ring.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $m.Key = ''
+    foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { $m.Ring.RenderTransform.BeginAnimation($p, $null) }
 }
 # Glisse jusqu'a sa place (synchronise avec l'affichage : sans a-coups), depasse un peu, puis
 # s'ecrase contre le bord et reprend sa forme
@@ -708,6 +714,40 @@ function Set-CompProps($c, [string]$mood) {
         else { $el.Visibility = 'Collapsed' }
     }
     if ($mood -eq 'busy') { Set-CompThinkPos $c }
+    Update-CompPropAnims $c $mood
+}
+# Animations en boucle des accessoires : lancees quand l'accessoire apparait, arretees quand il
+# disparait (sinon elles tournaient sans fin, caches compris : 4 a 5 % du processeur au repos)
+function Update-CompPropAnims($c, [string]$mood) {
+    $want = @{ busy = $mood -eq 'busy'; ask = $mood -eq 'waiting'; sweat = $mood -eq 'worried' }
+    if (-not $c.PropAnims) { $c.PropAnims = @{} }
+    $Y = [Windows.Media.TranslateTransform]::YProperty; $O = [Windows.UIElement]::OpacityProperty; $SX = [Windows.Media.ScaleTransform]::ScaleXProperty
+    foreach ($g in 'busy', 'ask', 'sweat') {
+        if ([bool]$c.PropAnims[$g] -eq $want[$g]) { continue }
+        $c.PropAnims[$g] = $want[$g]
+        $on = $want[$g]
+        switch ($g) {
+            'busy' {
+                # Reflexion : trois points qui sautillent ; ecran qui vacille, curseur, lignes de code ; trait lumineux
+                if ($on) {
+                    Start-CompAnim $c.TB1 $O 0.35 600 1 -Loop -ease (New-CompEase)
+                    Start-CompAnim $c.TB2 $O 0.35 600 1 -Loop -ease (New-CompEase) -delay 300
+                    $i = 0; foreach ($t in $c.T1, $c.T2, $c.T3) { Start-CompAnim $t.RenderTransform $Y -4 380 2 -Loop -ease (New-CompEase) -delay ($i * 130); $i++ }
+                    Start-CompAnim $c.ScreenGlow $O 0.5 260 0.2 -Loop
+                    Start-CompAnim $c.LaptopLed $O 0 420 1 -Loop
+                    $i = 0; foreach ($l in $c.CodeL1, $c.CodeL2, $c.CodeL3) { Start-CompAnim $l.RenderTransform $SX 1 (700 + 260 * $i) 0.15 -Loop -delay (180 * $i); $i++ }
+                    Start-CompSpinner $c
+                } else {
+                    foreach ($e in $c.TB1, $c.TB2, $c.ScreenGlow, $c.LaptopLed) { $e.BeginAnimation($O, $null) }
+                    foreach ($t in $c.T1, $c.T2, $c.T3) { $t.RenderTransform.BeginAnimation($Y, $null) }
+                    foreach ($l in $c.CodeL1, $c.CodeL2, $c.CodeL3) { $l.RenderTransform.BeginAnimation($SX, $null) }
+                    $c.Spinner.BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $null)
+                }
+            }
+            'ask' { if ($on) { Start-CompAnim $c.PropAsk.RenderTransform $Y -4 420 0 -Loop -ease (New-CompEase) } else { $c.PropAsk.RenderTransform.BeginAnimation($Y, $null) } }
+            'sweat' { if ($on) { Start-CompAnim $c.SweatDrop.RenderTransform $Y 7 900 0 -Loop -ease (New-CompEase) } else { $c.SweatDrop.RenderTransform.BeginAnimation($Y, $null) } }
+        }
+    }
 }
 
 # --- Plein ecran (jeu, video, presentation) : il se cache ; ne pas deranger : il se tait ---
@@ -783,22 +823,9 @@ function New-Companion {
     Start-CompAnim $c.Bob ([Windows.Media.TranslateTransform]::YProperty) -3 1700 3 -Loop -ease (New-CompEase)
     Start-CompAnim $c.Breath ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.035 2300 0.975 -Loop -ease (New-CompEase)
     Start-CompAnim $c.Breath ([Windows.Media.ScaleTransform]::ScaleXProperty) 0.985 2300 1.02 -Loop -ease (New-CompEase)
-    # Reflexion : trois points qui sautillent, arc qui tourne
-    Start-CompAnim $c.TB1 ([Windows.UIElement]::OpacityProperty) 0.35 600 1 -Loop -ease (New-CompEase)
-    Start-CompAnim $c.TB2 ([Windows.UIElement]::OpacityProperty) 0.35 600 1 -Loop -ease (New-CompEase) -delay 300
-    $i = 0; foreach ($t in $c.T1, $c.T2, $c.T3) {
-        $t.RenderTransform = New-Object Windows.Media.TranslateTransform
-        Start-CompAnim $t.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 380 2 -Loop -ease (New-CompEase) -delay ($i * 130); $i++
-    }
-    # Accessoires : lumiere de l'ecran qui vacille (il tape), voyant, goutte qui glisse, ? qui sautille,
-    # trait lumineux qui fait le tour de la silhouette
-    Start-CompAnim $c.ScreenGlow ([Windows.UIElement]::OpacityProperty) 0.5 260 0.2 -Loop
-    # Curseur qui clignote, lignes de code qui s'ecrivent
-    Start-CompAnim $c.LaptopLed ([Windows.UIElement]::OpacityProperty) 0 420 1 -Loop
-    $i = 0; foreach ($l in $c.CodeL1, $c.CodeL2, $c.CodeL3) { Start-CompAnim $l.RenderTransform ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 (700 + 260 * $i) 0.15 -Loop -delay (180 * $i); $i++ }
-    Start-CompAnim $c.SweatDrop.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) 7 900 0 -Loop -ease (New-CompEase)
-    Start-CompAnim $c.PropAsk.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 420 0 -Loop -ease (New-CompEase)
-    Start-CompSpinner $c
+    # Accessoires (reflexion, ordinateur, ?, goutte, trait lumineux) : animes seulement quand ils se
+    # voient (Update-CompPropAnims) ; caches, ils ne coutent rien
+    foreach ($t in $c.T1, $c.T2, $c.T3) { $t.RenderTransform = New-Object Windows.Media.TranslateTransform }
     # Souris : survol = eventail ; glisser = le poser ou on veut (aimant pres d'un bord) ; clic = ouvre /
     # ferme l'eventail ; caresse (va-et-vient) = content ; secoue en glissant = tete qui tourne ;
     # clics en rafale = chatouille ; molette = boing ; clic droit = petit menu
@@ -953,15 +980,29 @@ function Update-CompLook {
     $c = $script:Comp
     if ($c.Drag) { return }
     $p = [Windows.Forms.Cursor]::Position
+    # Souris immobile, meme humeur, compagnon pas deplace : rien a recalculer
+    $key = "$($p.X),$($p.Y),$($c.Mood),$($c.Window.Left),$($c.Window.Top),$($c.FanOpen)"
+    if (-not $c.LookDirty -and $key -eq $c.LookKey) { return }
+    $c.LookKey = $key
     $dx = $p.X / $c.Scale - ($c.Window.Left + $c.BX); $dy = $p.Y / $c.Scale - ($c.Window.Top + $c.BY)
     $dist = [Math]::Sqrt($dx * $dx + $dy * $dy)
     if ($c.FanOpen -or $dist -lt 170) {
         $k = $(if ($dist -gt 1) { [Math]::Min(3.2, $dist / 50) / $dist } else { 0 })
         $tx = $dx * $k; $ty = $dy * $k
+    } elseif ($c.Mood -eq 'busy') {
+        # Il lit son ecran : une seule boucle douce (20 images/s) au lieu de relancer une animation
+        # 10 fois par seconde (c'etait l'essentiel du processeur pris par le compagnon qui travaille)
+        if ($c.LookLoop -ne 'busy' -or $c.LookDirty) {
+            $c.LookLoop = 'busy'; $c.LookDirty = $false; $c.LookTo = $null
+            Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::XProperty) -0.8 2000 -3.6 -Loop -ease (New-CompEase 'sine' 'EaseInOut')
+            Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::YProperty) 2.7 1000 1.7 -Loop -ease (New-CompEase 'sine' 'EaseInOut')
+        }
+        return
     } else {
         $g = Get-CompGaze $c.Mood ([Environment]::TickCount)
         $tx = $g.X; $ty = $g.Y
     }
+    $c.LookLoop = ''
     if (-not $c.LookDirty -and $null -ne $c.LookTo -and [Math]::Abs($tx - $c.LookTo.X) + [Math]::Abs($ty - $c.LookTo.Y) -lt 0.15) { return }
     $c.LookTo = @{ X = $tx; Y = $ty }; $c.LookDirty = $false
     Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::XProperty) $tx 240 -ease (New-CompEase 'sine' 'EaseOut')
