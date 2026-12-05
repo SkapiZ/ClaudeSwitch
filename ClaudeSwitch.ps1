@@ -1682,10 +1682,7 @@ function Install-Update {
             if ($f -match '[\\/:]' -or $f -like '*..*') { throw (T 'update.badname' $f) }
             # update.json : exactement celui dont la signature a ete verifiee
             if ($f -eq 'update.json') { [IO.File]::WriteAllBytes((Join-Path $tmp $f), $script:RemoteJson); continue }
-            $t = $script:Http.GetByteArrayAsync((Get-UpdateUrl $f))
-            while (-not $t.IsCompleted) { Wait-Pump 100 }
-            if ($t.Status -ne 'RanToCompletion') { throw (T 'update.dlfail' $f) }
-            [IO.File]::WriteAllBytes((Join-Path $tmp $f), $t.Result)
+            [IO.File]::WriteAllBytes((Join-Path $tmp $f), (Get-UpdateBytes $f))
         }
         Show-Busy (T 'update.checking')
         # Empreintes d'abord : aucun fichier n'est lance (Test-UpdateFiles le fait) avant d'etre verifie

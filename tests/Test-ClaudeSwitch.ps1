@@ -316,6 +316,26 @@ try {
     $src = Get-Content (Join-Path $repoDir 'ClaudeSwitch.ps1') -Raw
     $inst = $src.Substring($src.IndexOf('function Install-Update'))
     Check 'empreintes verifiees avant d''executer la nouvelle version' ($inst.IndexOf('Test-UpdateHashes $tmp') -gt 0 -and $inst.IndexOf('Test-UpdateHashes $tmp') -lt $inst.IndexOf('Test-UpdateFiles $tmp'))
+    # Telechargement : un echec passager (connexion coupee pendant la veille) est rattrape par un nouvel essai
+    $script:FakeFails = 0
+    $newFakeHttp = { param([int]$failFirst)
+        $o = [pscustomobject]@{ Fail = $failFirst }
+        $o | Add-Member ScriptMethod GetByteArrayAsync { param($u)
+            $tcs = New-Object 'Threading.Tasks.TaskCompletionSource[byte[]]'
+            if ($script:FakeFails -lt $this.Fail) { $script:FakeFails++; [void]$tcs.TrySetException((New-Object Net.Http.HttpRequestException('connexion fermee'))) } else { [void]$tcs.TrySetResult([byte[]](1, 2, 3)) }
+            $tcs.Task }
+        $o | Add-Member ScriptMethod Dispose { }
+        $o }
+    $keepHttp = $script:Http; $realNewHttp = ${function:New-UpdateHttp}
+    if (-not (Get-Command Get-UpdateUrl -ErrorAction SilentlyContinue)) { function Get-UpdateUrl([string]$n) { "https://exemple.invalid/$n" } }
+    $script:FailFirst = 2
+    function New-UpdateHttp([int]$sec) { & $newFakeHttp $script:FailFirst }
+    $script:Http = & $newFakeHttp 2
+    $dlOk = $null; $dlErr = Throws { $script:dlOk = Get-UpdateBytes 'ClaudeSwitch.ps1' }
+    $script:FakeFails = 0; $script:FailFirst = 99; $script:Http = & $newFakeHttp 99
+    $dlFail = Throws { [void](Get-UpdateBytes 'ClaudeSwitch.ps1') }
+    $script:Http = $keepHttp; ${function:New-UpdateHttp} = $realNewHttp
+    Check 'mise a jour : telechargement reessaye apres un echec passager, abandon apres 4 essais' ($dlErr -eq '' -and (@($script:dlOk) -join ',') -eq '1,2,3' -and $dlFail -like '*ClaudeSwitch.ps1*') "$dlErr / $dlFail"
 
     Write-Host 'Notes de patch'
     $localManifest = [pscustomobject]@{ history = @(

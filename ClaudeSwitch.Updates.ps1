@@ -124,6 +124,34 @@ function Test-UpdateSignature([byte[]]$data, [string]$sigText, [string[]]$keys =
 # Verification en arriere-plan (icone pres de l'horloge) : meme chemin que la fenetre (dernier commit,
 # ses tests, update.json et sa signature), sans rien bloquer. Start-BgUpdateCheck lance, Step-BgUpdateCheck
 # avance d'un cran a chaque appel ; une fois fini, $script:BgUpd.Result = manifeste plus recent (ou $null).
+# Telechargement d'un fichier de mise a jour, avec jusqu'a 4 essais. Une connexion gardee ouverte peut
+# avoir ete coupee pendant la veille du PC ou un changement de Wi-Fi : le premier essai echoue alors
+# d'un coup, le suivant passe. A chaque nouvel essai : connexion neuve, et un peu plus de patience.
+# La vraie raison de l'echec est notee au journal.
+function New-UpdateHttp([int]$sec) {
+    $h = New-Object Net.Http.HttpClient; $h.Timeout = [TimeSpan]::FromSeconds($sec)
+    $h.DefaultRequestHeaders.UserAgent.ParseAdd('ClaudeSwitch'); $h.DefaultRequestHeaders.ConnectionClose = $true
+    return $h
+}
+function Get-UpdateBytes([string]$name, [int]$tries = 4) {
+    $why = ''
+    for ($i = 1; $i -le $tries; $i++) {
+        $h = $(if ($i -eq 1) { $script:Http } else { New-UpdateHttp (30 * $i) })
+        try {
+            $t = $h.GetByteArrayAsync((Get-UpdateUrl $name))
+            while (-not $t.IsCompleted) { Wait-Pump 100 }
+            if ($t.Status -eq 'RanToCompletion') {
+                if ($i -gt 1) { Write-Log "Mise a jour : $name telecharge (essai $i)" }
+                return [byte[]]$t.Result
+            }
+            $why = $(if ($t.Exception) { Format-CrashInfo $t.Exception } else { 'delai depasse' })
+        } catch { $why = Format-CrashInfo $_.Exception }
+        finally { if ($i -gt 1) { $h.Dispose() } }
+        Write-Log "Mise a jour : $name, essai $i/$tries echoue ($why)"
+        if ($i -lt $tries) { Wait-Pump (1500 * $i) }
+    }
+    throw (T 'update.dlfail' $name)
+}
 function Start-BgUpdateCheck {
     $script:BgUpd = $null
     if (-not (Get-Setting 'updateCheck' $true)) { return }

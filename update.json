@@ -1,10 +1,10 @@
 {
-    "version": "1.41.1",
+    "version": "1.41.2",
     "importance": "normal",
-    "notes": "• Chien plus mignon : oreilles rondes, museau clair, truffe qui brille et petite langue qui dépasse",
+    "notes": "• Mise à jour plus fiable : un téléchargement coupé (PC sorti de veille, Wi-Fi qui change) est réessayé tout seul au lieu d'afficher « Téléchargement impossible »\n• Le journal note la vraie raison d'un téléchargement qui échoue",
     "sha256": {
-        "ClaudeSwitch.ps1": "B57AF06EF56B849E76FCDC115E1CD6533C7815BD4B90F230E6B4F3FD6FA190E3",
-        "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
+        "ClaudeSwitch.ps1": "1F10CF83DBC405D99B8D17AFFDA0C2EA7DBEAF38D077AECCAE2435510CD203C8",
+        "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "F7C0BFCFF08DC88E38F9AECC638F62D0D2BE4C1DBAE694A23D32D6CAD24A3840",
         "ClaudeSwitch.Compagnon.ps1": "841CFB1D3ABC862D93059CCA5D592F55DFFCEE181B64AB3C400E3E0CB1E0AF27",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Chien plus mignon : oreilles rondes, museau clair, truffe qui brille et petite langue qui dépasse",
-        "en": "• Cuter dog: round ears, light muzzle, shiny nose and a little tongue sticking out",
-        "es": "• Perro más mono: orejas redondas, hocico claro, nariz brillante y una lengüita fuera",
-        "de": "• Süßerer Hund: runde Ohren, helle Schnauze, glänzende Nase und eine kleine herausgestreckte Zunge",
-        "pt": "• Cão mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
-        "pt-BR": "• Cachorro mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
-        "it": "• Cane più carino: orecchie tonde, muso chiaro, nasino lucido e una linguetta di fuori",
-        "nl": "• Schattigere hond: ronde oren, lichte snuit, glimmende neus en een tongetje dat uitsteekt"
+        "fr": "• Mise à jour plus fiable : un téléchargement coupé (PC sorti de veille, Wi-Fi qui change) est réessayé tout seul au lieu d'afficher « Téléchargement impossible »\n• Le journal note la vraie raison d'un téléchargement qui échoue",
+        "en": "• More reliable updates: an interrupted download (PC waking from sleep, Wi-Fi changing) is retried automatically instead of showing \"Download failed\"\n• The log records the real reason a download fails",
+        "es": "• Actualización más fiable: una descarga cortada (PC que sale de suspensión, Wi-Fi que cambia) se reintenta sola en vez de mostrar «Descarga imposible»\n• El registro anota la verdadera causa de una descarga fallida",
+        "de": "• Zuverlässigere Updates: Ein abgebrochener Download (PC aus dem Ruhezustand, WLAN-Wechsel) wird automatisch wiederholt, statt „Download nicht möglich“ anzuzeigen\n• Das Protokoll nennt den wahren Grund eines fehlgeschlagenen Downloads",
+        "pt": "• Atualização mais fiável: uma transferência interrompida (PC a sair da suspensão, Wi-Fi a mudar) é repetida sozinha em vez de mostrar «Transferência impossível»\n• O registo anota a verdadeira causa de uma transferência falhada",
+        "pt-BR": "• Atualização mais confiável: um download interrompido (PC saindo da suspensão, Wi-Fi mudando) é repetido sozinho em vez de mostrar \"Download impossível\"\n• O log anota o motivo real de um download que falha",
+        "it": "• Aggiornamento più affidabile: un download interrotto (PC che esce dalla sospensione, Wi-Fi che cambia) viene ritentato da solo invece di mostrare «Download impossibile»\n• Il registro annota il vero motivo di un download fallito",
+        "nl": "• Betrouwbaardere updates: een onderbroken download (pc uit slaapstand, wifi die wisselt) wordt vanzelf opnieuw geprobeerd in plaats van 'Downloaden mislukt' te tonen\n• Het logboek noteert de echte reden van een mislukte download"
     },
     "history": [
+        {
+            "version": "1.41.2",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Mise à jour plus fiable : un téléchargement coupé (PC sorti de veille, Wi-Fi qui change) est réessayé tout seul au lieu d'afficher « Téléchargement impossible »\n[better] Le journal note la vraie raison d'un téléchargement qui échoue",
+                "en": "[fix] More reliable updates: an interrupted download (PC waking from sleep, Wi-Fi changing) is retried automatically instead of showing \"Download failed\"\n[better] The log records the real reason a download fails",
+                "es": "[fix] Actualización más fiable: una descarga cortada (PC que sale de suspensión, Wi-Fi que cambia) se reintenta sola en vez de mostrar «Descarga imposible»\n[better] El registro anota la verdadera causa de una descarga fallida",
+                "de": "[fix] Zuverlässigere Updates: Ein abgebrochener Download (PC aus dem Ruhezustand, WLAN-Wechsel) wird automatisch wiederholt, statt „Download nicht möglich“ anzuzeigen\n[better] Das Protokoll nennt den wahren Grund eines fehlgeschlagenen Downloads",
+                "pt": "[fix] Atualização mais fiável: uma transferência interrompida (PC a sair da suspensão, Wi-Fi a mudar) é repetida sozinha em vez de mostrar «Transferência impossível»\n[better] O registo anota a verdadeira causa de uma transferência falhada",
+                "pt-BR": "[fix] Atualização mais confiável: um download interrompido (PC saindo da suspensão, Wi-Fi mudando) é repetido sozinho em vez de mostrar \"Download impossível\"\n[better] O log anota o motivo real de um download que falha",
+                "it": "[fix] Aggiornamento più affidabile: un download interrotto (PC che esce dalla sospensione, Wi-Fi che cambia) viene ritentato da solo invece di mostrare «Download impossibile»\n[better] Il registro annota il vero motivo di un download fallito",
+                "nl": "[fix] Betrouwbaardere updates: een onderbroken download (pc uit slaapstand, wifi die wisselt) wordt vanzelf opnieuw geprobeerd in plaats van 'Downloaden mislukt' te tonen\n[better] Het logboek noteert de echte reden van een mislukte download"
+            }
+        },
         {
             "version": "1.41.1",
             "date": "2026-12-05",
