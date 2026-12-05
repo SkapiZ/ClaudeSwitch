@@ -3034,7 +3034,6 @@ function Show-DuoView {
     $ui.BtnDuoJoin.Visibility = $(if ($on) { 'Collapsed' } else { 'Visible' })
     $ui.DuoOptions.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' })
     $ui.DuoName.Text = [string](Get-Setting 'duoName' '')
-    $ui.ToggleDuoShare.IsChecked = [bool](Get-Setting 'duoShare' $false)
     $ui.ToggleCompSounds.IsChecked = [bool](Get-Setting 'compSounds' $true)
 }
 function Invoke-DuoTestUi {
@@ -3084,7 +3083,6 @@ $ui.DuoName.Add_LostFocus({
     $n = Get-DuoClean $ui.DuoName.Text 30
     [void](Sync-State); [void](Get-Setting 'duoName' ''); if ($script:State.settings.duoName -ne $n) { $script:State.settings.duoName = $n; Save-State }
 })
-$ui.ToggleDuoShare.Add_Click({ [void](Sync-State); [void](Get-Setting 'duoShare' $false); $script:State.settings.duoShare = [bool]$ui.ToggleDuoShare.IsChecked; Save-State })
 $ui.ToggleCompSounds.Add_Click({ [void](Sync-State); [void](Get-Setting 'compSounds' $true); $script:State.settings.compSounds = [bool]$ui.ToggleCompSounds.IsChecked; Save-State })
 $ui.BtnExport.Add_Click({
     $dlg = New-Object Microsoft.Win32.SaveFileDialog

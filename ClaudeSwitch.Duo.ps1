@@ -3,16 +3,15 @@
 
 # ---------------------------------------------------------------------
 #  A deux : un petit robot Discord, dans un serveur prive a vous deux. Deux salons : les rapports
-#  (Signaler un souci) et "a deux" (coucous, et si on veut "Claude a fini"). L'app ecrit et lit ces
+#  (Signaler un souci) et "a deux" (coucous). L'app ecrit et lit ces
 #  salons par l'API de Discord, rien d'autre.
 #  Le jeton du robot est chiffre pour l'utilisateur Windows (DPAPI) : recopie ailleurs, il ne sert
 #  a rien. Il n'est jamais dans le code, ni dans Ma configuration.
 #  Reglages : duoKey (jeton chiffre), duoReports et duoChat (numeros des salons), duoName (mon prenom),
-#  duoPartner (prenom de l'autre, appris de ses messages), duoShare (dire quand Claude a fini),
-#  duoId (cette installation), duoLast (dernier message lu)
+#  duoPartner (prenom de l'autre, appris de ses messages), duoId (cette installation), duoLast (dernier message lu)
 # ---------------------------------------------------------------------
 $script:DuoApi = 'https://discord.com/api/v10'
-$DuoKinds = 'heart', 'hug', 'coffee', 'think', 'done'
+$DuoKinds = 'heart', 'hug', 'coffee', 'think'
 function Protect-DuoText([string]$s) {
     Add-Type -AssemblyName System.Security
     [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($s), $null, 'CurrentUser'))
@@ -167,7 +166,7 @@ function Send-DuoKind([string]$kind) {
     $cfg = Get-DuoConfig
     if (-not $cfg) { return }
     $p = Get-DuoPartner
-    $say = $(if ($kind -eq 'done') { '' } elseif ($p) { T 'duo.sent' $p } else { T 'duo.sent.anon' })
+    $say = $(if ($p) { T 'duo.sent' $p } else { T 'duo.sent.anon' })
     [void]$script:Duo.Sends.Add(@{ Task = (Send-DuoMessage $cfg $cfg.Chat (Format-DuoOut $kind (Get-DuoName) $cfg.Id)); Say = $say })
     if ($say -and $script:Comp) { New-CompFx 3 ([string][char]0x2665) '#FF7A9A' }
 }
@@ -214,14 +213,13 @@ function Invoke-DuoEvent($e) {
     $text = $(if ($e.Kind -eq 'text') { T 'duo.in.text' $name $e.Text } else { T "duo.in.$($e.Kind)" $name })
     Add-AlertHistory $text '#FF8CC8'
     if ($script:Comp -and -not (Test-CompDnd)) {
-        if ($e.Kind -eq 'done') { Show-CompSay $text '#8CEBD7' 6; return }
         Invoke-CompReact 'happy' $text '#FF8CC8' $(if ($e.Kind -eq 'text') { 10 } else { 7 })
         $g = $(switch ($e.Kind) { 'coffee' { [string][char]0x2615 } 'think' { [string][char]0x2601 } 'text' { [string][char]0x2709 } default { [string][char]0x2665 } })
         New-CompFx 5 $g '#FF7A9A'
         [void](Play-CompSound 'duo')
         return
     }
-    if ($e.Kind -eq 'done' -or (Test-CompDnd)) { return }
+    if (Test-CompDnd) { return }
     try {
         if ($script:Toasts) { Send-ToastXml (New-DuoToastXml $text) 'duo'; return }
     } catch { Write-Log "Notification (a deux) : $_" }
@@ -231,14 +229,6 @@ function New-DuoToastXml([string]$text) {
     $e = [Security.SecurityElement]::Escape($text)
     return '<toast launch="claudeswitch:open" activationType="protocol"><visual><binding template="ToastGeneric"><text>' + $e + '</text></binding></visual></toast>'
 }
-# Claude a fini une session : on le dit a l'autre si on l'a choisi (5 min d'ecart au moins)
-function Send-DuoDone {
-    if (-not [bool](Get-Setting 'duoShare' $false)) { return }
-    if (((Get-Date) - $script:Duo.LastDone).TotalMinutes -lt 5) { return }
-    $script:Duo.LastDone = Get-Date
-    Send-DuoKind 'done'
-}
-
 # ---------------------------------------------------------------------
 #  Sons : seulement les utiles (Claude a fini, Claude t'attend, un coucou). Petits sons fabriques ici,
 #  doux et courts. Jamais en ne pas deranger, en reunion, en plein ecran.

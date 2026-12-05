@@ -187,7 +187,6 @@ function Update-CodeWatch {
     if ($r.Alert) {
         $wait = $r.Alert.Kind -eq 'waiting'
         try { Add-ContextAlert $r.Alert.Kind } catch {}
-        if (-not $wait) { try { Send-DuoDone } catch { Write-Log "A deux : $_" } }
         Add-AlertHistory ((T $(if ($wait) { 'comp.waiting' } else { 'comp.done' }) (Get-AlertTitle $r.Alert)) + ' · ' + $r.Alert.Account.name) $(if ($wait) { '#FFB38A' } else { '#8CEBD7' }) ([int]$r.Alert.Session.Pid)
     }
     if ($r.Alert -and $script:Comp) {
