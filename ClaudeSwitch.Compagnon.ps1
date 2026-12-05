@@ -426,10 +426,14 @@ function Invoke-CompBoing {
 }
 
 # --- Petit menu du clic droit ---
-function Show-CompMenu {
+function Show-CompMenu([string]$page = '') {
     $c = $script:Comp; Hide-CompSay; Close-CompFan
     $c.MenuBody.Children.Clear()
     $items = @(@('open', [char]0xE8A7, (T 'tray.open')), @('style', [char]0xE790, (T 'nav.style')), @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })), @('hide', [char]0xED1A, (T 'tray.bubble.hide')), @('quit', [char]0xE7E8, (T 'app.quit')))
+    # A deux (Discord relie) : coucous a l'autre, dans un second menu
+    $duoOn = $false; try { $duoOn = [bool](Get-DuoConfig) } catch {}
+    if ($duoOn -and $page -ne 'duo') { $pn = Get-DuoPartner; $items = @(, @('duo', [char]0xEB51, $(if ($pn) { T 'duo.menu' $pn } else { T 'duo.menu.anon' }))) + $items }
+    if ($page -eq 'duo') { $items = @(@('duo:heart', [char]0xEB51, (T 'duo.menu.heart')), @('duo:hug', [char]0xE76E, (T 'duo.menu.hug')), @('duo:coffee', [char]0xEC32, (T 'duo.menu.coffee')), @('duo:think', [char]0xE8BD, (T 'duo.menu.think')), @('back', [char]0xE72B, (T 'duo.menu.back'))) }
     foreach ($it in $items) {
         $b = New-Object Windows.Controls.Border; $b.CornerRadius = 9; $b.Padding = '9,7'; $b.Cursor = 'Hand'; $b.Tag = $it[0]
         $b.Background = [Windows.Media.Brushes]::Transparent
@@ -439,7 +443,14 @@ function Show-CompMenu {
         [void]$sp.Children.Add($g); [void]$sp.Children.Add($t); $b.Child = $sp
         $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#2E2740' })
         $b.Add_MouseLeave({ param($s, $e) $s.Background = [Windows.Media.Brushes]::Transparent })
-        $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Hide-CompMenu; if ([string]$s.Tag -eq 'dnd') { Set-CompDnd (-not (Test-CompDnd)) } elseif ($script:CompOnMenu) { & $script:CompOnMenu ([string]$s.Tag) } })
+        $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true
+            $tag = [string]$s.Tag
+            if ($tag -eq 'duo') { Show-CompMenu 'duo'; return }
+            if ($tag -eq 'back') { Show-CompMenu; return }
+            Hide-CompMenu
+            if ($tag -eq 'dnd') { Set-CompDnd (-not (Test-CompDnd)) }
+            elseif ($tag -like 'duo:*') { try { Send-DuoKind $tag.Substring(4) } catch { Write-Log "A deux : $_" } }
+            elseif ($script:CompOnMenu) { & $script:CompOnMenu $tag } })
         [void]$c.MenuBody.Children.Add($b)
     }
     $c.Menu.Opacity = 0; $c.Menu.Visibility = 'Visible'
@@ -1069,11 +1080,13 @@ function Wake-Comp {
 function Invoke-CompIdleAct([string]$act = '', [int]$delay = 0) {
     $c = $script:Comp
     if ($script:CompNoAnim -or $c.Hidden) { return }
+    if (-not $act -and $script:Ctx -and $script:Ctx.Eco) { return }
     if (-not $act) {
         $h = (Get-Date).Hour; $bored = ((Get-Date) - $c.LastEvent).TotalMinutes
         $acts = @('glance', 'glance', 'glance', 'hum', 'stretch', 'gesture', 'gesture')
         if ($h -ge 22 -or $h -lt 6 -or $bored -ge 8) { $acts += 'yawn', 'yawn', 'yawn' } else { $acts += 'yawn' }
         $act = $acts | Get-Random
+        if ($act -eq 'hum' -and ($c.Quiet -or $c.Dancing)) { $act = 'glance' }
     }
     switch ($act) {
         'glance' {
@@ -1095,6 +1108,19 @@ function Invoke-CompIdleAct([string]$act = '', [int]$delay = 0) {
             $c.YawnTimer.Stop(); $c.YawnTimer.Start()
         }
         'gesture' { Invoke-CompGesture }
+    }
+}
+# Musique ou video en cours : il se dandine (boucle douce a 20 images/s, arretee des que ca s'arrete)
+function Set-CompDance($c, [bool]$on) {
+    if ([bool]$c.Dancing -eq $on) { return }
+    $c.Dancing = $on
+    $bx = [Windows.Media.TranslateTransform]::XProperty; $by = [Windows.Media.TranslateTransform]::YProperty
+    if ($on) {
+        Start-CompAnim $c.Bob $bx 2.5 480 -2.5 -Loop -ease (New-CompEase 'sine' 'EaseInOut')
+        Start-CompAnim $c.Bob $by -3.5 240 0.5 -Loop -ease (New-CompEase 'quad' 'EaseOut')
+    } else {
+        Start-CompAnim $c.Bob $bx 0 300
+        Start-CompAnim $c.Bob $by -3 1700 3 -Loop -ease (New-CompEase)
     }
 }
 function Stop-CompYawn {

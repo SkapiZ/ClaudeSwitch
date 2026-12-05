@@ -183,8 +183,11 @@ function Update-CodeWatch {
     $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
     $script:SessPrev = $r.Seen
     $script:SessBusy = $r.Busy
+    $script:ToastSilent = $false
     if ($r.Alert) {
         $wait = $r.Alert.Kind -eq 'waiting'
+        try { Add-ContextAlert $r.Alert.Kind } catch {}
+        if (-not $wait) { try { Send-DuoDone } catch { Write-Log "A deux : $_" } }
         Add-AlertHistory ((T $(if ($wait) { 'comp.waiting' } else { 'comp.done' }) (Get-AlertTitle $r.Alert)) + ' · ' + $r.Alert.Account.name) $(if ($wait) { '#FFB38A' } else { '#8CEBD7' }) ([int]$r.Alert.Session.Pid)
     }
     if ($r.Alert -and $script:Comp) {
@@ -195,6 +198,8 @@ function Update-CodeWatch {
             if ($r.Alert.Kind -eq 'waiting') { Invoke-CompReact 'worried' $(if ($ad) { T 'comp.waiting.ask' (Get-AlertTitle $r.Alert) $ad } else { T 'comp.waiting' (Get-AlertTitle $r.Alert) }) '#FFB38A' 9 }
             elseif ($pl -and $pl.Total -gt 1 -and $pl.Done -eq $pl.Total) { Invoke-CompReact 'happy' (T 'comp.done.plan' (Get-AlertTitle $r.Alert) $pl.Total) '#8CEBD7' 7 }
             else { Invoke-CompReact 'happy' (T 'comp.done' (Get-AlertTitle $r.Alert)) '#8CEBD7' 7 }
+            # Son utile (fini / t'attend) ; la notification Windows eventuelle reste alors muette
+            if (-not (Test-SessionInFront $r.Alert.Session $all)) { $script:ToastSilent = Play-CompSound $(if ($r.Alert.Kind -eq 'waiting') { 'ask' } else { 'done' }) }
         } catch { Write-Log "Compagnon : $_" }
     }
     if (-not $r.Alert -or -not (Get-Setting 'notifyCode' $true) -or (Test-CompDnd)) { return }
@@ -493,6 +498,8 @@ $timer.Add_Tick({
             }
         }
     }
+    try { Update-Duo } catch { Write-Log "A deux : $_" }
+    if ($script:SlowTick % 5 -eq 4) { try { Update-Context } catch { Write-Log "Contexte : $_" } }
     if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
     if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
 })

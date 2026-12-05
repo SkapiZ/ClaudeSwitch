@@ -823,14 +823,75 @@ try {
     $rep = Get-ProblemReport @('[ok] tout va bien')
     Check 'rapport : version, etat et journal' ($rep -match [regex]::Escape("v$AppVersion") -and $rep -match 'tout va bien' -and $rep -match 'Essai avec')
     Check 'rapport : sans e-mail ni dossier personnel' ($rep -notmatch 'moi@exemple' -and -not $rep.Contains($env:USERPROFILE) -and $rep -notmatch '@example\.com')
-    Check 'rapport : adresse d''envoi verifiee' ((Test-ReportAddress 'a.b+c@exemple.fr') -and -not (Test-ReportAddress 'x@y') -and -not (Test-ReportAddress 'a@b.fr?bcc=z@w.fr') -and -not (Test-ReportAddress "a@b.fr`nx"))
-    $mu = Get-ReportMailUri 'moi@exemple.fr' "Le compagnon a disparu`r`napres la mise a jour" 'v1 ok'
-    Check 'rapport : e-mail complet quand il est court' ($mu.Full -and $mu.Uri.StartsWith('mailto:moi@exemple.fr?subject=') -and [Uri]::UnescapeDataString($mu.Uri) -match 'disparu' -and [Uri]::UnescapeDataString($mu.Uri) -match 'v1 ok')
-    $ml = Get-ReportMailUri 'moi@exemple.fr' 'Souci' (@(1..400 | ForEach-Object { "ligne $_ du journal avec du texte" }) -join "`r`n")
-    Check 'rapport : e-mail long raccourci, avec la consigne de coller' (-not $ml.Full -and $ml.Uri.Length -le 1900 -and [Uri]::UnescapeDataString($ml.Uri).Contains((T 'report.mail.paste')) -and [Uri]::UnescapeDataString($ml.Uri) -match 'ligne 1 du')
-    Check 'rapport : adresse restauree seulement si valable' ((Get-ConfigValue 'reportTo' 'moi@exemple.fr') -eq 'moi@exemple.fr' -and $null -eq (Get-ConfigValue 'reportTo' 'javascript:x') -and $null -eq (Get-ConfigValue 'reportTo' 3))
     $rf = Save-ProblemReport 'essai'
     Check 'rapport : garde en fichier' ((Test-Path $rf) -and (Get-Content $rf -Raw) -eq 'essai')
+    # A deux (Discord) : code d'invitation, jeton chiffre, messages, envoi et lecture (faux Discord local)
+    $tok = 'MTIzNDU2Nzg5MDEyMzQ1Njc4.GAbCdE.' + ('x' * 38)
+    $inv = ConvertTo-DuoInvite $tok '111111111111111111' '222222222222222222'
+    $back = ConvertFrom-DuoInvite ("  $inv`n")
+    Check 'a deux : code d''invitation aller-retour' ($inv.StartsWith('csduo1-') -and $back.Token -eq $tok -and $back.Chat -eq '222222222222222222' -and $back.Reports -eq '111111111111111111')
+    Check 'a deux : codes faux refuses' ($null -eq (ConvertFrom-DuoInvite 'csduo1-abc') -and $null -eq (ConvertFrom-DuoInvite (ConvertTo-DuoInvite 'pas un jeton' '1' '2')) -and $null -eq (ConvertFrom-DuoInvite 'bonjour'))
+    Set-DuoConfig $back
+    $raw = [string]$script:State.settings.duoKey
+    Check 'a deux : jeton chiffre pour l''utilisateur Windows' ($raw -and -not $raw.Contains('MTIzNDU2') -and (Get-DuoConfig).Token -eq $tok -and (Get-DuoConfig).Id -match '^[0-9a-f]{12}$')
+    $myId = (Get-DuoConfig).Id
+    $out = Format-DuoOut 'heart' 'Sam' $myId
+    Check 'a deux : message lisible avec sa ligne cs:' ($out -match '\*\*Sam\*\*' -and $out -match "-# cs:heart:$myId$")
+    $msgs = ConvertTo-Json -Depth 4 @(
+        @{ id = '305'; content = 'Coucou depuis le tel <:chat:123> @everyone'; author = @{ bot = $false; username = 'lea'; global_name = 'Léa' } },
+        @{ id = '301'; content = (Format-DuoOut 'hug' 'Léa' 'abcdef123456'); author = @{ bot = $true; username = 'robot' } },
+        @{ id = '302'; content = $out; author = @{ bot = $true; username = 'robot' } },
+        @{ id = '303'; content = "x`n-# cs:pirate:abcdef123456"; author = @{ bot = $true; username = 'robot' } },
+        @{ id = '304'; content = 'message du robot sans ligne'; author = @{ bot = $true; username = 'robot' } })
+    $pm = ConvertFrom-DuoMessages $msgs $myId
+    Check 'a deux : messages recus (les miens et les inconnus ignores, dans l''ordre)' ($pm.Last -eq '305' -and $pm.Events.Count -eq 2 -and $pm.Events[0].Kind -eq 'hug' -and $pm.Events[0].From -eq 'Léa' -and $pm.Events[1].Kind -eq 'text' -and $pm.Events[1].From -eq 'Léa' -and $pm.Events[1].Text -eq 'Coucou depuis le tel :chat: @everyone')
+    Check 'a deux : prenoms et textes nettoyes' ((Get-DuoClean ("a" + [char]7 + "*b*_c_`n<x>") 40) -eq 'a bc x' -and (Get-DuoClean ('z' * 50) 10).Length -eq 10)
+    # Faux Discord : repond aux lectures, garde les envois
+    $port = Get-Random -Minimum 40000 -Maximum 50000
+    $fake = [hashtable]::Synchronized(@{ Posts = (New-Object Collections.ArrayList); Auth = '' })
+    $hl = New-Object Net.HttpListener; $hl.Prefixes.Add("http://localhost:$port/"); $hl.Start()
+    $rs = [runspacefactory]::CreateRunspace(); $rs.Open(); $ps = [powershell]::Create(); $ps.Runspace = $rs
+    [void]$ps.AddScript({ param($hl, $fake)
+        while ($hl.IsListening) {
+            try { $cx = $hl.GetContext() } catch { break }
+            $rq = $cx.Request; $path = $rq.Url.PathAndQuery; $fake.Auth = $rq.Headers['Authorization']; $code = 200
+            if ($rq.HttpMethod -eq 'POST') { $sr = New-Object IO.StreamReader($rq.InputStream); [void]$fake.Posts.Add(@{ Path = $path; Type = $rq.ContentType; Body = $sr.ReadToEnd() }); $body = '{"id":"900"}' }
+            elseif ($path -match 'limit=1$') { $body = '[{"id":"100","content":"ancien","author":{"bot":false,"username":"x"}}]' }
+            elseif ($path -match 'after=100') { $body = '[{"id":"101","content":"❤️ **Léa** t''envoie un cœur\n-# cs:heart:abcdef123456","author":{"bot":true,"username":"r"}}]' }
+            elseif ($path -match 'messages') { $body = '[]' }
+            elseif ($path -match '/channels/222222222222222222$') { $body = '{"id":"222222222222222222","name":"a-deux"}' }
+            else { $code = 404; $body = '{"message":"Unknown Channel"}' }
+            $b = [Text.Encoding]::UTF8.GetBytes($body); $cx.Response.StatusCode = $code; $cx.Response.ContentType = 'application/json'
+            $cx.Response.OutputStream.Write($b, 0, $b.Length); $cx.Response.Close()
+        }
+    }).AddArgument($hl).AddArgument($fake)
+    $hlAr = $ps.BeginInvoke()
+    try {
+        $script:DuoApi = "http://localhost:$port"
+        $tl = Test-DuoLink
+        Check 'a deux : test du salon' ($tl.Ok -and $tl.Text -match 'a-deux' -and $fake.Auth -eq "Bot $tok")
+        $script:DuoSeen = @(); function Invoke-DuoEvent($e) { $script:DuoSeen += $e }
+        $script:Duo.NextPoll = [datetime]::MinValue; Update-Duo; $sw = [Diagnostics.Stopwatch]::StartNew(); while ($script:Duo.Task -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 40; Update-Duo }
+        Check 'a deux : premiere lecture sans rejouer l''historique' ([string](Get-Setting 'duoLast' '') -ne '' -and -not @($script:DuoSeen).Count)
+        [void](Sync-State); $script:State.settings.duoLast = '100'; Save-State
+        $script:Duo.NextPoll = [datetime]::MinValue; Update-Duo; $sw = [Diagnostics.Stopwatch]::StartNew(); while ($script:Duo.Task -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 40; Update-Duo }
+        Check 'a deux : coucou de l''autre recu' (@($script:DuoSeen).Count -eq 1 -and $script:DuoSeen[0].Kind -eq 'heart' -and $script:DuoSeen[0].From -eq 'Léa' -and (Get-Setting 'duoLast' '') -eq '101')
+        Send-DuoKind 'coffee'; $sw = [Diagnostics.Stopwatch]::StartNew(); while ($script:Duo.Sends.Count -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 40; Update-Duo }
+        $p1 = @($fake.Posts)[-1]
+        Check 'a deux : coucou envoye, sans mention possible' ($p1.Path -eq '/channels/222222222222222222/messages' -and $p1.Body -match 'cs:coffee:' -and $p1.Body -match '"allowed_mentions":\{"parse":\[\]\}')
+        $rr = Send-DuoReport 'Ca plante' "rapport complet`r`nligne 2"
+        $p2 = @($fake.Posts)[-1]
+        Check 'a deux : rapport envoye avec fichier joint' ($rr.Ok -and $p2.Path -eq '/channels/111111111111111111/messages' -and $p2.Type -match 'multipart/form-data' -and $p2.Body -match 'filename=rapport-\d{8}-\d{6}\.txt' -and $p2.Body -match 'ligne 2' -and $p2.Body -match 'Ca plante')
+        [void](Sync-State); $script:State.settings.duoChat = '333333333333333333'; Save-State
+        Check 'a deux : salon introuvable explique' ((Test-DuoLink).Text -eq (T 'duo.test.404'))
+    } finally { $hl.Stop(); $hl.Close(); $ps.Dispose(); $rs.Dispose(); $script:DuoApi = 'https://discord.com/api/v10' }
+    Set-DuoConfig $null
+    Check 'a deux : deconnecte' ($null -eq (Get-DuoConfig) -and -not [string]$script:State.settings.duoKey)
+    # Sons : petits fichiers WAV fabriques
+    $wav = New-ToneWav $CompSoundNotes.duo
+    $wb = $wav.ToArray()
+    Check 'sons : WAV valable' ([Text.Encoding]::ASCII.GetString($wb, 0, 4) -eq 'RIFF' -and [BitConverter]::ToInt32($wb, 4) -eq $wb.Length - 8 -and $wb.Length -gt 10000 -and $wb.Length -lt 40000)
+    Check 'contexte : inactivite et micro lisibles' ((Get-IdleSeconds) -ge 0 -and ((Test-MicInUse) -is [bool]))
     # Forme des fichiers de Claude : un changement est remarque, puis oublie quand tout redevient normal
     $fcd = Join-Path $tmp 'format-code'; New-Item -ItemType Directory -Force -Path (Join-Path $fcd 'sessions') | Out-Null
     $script:FormatSeen = @{}

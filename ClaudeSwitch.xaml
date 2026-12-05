@@ -544,7 +544,44 @@
                     <TextBlock Text="@@set.compnotif.hint.short@@" ToolTip="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="ToggleCompSounds" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.compsounds@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.compsounds.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
                 <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="@@sec.duo@@" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Group}">
+              <StackPanel>
+                <TextBlock x:Name="DuoStatus" Text="@@duo.status.off@@" Foreground="#9C93AE" FontSize="11.5" TextWrapping="Wrap"/>
+                <WrapPanel Margin="0,10,0,0">
+                  <Button x:Name="BtnDuoJoin" Style="{StaticResource GhostBtn}" Content="@@duo.join@@" Padding="12,5" FontSize="12" Margin="0,0,8,6"/>
+                  <Button x:Name="BtnDuoTest" Style="{StaticResource GhostBtn}" Content="@@duo.test@@" Padding="12,5" FontSize="12" Margin="0,0,8,6"/>
+                  <Button x:Name="BtnDuoSetup" Style="{StaticResource GhostBtn}" Content="@@duo.setup@@" Padding="12,5" FontSize="12" Margin="0,0,8,6"/>
+                  <Button x:Name="BtnDuoLeave" Style="{StaticResource GhostBtn}" Content="@@duo.leave@@" Padding="12,5" FontSize="12" Margin="0,0,8,6"/>
+                </WrapPanel>
+                <StackPanel x:Name="DuoOptions">
+                  <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="@@duo.name@@" Foreground="#F2EEF8" FontSize="13"/>
+                      <TextBlock Text="@@duo.name.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBox x:Name="DuoName" Grid.Column="1" Width="150" FontSize="12.5" Padding="8,5" Margin="12,0,0,0" VerticalAlignment="Center" MaxLength="30" Background="#2C2539" Foreground="#F2EEF8" CaretBrush="#F2EEF8" BorderBrush="#4A4060"/>
+                  </Grid>
+                  <CheckBox x:Name="ToggleDuoShare" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                    <StackPanel>
+                      <TextBlock Text="@@duo.share@@" Foreground="#F2EEF8"/>
+                      <TextBlock Text="@@duo.share.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </CheckBox>
+                </StackPanel>
               </StackPanel>
             </Border>
             <TextBlock Text="@@sec.terminals@@" Style="{StaticResource Section}"/>

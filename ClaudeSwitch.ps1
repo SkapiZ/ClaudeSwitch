@@ -31,7 +31,7 @@ if (-not $LoadOnly -and (Get-Process -Id $PID).MainWindowHandle -ne [IntPtr]::Ze
 # ---------------------------------------------------------------------
 $AppDir     = $PSScriptRoot
 # Morceaux de l'app (fichiers ClaudeSwitch.*.ps1 a cote de celui-ci), charges dans la meme portee
-$AppParts = 'ClaudeSwitch.Updates.ps1', 'ClaudeSwitch.Sessions.ps1', 'ClaudeSwitch.Compagnon.ps1', 'ClaudeSwitch.Icone.ps1'
+$AppParts = 'ClaudeSwitch.Updates.ps1', 'ClaudeSwitch.Sessions.ps1', 'ClaudeSwitch.Compagnon.ps1', 'ClaudeSwitch.Duo.ps1', 'ClaudeSwitch.Icone.ps1'
 function Get-AppPart([string]$name) {
     $f = Join-Path $AppDir $name
     if (-not (Test-Path -LiteralPath $f)) { throw "Fichier de l'app manquant : $name" }
@@ -1021,6 +1021,7 @@ function Get-MixColor([string]$a, [string]$b, [double]$k, [int]$alpha = 255) {
 }
 
 . (Get-AppPart 'ClaudeSwitch.Compagnon.ps1')
+. (Get-AppPart 'ClaudeSwitch.Duo.ps1')
 
 # Clic sur une notification : ramener la fenetre de la session, puis s'arreter
 if ($Focus) {
@@ -2562,6 +2563,7 @@ function Update-SettingsView {
     Show-SharedMaster
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
+    try { Show-DuoView } catch { Write-Log "A deux : $_" }
 }
 
 # --- Bascule depuis l'UI ---
@@ -2986,51 +2988,104 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
-# Signaler un souci : on decrit le probleme, on voit le rapport joint, et un e-mail tout pret s'ouvre
-# vers l'adresse choisie (gardee dans les reglages, jamais dans le code). Le rapport est aussi copie et
-# garde en fichier.
+# Signaler un souci : une phrase (ou rien), et le rapport part dans votre salon Discord des rapports,
+# en fichier joint. Sans Discord relie : rapport copie. Toujours garde aussi en fichier.
 function New-ReportDialog([string]$report) {
-    $d = New-TerminalNameDialog $null '' (T 'report.title') (T 'report.desc.hint') (T 'report.send')
-    $w = $d.Window; $w.Width = 480
-    $desc = $d.Box; $desc.AcceptsReturn = $true; $desc.TextWrapping = 'Wrap'; $desc.Height = 96; $desc.VerticalScrollBarVisibility = 'Auto'; $desc.VerticalContentAlignment = 'Top'
+    $duo = $false; try { $c = Get-DuoConfig; $duo = [bool]($c -and $c.Reports) } catch {}
+    $d = New-TerminalNameDialog $null '' (T 'report.title') (T 'report.desc.hint') $(if ($duo) { T 'report.send' } else { T 'report.copy' })
+    $w = $d.Window; $w.Width = 460
+    $desc = $d.Box; $desc.AcceptsReturn = $true; $desc.TextWrapping = 'Wrap'; $desc.Height = 80; $desc.VerticalScrollBarVisibility = 'Auto'; $desc.VerticalContentAlignment = 'Top'
     $sp = $desc.Parent; $i = $sp.Children.IndexOf($desc) + 1
-    $mkLabel = { param($t) $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.Foreground = Brush '#9C93AE'; $l.FontSize = 11; $l.Margin = '0,12,0,4'; $l.TextWrapping = 'Wrap'; $l }
-    $sp.Children.Insert($i++, (& $mkLabel (T 'report.to')))
-    $to = New-Object Windows.Controls.TextBox; $to.Text = [string](Get-Setting 'reportTo' ''); $to.FontSize = 12.5; $to.Padding = '8,5'
-    $to.Background = Brush '#2C2539'; $to.Foreground = Brush '#F2EEF8'; $to.CaretBrush = Brush '#F2EEF8'; $to.BorderBrush = Brush '#4A4060'
-    $sp.Children.Insert($i++, $to)
     $ex = New-Object Windows.Controls.Expander; $ex.Header = T 'report.show'; $ex.Foreground = Brush '#9C93AE'; $ex.Margin = '0,10,0,0'; $ex.FontSize = 11.5
-    $rb = New-Object Windows.Controls.TextBox; $rb.Text = $report; $rb.IsReadOnly = $true; $rb.FontFamily = 'Consolas'; $rb.FontSize = 10.5; $rb.Height = 170; $rb.Margin = '0,6,0,0'
+    $rb = New-Object Windows.Controls.TextBox; $rb.Text = $report; $rb.IsReadOnly = $true; $rb.FontFamily = 'Consolas'; $rb.FontSize = 10.5; $rb.Height = 160; $rb.Margin = '0,6,0,0'
     $rb.VerticalScrollBarVisibility = 'Auto'; $rb.HorizontalScrollBarVisibility = 'Auto'; $rb.Background = Brush '#1A1622'; $rb.Foreground = Brush '#CFC6E0'; $rb.BorderBrush = Brush '#3F3754'
     $ex.Content = $rb
     $sp.Children.Insert($i++, $ex)
-    $sp.Children.Insert($i++, (& $mkLabel (T 'report.private')))
-    # Envoyer seulement avec une adresse valable
-    $ok = @($sp.Children[$sp.Children.Count - 1].Children)[1]
-    $to.Tag = $ok; $ok.IsEnabled = Test-ReportAddress $to.Text.Trim()
-    $to.Add_TextChanged({ param($s) $s.Tag.IsEnabled = Test-ReportAddress $s.Text.Trim() })
-    $w.Tag = $(if ($to.Text) { $desc } else { $to })
-    return [pscustomobject]@{ Window = $w; Desc = $desc; To = $to; Expander = $ex }
+    $l = New-Object Windows.Controls.TextBlock; $l.Text = $(if ($duo) { T 'report.dest.duo' } else { T 'report.dest.none' }); $l.Foreground = Brush '#9C93AE'; $l.FontSize = 11; $l.Margin = '0,10,0,0'; $l.TextWrapping = 'Wrap'
+    $sp.Children.Insert($i++, $l)
+    return [pscustomobject]@{ Window = $w; Desc = $desc; Expander = $ex; Duo = $duo }
 }
 function Show-ReportDialog {
     if (-not $script:HealthLines) { Show-Health }
     $report = Get-ProblemReport @($script:HealthLines)
-    $d = New-ReportDialog $report; $desc = $d.Desc; $to = $d.To
+    $d = New-ReportDialog $report
     if (-not $d.Window.ShowDialog()) { return }
-    $addr = $to.Text.Trim(); $text = $desc.Text.Trim()
-    [void](Get-Setting 'reportTo' ''); $script:State.settings.reportTo = $addr; Save-State
+    $text = $d.Desc.Text.Trim()
     $full = $(if ($text) { $text + "`r`n`r`n---`r`n" } else { '' }) + $report
-    try { $file = Save-ProblemReport $full } catch { $file = $null; Write-Log "Rapport : $_" }
-    try { [Windows.Clipboard]::SetText($full) } catch {}
-    $m = Get-ReportMailUri $addr $text $report
-    try { Start-Process $m.Uri; Show-Toast $(if ($m.Full) { T 'report.opened' } else { T 'report.opened.paste' }) 6 }
-    catch {
-        Write-Log "Rapport : pas de messagerie ($_)"
-        Show-Toast (T 'report.nomail' $addr) 8
-        if ($file) { Start-Process explorer.exe "/select,`"$file`"" }
+    try { [void](Save-ProblemReport $full) } catch { Write-Log "Rapport : $_" }
+    if ($d.Duo) {
+        $Window.Cursor = [Windows.Input.Cursors]::Wait
+        try { $r = Send-DuoReport $text $report } finally { $Window.Cursor = $null }
+        if ($r -and $r.Ok) { Show-Toast (T 'report.sent') 4; return }
+        Write-Log "Rapport : envoi refuse ($($r.Status) $($r.Error))"
+        try { [Windows.Clipboard]::SetText($full) } catch {}
+        Show-Toast (T 'report.sendfail') 6; return
     }
+    try { [Windows.Clipboard]::SetText($full); Show-Toast (T 'report.copied') 4 } catch { Show-Toast (T 'report.fail') 3 }
 }
 $ui.BtnReport.Add_Click({ try { Show-ReportDialog } catch { Write-Log "Rapport : $_"; Show-Toast (T 'report.fail') 3 } })
+
+# A deux (Discord) : coller le code d'invitation recu, ou relier le robot quand c'est toi qui l'as cree
+function Show-DuoView {
+    $on = $false; try { $on = [bool](Get-DuoConfig) } catch {}
+    $ui.DuoStatus.Text = $(if ($on) { T 'duo.status.on' } else { T 'duo.status.off' })
+    $ui.DuoStatus.Foreground = Brush $(if ($on) { '#8CEBD7' } else { '#9C93AE' })
+    foreach ($b in $ui.BtnDuoTest, $ui.BtnDuoLeave) { $b.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' }) }
+    $ui.BtnDuoJoin.Visibility = $(if ($on) { 'Collapsed' } else { 'Visible' })
+    $ui.DuoOptions.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' })
+    $ui.DuoName.Text = [string](Get-Setting 'duoName' '')
+    $ui.ToggleDuoShare.IsChecked = [bool](Get-Setting 'duoShare' $false)
+    $ui.ToggleCompSounds.IsChecked = [bool](Get-Setting 'compSounds' $true)
+}
+function Invoke-DuoTestUi {
+    $Window.Cursor = [Windows.Input.Cursors]::Wait
+    try { $r = Test-DuoLink } finally { $Window.Cursor = $null }
+    $ui.DuoStatus.Text = $r.Text; $ui.DuoStatus.Foreground = Brush $(if ($r.Ok) { '#8CEBD7' } else { '#FF7A8A' })
+    return $r.Ok
+}
+$ui.BtnDuoJoin.Add_Click({
+    $code = Read-TerminalName $null '' (T 'duo.join.title') (T 'duo.join.hint') (T 'duo.join.ok')
+    if (-not $code) { return }
+    $inv = ConvertFrom-DuoInvite $code
+    if (-not $inv) { Show-Toast (T 'duo.join.bad') 4; return }
+    Set-DuoConfig $inv; Show-DuoView
+    if (Invoke-DuoTestUi) { Show-Toast (T 'duo.joined') 5 }
+})
+$ui.BtnDuoTest.Add_Click({ [void](Invoke-DuoTestUi) })
+$ui.BtnDuoLeave.Add_Click({
+    if ([Windows.MessageBox]::Show((T 'duo.leave.confirm'), 'Claude Switch', 'YesNo', 'Question') -ne 'Yes') { return }
+    Set-DuoConfig $null; Show-DuoView; Show-Toast (T 'duo.left') 3
+})
+$ui.BtnDuoSetup.Add_Click({ try { Show-DuoSetup } catch { Write-Log "A deux : $_"; Show-Toast (T 'duo.setup.bad') 4 } })
+function Show-DuoSetup {
+    $cur = Get-DuoConfig
+    $d = New-TerminalNameDialog $null '' (T 'duo.setup.title') (T 'duo.setup.hint') (T 'duo.setup.ok')
+    $w = $d.Window; $w.Width = 460
+    $sp = $d.Box.Parent; $i = $sp.Children.IndexOf($d.Box)
+    $boxes = @{}
+    foreach ($f in @(@('token', $(if ($cur) { $cur.Token } else { '' })), @('chat', $(if ($cur) { $cur.Chat } else { '' })), @('reports', $(if ($cur) { $cur.Reports } else { '' })))) {
+        $l = New-Object Windows.Controls.TextBlock; $l.Text = T "duo.setup.$($f[0])"; $l.Foreground = Brush '#CFC6E0'; $l.FontSize = 11.5; $l.Margin = '0,8,0,3'
+        $tb = New-Object Windows.Controls.TextBox; $tb.Text = $f[1]; $tb.FontSize = 12; $tb.Padding = '8,5'; $tb.FontFamily = 'Consolas'
+        $tb.Background = Brush '#2C2539'; $tb.Foreground = Brush '#F2EEF8'; $tb.CaretBrush = Brush '#F2EEF8'; $tb.BorderBrush = Brush '#4A4060'
+        $sp.Children.Insert($i++, $l); $sp.Children.Insert($i++, $tb); $boxes[$f[0]] = $tb
+    }
+    $sp.Children.Remove($d.Box)
+    $w.Tag = $boxes.token
+    if (-not $w.ShowDialog()) { return }
+    $inv = [pscustomobject]@{ Token = $boxes.token.Text.Trim(); Chat = $boxes.chat.Text.Trim(); Reports = $boxes.reports.Text.Trim() }
+    if (-not (Test-DuoToken $inv.Token) -or -not (Test-DuoChannel $inv.Chat) -or ($inv.Reports -and -not (Test-DuoChannel $inv.Reports))) { Show-Toast (T 'duo.setup.bad') 5; return }
+    Set-DuoConfig $inv; Show-DuoView
+    if (Invoke-DuoTestUi) {
+        [Windows.Clipboard]::SetText((ConvertTo-DuoInvite $inv.Token $inv.Reports $inv.Chat))
+        Show-Toast (T 'duo.setup.done') 8
+    }
+}
+$ui.DuoName.Add_LostFocus({
+    $n = Get-DuoClean $ui.DuoName.Text 30
+    [void](Sync-State); [void](Get-Setting 'duoName' ''); if ($script:State.settings.duoName -ne $n) { $script:State.settings.duoName = $n; Save-State }
+})
+$ui.ToggleDuoShare.Add_Click({ [void](Sync-State); [void](Get-Setting 'duoShare' $false); $script:State.settings.duoShare = [bool]$ui.ToggleDuoShare.IsChecked; Save-State })
+$ui.ToggleCompSounds.Add_Click({ [void](Sync-State); [void](Get-Setting 'compSounds' $true); $script:State.settings.compSounds = [bool]$ui.ToggleCompSounds.IsChecked; Save-State })
 $ui.BtnExport.Add_Click({
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.FileName = (T 'config.file') + ' ' + (Get-Date -Format 'yyyy-MM-dd') + '.zip'; $dlg.Filter = 'Claude Switch (*.zip)|*.zip'
@@ -3605,7 +3660,8 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
             if ($script:State.accounts.Count) {
                 Save-Snap 'comptes'
                 Set-View 'ViewSettings'; Save-Snap 'reglages'
-                $ui.ViewSettings.Children[1].ScrollToEnd(); Save-Snap 'reglages2'; Set-View 'ViewAccounts'
+                $ui.ViewSettings.Children[1].ScrollToEnd(); Save-Snap 'reglages2'
+                $ui.ViewSettings.Children[1].UpdateLayout(); $ui.DuoStatus.BringIntoView(); $ui.ViewSettings.Children[1].UpdateLayout(); Save-Snap 'reglages-duo'; Set-View 'ViewAccounts'
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
                 Set-View 'ViewStyle'; Render-Cosmetics; Save-Snap 'style'; $ui.StyleScroll.ScrollToBottom(); $ui.StyleScroll.UpdateLayout(); Save-Snap 'style2'; $ui.StyleScroll.ScrollToTop(); Set-View 'ViewAccounts'
@@ -3623,7 +3679,7 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $ne = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ne.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($nb))
                 $nf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-nom-terminal.png")); try { $ne.Save($nf) } finally { $nf.Close() }
                 # Signaler un souci (rapport deplie)
-                $rd = New-ReportDialog (Get-ProblemReport @('[ok] ' + (T 'health.noerrors'))); $rd.To.Text = 'moi@example.com'; $rd.Desc.Text = 'Le compagnon a disparu après la mise à jour.'; $rd.Expander.IsExpanded = $true
+                $rd = New-ReportDialog (Get-ProblemReport @('[ok] ' + (T 'health.noerrors'))); $rd.Desc.Text = 'Le compagnon a disparu après la mise à jour.'; $rd.Expander.IsExpanded = $true
                 $rc = $rd.Window.Content; $rd.Window.Content = $null
                 $rc.Measure((New-Object Windows.Size(480, [double]::PositiveInfinity))); $rc.Arrange((New-Object Windows.Rect(0, 0, 480, $rc.DesiredSize.Height))); $rc.UpdateLayout()
                 $rbm = New-Object Windows.Media.Imaging.RenderTargetBitmap(480, [int]$rc.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $rbm.Render($rc)
