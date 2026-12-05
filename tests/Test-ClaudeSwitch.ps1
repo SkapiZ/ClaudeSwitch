@@ -1087,6 +1087,10 @@ try {
     Write-Host 'Detection de Claude Desktop'
     $m = ConvertFrom-ClaudeExe 'C:\Program Files\WindowsApps\Claude_1.7196.3.0_x64__pzs8sxrjxfjjc\app\Claude.exe'
     Check 'paquet Windows reconnu depuis le chemin de Claude ouvert' ($m.Kind -eq 'msix' -and $m.Launch -eq 'shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude' -and $m.ProcPattern -eq '*\WindowsApps\Claude_*_pzs8sxrjxfjjc\*' -and $m.Candidates[1] -like '*\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude')
+    $ms = ConvertFrom-ClaudeExe 'C:\Program Files\WindowsApps\AnthropicPBC.Claude_18.35363.2.0_x64__fnn82j28hfe8t\app\Claude.exe'
+    Check 'version Microsoft Store (AnthropicPBC.Claude) reconnue, avec son dossier de donnees' ($ms.Kind -eq 'msix' -and $ms.Launch -eq 'shell:AppsFolder\AnthropicPBC.Claude_fnn82j28hfe8t!Claude' -and $ms.ProcPattern -eq '*\WindowsApps\AnthropicPBC.Claude_*_fnn82j28hfe8t\*' -and $ms.Candidates[0] -like '*\Claude-Data\anthropicpbc.claude_fnn82j28hfe8t' -and $ms.Candidates[1] -like '*\Packages\AnthropicPBC.Claude_fnn82j28hfe8t\LocalCache\Roaming\Claude') ($ms.Candidates -join ' | ')
+    Check 'version du site : dossier de donnees inchange' ($m.Candidates[0] -like '*\Claude-Data\claude_pzs8sxrjxfjjc')
+    Check 'paquets cherches : site et Microsoft Store' ($ClaudePackageNames -contains 'Claude' -and $ClaudePackageNames -contains 'AnthropicPBC.Claude')
     $sq = Join-Path $tmp 'AnthropicClaude'; $sqApp = Join-Path $sq 'app-1.2.3'
     New-Item -ItemType Directory -Force -Path (Join-Path $sqApp 'resources') | Out-Null
     foreach ($f in (Join-Path $sq 'claude.exe'), (Join-Path $sqApp 'claude.exe'), (Join-Path $sqApp 'resources\app.asar')) { [IO.File]::WriteAllText($f, 'x') }

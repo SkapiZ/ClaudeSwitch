@@ -286,12 +286,16 @@ function New-MsixInstall([string]$name, [string]$family, [string]$location, [str
         ProcPattern = "*\WindowsApps\$($name)_*_$suffix\*"
         Launch      = "shell:AppsFolder\$family!$appId"
         Exe         = $(if ($exe) { $exe.FullName } else { $null })
+        # Donnees : Claude-Data\<nom du paquet en minuscules>_<suffixe> (claude_pzs8sxrjxfjjc pour le site,
+        # anthropicpbc.claude_fnn82j28hfe8t pour le Microsoft Store), sinon le dossier virtualise du paquet
         Candidates  = @(
-            (Join-Path $env:LOCALAPPDATA "Claude-Data\claude_$suffix"),
+            (Join-Path $env:LOCALAPPDATA "Claude-Data\$($name.ToLower())_$suffix"),
             (Join-Path $env:LOCALAPPDATA "Packages\$family\LocalCache\Roaming\Claude")
         )
     }
 }
+# Paquets Windows de Claude connus : celui du site (Claude) et celui du Microsoft Store (AnthropicPBC.Claude)
+$ClaudePackageNames = @('Claude', 'AnthropicPBC.Claude')
 # Claude installe en programme classique (claude.exe donne)
 function New-ClassicInstall([string]$exe) {
     $dir = Split-Path $exe
@@ -325,11 +329,18 @@ function ConvertFrom-ClaudeExe([string]$exe) {
 $script:InstallWhyLogged = $false
 function Find-ClaudeInstall {
     $why = @()
-    # 1. Paquet Windows nomme Claude, sinon un paquet d'Anthropic avec Claude dans le nom
+    # 1. Paquet Windows : un nom connu (site ou Microsoft Store), sinon tout paquet « Claude » qui contient
+    #    l'app (le Store signe avec son propre editeur : le nom d'Anthropic n'y est pas toujours)
     $pkg = $null
     try {
-        $pkg = @(Get-AppxPackage -Name 'Claude' -ErrorAction Stop) | Select-Object -First 1
-        if (-not $pkg) { $pkg = @(Get-AppxPackage -ErrorAction Stop | Where-Object { $_.Name -like '*Claude*' -and $_.Publisher -match 'Anthropic' -and -not $_.IsFramework }) | Select-Object -First 1 }
+        $pkgs = @(foreach ($n in $ClaudePackageNames) { Get-AppxPackage -Name $n -ErrorAction Stop })
+        if (-not $pkgs) { $pkgs = @(Get-AppxPackage -ErrorAction Stop | Where-Object { $_.Name -like '*Claude*' -and -not $_.IsFramework -and $_.InstallLocation -and (Test-Path -LiteralPath (Join-Path $_.InstallLocation 'app\claude.exe')) }) }
+        # Les deux installes : celui qui tourne, sinon le plus recent
+        if ($pkgs.Count -gt 1) {
+            $run = @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" -Property ExecutablePath -ErrorAction SilentlyContinue | ForEach-Object ExecutablePath)
+            $pkg = @($pkgs | Where-Object { $loc = $_.InstallLocation; $run | Where-Object { $_ -and $_.StartsWith($loc, [StringComparison]::OrdinalIgnoreCase) } }) | Select-Object -First 1
+            if (-not $pkg) { $pkg = $pkgs | Sort-Object { try { [version]$_.Version } catch { [version]'0.0' } } -Descending | Select-Object -First 1 }
+        } elseif ($pkgs) { $pkg = $pkgs[0] }
     } catch { $why += "Get-AppxPackage : $($_.Exception.Message)" }
     if ($pkg) {
         $appId = $null
@@ -360,13 +371,16 @@ function Find-ClaudeInstall {
             }
         }
     } catch {}
-    # 5. Dossier de donnees d'un paquet Claude, sans le paquet lui-meme (Appx en panne)
-    $pk = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter 'Claude_*' -ErrorAction SilentlyContinue) | Select-Object -First 1
-    if ($pk) { return (New-MsixInstall 'Claude' $pk.Name $null $null) }
+    # 5. Dossier de donnees d'un paquet Claude connu, sans le paquet lui-meme (Appx en panne)
+    foreach ($n in $ClaudePackageNames) {
+        $pk = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter "$($n)_*" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "^$([regex]::Escape($n))_[a-z0-9]+$" }) | Select-Object -First 1
+        if ($pk) { return (New-MsixInstall $n $pk.Name $null $null) }
+    }
     # Introuvable : ce qui a ete essaye, une fois par lancement (pour comprendre depuis le journal)
     if (-not $script:InstallWhyLogged) {
         $script:InstallWhyLogged = $true
-        Write-Log ("Claude Desktop introuvable (paquet Claude, Claude ouvert, AnthropicClaude, Programs, menu Demarrer)" + $(if ($why) { ' ; ' + ($why -join ' ; ') } else { '' }))
+        $seen = @(Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -Filter '*laude*' -ErrorAction SilentlyContinue | ForEach-Object Name)
+        Write-Log ("Claude Desktop introuvable (paquets $($ClaudePackageNames -join '/'), Claude ouvert, AnthropicClaude, Programs, menu Demarrer)" + $(if ($seen) { ' ; Packages : ' + ($seen -join ', ') } else { '' }) + $(if ($why) { ' ; ' + ($why -join ' ; ') } else { '' }))
     }
     return $null
 }

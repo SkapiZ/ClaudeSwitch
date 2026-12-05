@@ -1,9 +1,9 @@
 {
-    "version": "1.39.0",
+    "version": "1.39.1",
     "importance": "normal",
-    "notes": "• Claude Desktop est trouvé sur plus de PC (paquet sous un autre nom, module Windows en panne, autre dossier d'installation) : sur certains PC, c'est ce qui empêchait d'ajouter un 2e compte\n• Installation : une version déjà installée est repérée et remplacée proprement (anciens fichiers et raccourcis retirés, où qu'ils soient), avec une option « Repartir de zéro »\n• Désinstallation : « Tout supprimer » est coché par défaut et ne laisse plus rien (raccourcis renommés, anciennes copies, note de quota dans Claude Code)",
+    "notes": "• Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
     "sha256": {
-        "ClaudeSwitch.ps1": "718D201CD0A5324B30FF71C27F6F3CE6E9093B62C2A2E31B89492DF24F8C8C3C",
+        "ClaudeSwitch.ps1": "578B176C332B46465E6C18E4A6D656CA132EEB7C2F47D0F6981E316C893FB51D",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "EC89356A8C732CFE255898BB7FB3885D343AACF389480E5559E2FA5E983EFC36",
         "ClaudeSwitch.Compagnon.ps1": "422C94B8BB7F153FD634D690B8D597F4B0D43450EC4AF5788E0BAB399F84C64B",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Claude Desktop est trouvé sur plus de PC (paquet sous un autre nom, module Windows en panne, autre dossier d'installation) : sur certains PC, c'est ce qui empêchait d'ajouter un 2e compte\n• Installation : une version déjà installée est repérée et remplacée proprement (anciens fichiers et raccourcis retirés, où qu'ils soient), avec une option « Repartir de zéro »\n• Désinstallation : « Tout supprimer » est coché par défaut et ne laisse plus rien (raccourcis renommés, anciennes copies, note de quota dans Claude Code)",
-        "en": "• Claude Desktop is found on more PCs (package under another name, broken Windows module, other install folder): on some PCs this is what prevented adding a 2nd account\n• Install: an already installed version is detected and cleanly replaced (old files and shortcuts removed, wherever they are), with a \"Start from scratch\" option\n• Uninstall: \"Delete everything\" is ticked by default and leaves nothing behind (renamed shortcuts, old copies, quota note in Claude Code)",
-        "es": "• Claude Desktop se encuentra en más PC (paquete con otro nombre, módulo de Windows averiado, otra carpeta de instalación): en algunos PC era lo que impedía añadir una 2.ª cuenta\n• Instalación: se detecta una versión ya instalada y se sustituye limpiamente (archivos y accesos directos antiguos quitados, estén donde estén), con la opción «Empezar de cero»\n• Desinstalación: «Borrar todo» viene marcado y ya no deja nada (accesos directos renombrados, copias antiguas, nota de cuota en Claude Code)",
-        "de": "• Claude Desktop wird auf mehr PCs gefunden (Paket unter anderem Namen, defektes Windows-Modul, anderer Installationsordner): auf manchen PCs verhinderte das ein 2. Konto\n• Installation: Eine bereits installierte Version wird erkannt und sauber ersetzt (alte Dateien und Verknüpfungen entfernt, wo auch immer), mit der Option „Von vorn beginnen“\n• Deinstallation: „Alles löschen“ ist standardmäßig angehakt und hinterlässt nichts mehr (umbenannte Verknüpfungen, alte Kopien, Kontingent-Notiz in Claude Code)",
-        "pt": "• O Claude Desktop é encontrado em mais PCs (pacote com outro nome, módulo do Windows avariado, outra pasta de instalação): em alguns PCs era o que impedia adicionar uma 2.ª conta\n• Instalação: uma versão já instalada é detetada e substituída de forma limpa (ficheiros e atalhos antigos removidos, onde quer que estejam), com a opção «Começar do zero»\n• Desinstalação: «Apagar tudo» vem marcado e já não deixa nada (atalhos renomeados, cópias antigas, nota de quota no Claude Code)",
-        "pt-BR": "• O Claude Desktop é encontrado em mais PCs (pacote com outro nome, módulo do Windows com defeito, outra pasta de instalação): em alguns PCs era o que impedia adicionar uma 2ª conta\n• Instalação: uma versão já instalada é detectada e substituída de forma limpa (arquivos e atalhos antigos removidos, onde estiverem), com a opção \"Começar do zero\"\n• Desinstalação: \"Excluir tudo\" vem marcado e não deixa mais nada (atalhos renomeados, cópias antigas, nota de cota no Claude Code)",
-        "it": "• Claude Desktop viene trovato su più PC (pacchetto con un altro nome, modulo di Windows guasto, altra cartella di installazione): su alcuni PC era ciò che impediva di aggiungere un 2º account\n• Installazione: una versione già installata viene rilevata e sostituita in modo pulito (vecchi file e collegamenti rimossi, ovunque siano), con l'opzione «Ripartire da zero»\n• Disinstallazione: «Elimina tutto» è selezionato di default e non lascia più nulla (collegamenti rinominati, vecchie copie, nota della quota in Claude Code)",
-        "nl": "• Claude Desktop wordt op meer pc's gevonden (pakket met een andere naam, kapotte Windows-module, andere installatiemap): op sommige pc's verhinderde dit een 2e account\n• Installatie: een al geïnstalleerde versie wordt herkend en netjes vervangen (oude bestanden en snelkoppelingen weg, waar ze ook staan), met de optie \"Opnieuw beginnen\"\n• Verwijderen: \"Alles verwijderen\" staat standaard aan en laat niets meer achter (hernoemde snelkoppelingen, oude kopieën, quotanotitie in Claude Code)"
+        "fr": "• Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
+        "en": "• Claude installed from the Microsoft Store is now recognized (its package has a different name from the website one, and its data lives elsewhere)",
+        "es": "• Claude instalado desde Microsoft Store ahora se reconoce (su paquete tiene otro nombre que el de la web y sus datos están en otro sitio)",
+        "de": "• Claude aus dem Microsoft Store wird jetzt erkannt (sein Paket heißt anders als das von der Website, und seine Daten liegen woanders)",
+        "pt": "• O Claude instalado a partir da Microsoft Store é agora reconhecido (o pacote tem outro nome que o do site e os dados ficam noutro sítio)",
+        "pt-BR": "• O Claude instalado pela Microsoft Store agora é reconhecido (o pacote tem outro nome que o do site e os dados ficam em outro lugar)",
+        "it": "• Claude installato dal Microsoft Store ora viene riconosciuto (il suo pacchetto ha un nome diverso da quello del sito e i dati stanno altrove)",
+        "nl": "• Claude uit de Microsoft Store wordt nu herkend (het pakket heeft een andere naam dan dat van de website en de gegevens staan elders)"
     },
     "history": [
+        {
+            "version": "1.39.1",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Claude installé depuis le Microsoft Store est maintenant reconnu (son paquet porte un autre nom que celui du site, et ses données sont rangées ailleurs)",
+                "en": "[fix] Claude installed from the Microsoft Store is now recognized (its package has a different name from the website one, and its data lives elsewhere)",
+                "es": "[fix] Claude instalado desde Microsoft Store ahora se reconoce (su paquete tiene otro nombre que el de la web y sus datos están en otro sitio)",
+                "de": "[fix] Claude aus dem Microsoft Store wird jetzt erkannt (sein Paket heißt anders als das von der Website, und seine Daten liegen woanders)",
+                "pt": "[fix] O Claude instalado a partir da Microsoft Store é agora reconhecido (o pacote tem outro nome que o do site e os dados ficam noutro sítio)",
+                "pt-BR": "[fix] O Claude instalado pela Microsoft Store agora é reconhecido (o pacote tem outro nome que o do site e os dados ficam em outro lugar)",
+                "it": "[fix] Claude installato dal Microsoft Store ora viene riconosciuto (il suo pacchetto ha un nome diverso da quello del sito e i dati stanno altrove)",
+                "nl": "[fix] Claude uit de Microsoft Store wordt nu herkend (het pakket heeft een andere naam dan dat van de website en de gegevens staan elders)"
+            }
+        },
         {
             "version": "1.39.0",
             "date": "2026-12-05",
