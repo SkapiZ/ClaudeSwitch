@@ -782,6 +782,36 @@ try {
     Check 'avancement : relu quand le fichier change' ((Format-PlanCount (Get-SessionPlan $pcd $ps8)) -eq '2/3')
     $ps9 = [pscustomobject]@{ SessionId = $pid8; Cwd = 'C:\ailleurs'; Status = 'busy' }; $script:PlanCache.Remove($pid8)
     Check 'avancement : dossier de travail deplace -> fichier retrouve quand meme' ((Format-PlanCount (Get-SessionPlan $pcd $ps9)) -eq '2/3')
+    # Tests lances par Claude : commande reconnue, resultat lu, textes de fichiers ignores
+    $tu = { param($id, $cmd) '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"' + $id + '","name":"Bash","input":{"command":"' + $cmd + '"}}]}}' }
+    $tr = { param($id, $txt, $err) '{"type":"user","message":{"role":"user","content":[{"tool_use_id":"' + $id + '","type":"tool_result","content":"' + $txt + '","is_error":' + $err + '}]}}' }
+    $t1 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' 'cd app && npm test'))
+    Check 'tests de Claude : lances, pas encore de resultat' ($t1.Running -and $t1.Id -eq 'a1')
+    $t2 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' 'pytest -q') + "`n" + (& $tr 'a1' '3 failed, 41 passed in 2.1s' 'true'))
+    Check 'tests de Claude : 3 en echec, 41 reussis' (-not $t2.Running -and $t2.Failed -eq 3 -and $t2.Passed -eq 41)
+    $t3 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' 'powershell -File tests/Test-App.ps1') + "`n" + (& $tr 'a1' '310 reussis, 0 en echec' 'false'))
+    Check 'tests de Claude : tout passe (texte francais)' ($t3.Failed -eq 0 -and $t3.Passed -eq 310)
+    $t4 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' 'go test ./...') + "`n" + (& $tr 'a1' 'FAIL example.com/x' 'true'))
+    Check 'tests de Claude : echec sans nombre' ($t4.Failed -eq -1)
+    $t5 = ConvertFrom-TestTail ($prompt + "`n" + (& $tu 'a1' "python - <<'EOF'\nrun pytest here\nEOF") + "`n" + (& $tu 'a2' 'git status'))
+    Check 'tests de Claude : un texte qui parle de tests n''est pas un lancement' ($null -eq $t5)
+    Check 'tests de Claude : ceux d''un tour precedent ignores' ($null -eq (ConvertFrom-TestTail ((& $tu 'a1' 'npm test') + "`n" + $prompt)))
+    # Forme des fichiers de Claude : un changement est remarque, puis oublie quand tout redevient normal
+    $fcd = Join-Path $tmp 'format-code'; New-Item -ItemType Directory -Force -Path (Join-Path $fcd 'sessions') | Out-Null
+    $script:FormatSeen = @{}
+    [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + [guid]::NewGuid() + '","state":"thinking"}'))
+    [void](Get-CodeSessions $fcd)
+    $fmtBad = (Get-FormatIssues) -contains 'sessions' -and -not ((Get-FormatIssues 60) -contains 'sessions')
+    [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + [guid]::NewGuid() + '","status":"busy"}'))
+    [void](Get-CodeSessions $fcd)
+    Check 'format : etat de session inconnu remarque (apres un delai), puis oublie' ($fmtBad -and -not ((Get-FormatIssues) -contains 'sessions'))
+    $script:FormatSeen = @{}
+    # Erreurs du journal comptees sur 7 jours
+    $oldLog = $LogFile; $LogFile = Join-Path $tmp 'journal-essai.log'
+    [IO.File]::WriteAllLines($LogFile, @(((Get-Date).AddDays(-9).ToString('yyyy-MM-dd HH:mm:ss') + '  ERREUR vieille'), ((Get-Date).AddHours(-2).ToString('yyyy-MM-dd HH:mm:ss') + '  Bascule ok'), ((Get-Date).AddHours(-1).ToString('yyyy-MM-dd HH:mm:ss') + '  ERREUR bascule : acces refuse')))
+    $le = Get-LogErrors 7
+    Check 'journal : erreurs des 7 derniers jours seulement, la derniere citee' ($le.Count -eq 1 -and $le.Last -eq 'ERREUR bascule : acces refuse')
+    $LogFile = $oldLog
     # Recherche dans Reprendre
     $cvq = [pscustomobject]@{ Title = 'Refonte du Menu'; Cwd = 'C:\proj\site-web' }
     Check 'recherche : chaque mot, titre ou dossier, sans casse' ((Test-ConversationMatch $cvq 'menu SITE') -and -not (Test-ConversationMatch $cvq 'menu zz') -and (Test-ConversationMatch $cvq '  '))

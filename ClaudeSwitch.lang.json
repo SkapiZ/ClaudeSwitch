@@ -378,7 +378,19 @@
     "comp.updated": "Je suis passé en v{0} ✨",
     "set.autoupdate": "Installer les mises à jour toute seule",
     "set.autoupdate.hint.short": "Quand tu n'utilises pas l'app ; le compagnon te le dit",
-    "set.autoupdate.hint": "Une nouvelle version s'installe quand la fenêtre est fermée et qu'aucune session n'attend ta réponse. L'icône et le compagnon redémarrent en 2 ou 3 secondes, à la même place. Ancienne version gardée et remise toute seule si la nouvelle ne démarre pas."
+    "set.autoupdate.hint": "Une nouvelle version s'installe quand la fenêtre est fermée et qu'aucune session n'attend ta réponse. L'icône et le compagnon redémarrent en 2 ou 3 secondes, à la même place. Ancienne version gardée et remise toute seule si la nouvelle ne démarre pas.",
+    "comp.tests.run": "{0} : lance les tests",
+    "comp.tests.fail": "{0} : tests, {1} en échec",
+    "comp.tests.failx": "{0} : les tests échouent",
+    "comp.tests.ok": "{0} : tests OK ({1})",
+    "comp.tests.okx": "{0} : tests OK",
+    "format.area.sessions": "Suivi des sessions",
+    "format.area.quota": "Quota",
+    "format.area.transcripts": "Avancement et Reprendre",
+    "format.warn": "{0} : Claude a changé quelque chose de son côté, l'affichage peut se tromper. Une version corrigée suivra.",
+    "health.format": "{0} : Claude a changé la forme de ses fichiers, l'affichage peut se tromper (détail dans le journal)",
+    "health.errors": "{0} erreur(s) ces 7 derniers jours (journal). Dernière : {1}",
+    "health.noerrors": "Aucune erreur ces 7 derniers jours"
   },
   "en": {
     "lang.name": "English",
@@ -759,7 +771,19 @@
     "comp.updated": "I'm now on v{0} ✨",
     "set.autoupdate": "Install updates by itself",
     "set.autoupdate.hint.short": "When you're not using the app; the companion tells you",
-    "set.autoupdate.hint": "A new version installs when the window is closed and no session is waiting for you. The icon and companion restart in 2 or 3 seconds, in the same spot. The old version is kept and put back by itself if the new one doesn't start."
+    "set.autoupdate.hint": "A new version installs when the window is closed and no session is waiting for you. The icon and companion restart in 2 or 3 seconds, in the same spot. The old version is kept and put back by itself if the new one doesn't start.",
+    "comp.tests.run": "{0}: running the tests",
+    "comp.tests.fail": "{0}: tests, {1} failing",
+    "comp.tests.failx": "{0}: the tests are failing",
+    "comp.tests.ok": "{0}: tests pass ({1})",
+    "comp.tests.okx": "{0}: tests pass",
+    "format.area.sessions": "Session tracking",
+    "format.area.quota": "Usage",
+    "format.area.transcripts": "Progress and Resume",
+    "format.warn": "{0}: Claude changed something on its side, what you see may be wrong. A fixed version will follow.",
+    "health.format": "{0}: Claude changed the shape of its files, what you see may be wrong (details in the log)",
+    "health.errors": "{0} error(s) in the last 7 days (log). Latest: {1}",
+    "health.noerrors": "No errors in the last 7 days"
   },
   "es": {
     "lang.name": "Español",
@@ -1140,7 +1164,19 @@
     "comp.updated": "Ya estoy en la v{0} ✨",
     "set.autoupdate": "Instalar las actualizaciones sola",
     "set.autoupdate.hint.short": "Cuando no usas la app; el compañero te lo dice",
-    "set.autoupdate.hint": "Una versión nueva se instala cuando la ventana está cerrada y ninguna sesión espera tu respuesta. El icono y el compañero se reinician en 2 o 3 segundos, en el mismo sitio. La versión anterior se guarda y vuelve sola si la nueva no arranca."
+    "set.autoupdate.hint": "Una versión nueva se instala cuando la ventana está cerrada y ninguna sesión espera tu respuesta. El icono y el compañero se reinician en 2 o 3 segundos, en el mismo sitio. La versión anterior se guarda y vuelve sola si la nueva no arranca.",
+    "comp.tests.run": "{0}: lanzando las pruebas",
+    "comp.tests.fail": "{0}: pruebas, {1} fallan",
+    "comp.tests.failx": "{0}: las pruebas fallan",
+    "comp.tests.ok": "{0}: pruebas OK ({1})",
+    "comp.tests.okx": "{0}: pruebas OK",
+    "format.area.sessions": "Seguimiento de sesiones",
+    "format.area.quota": "Cuota",
+    "format.area.transcripts": "Progreso y Reanudar",
+    "format.warn": "{0}: Claude cambió algo por su lado, lo que ves puede estar mal. Llegará una versión corregida.",
+    "health.format": "{0}: Claude cambió el formato de sus archivos, lo que ves puede estar mal (detalle en el registro)",
+    "health.errors": "{0} error(es) en los últimos 7 días (registro). Último: {1}",
+    "health.noerrors": "Ningún error en los últimos 7 días"
   },
   "de": {
     "lang.name": "Deutsch",
@@ -1521,7 +1557,19 @@
     "comp.updated": "Ich bin jetzt auf v{0} ✨",
     "set.autoupdate": "Updates selbst installieren",
     "set.autoupdate.hint.short": "Wenn du die App nicht nutzt; der Begleiter sagt es dir",
-    "set.autoupdate.hint": "Eine neue Version wird installiert, wenn das Fenster geschlossen ist und keine Sitzung auf dich wartet. Symbol und Begleiter starten in 2 bis 3 Sekunden an derselben Stelle neu. Die alte Version bleibt erhalten und kommt von selbst zurück, falls die neue nicht startet."
+    "set.autoupdate.hint": "Eine neue Version wird installiert, wenn das Fenster geschlossen ist und keine Sitzung auf dich wartet. Symbol und Begleiter starten in 2 bis 3 Sekunden an derselben Stelle neu. Die alte Version bleibt erhalten und kommt von selbst zurück, falls die neue nicht startet.",
+    "comp.tests.run": "{0}: startet die Tests",
+    "comp.tests.fail": "{0}: Tests, {1} fehlgeschlagen",
+    "comp.tests.failx": "{0}: die Tests schlagen fehl",
+    "comp.tests.ok": "{0}: Tests OK ({1})",
+    "comp.tests.okx": "{0}: Tests OK",
+    "format.area.sessions": "Sitzungsanzeige",
+    "format.area.quota": "Kontingent",
+    "format.area.transcripts": "Fortschritt und Fortsetzen",
+    "format.warn": "{0}: Claude hat etwas geändert, die Anzeige kann falsch sein. Eine korrigierte Version folgt.",
+    "health.format": "{0}: Claude hat das Format seiner Dateien geändert, die Anzeige kann falsch sein (Details im Protokoll)",
+    "health.errors": "{0} Fehler in den letzten 7 Tagen (Protokoll). Zuletzt: {1}",
+    "health.noerrors": "Keine Fehler in den letzten 7 Tagen"
   },
   "pt": {
     "lang.name": "Português (Portugal)",
@@ -1902,7 +1950,19 @@
     "comp.updated": "Já estou na v{0} ✨",
     "set.autoupdate": "Instalar as atualizações sozinha",
     "set.autoupdate.hint.short": "Quando não estás a usar a app; o companheiro avisa-te",
-    "set.autoupdate.hint": "Uma versão nova instala-se quando a janela está fechada e nenhuma sessão espera a tua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo sítio. A versão anterior é guardada e volta sozinha se a nova não arrancar."
+    "set.autoupdate.hint": "Uma versão nova instala-se quando a janela está fechada e nenhuma sessão espera a tua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo sítio. A versão anterior é guardada e volta sozinha se a nova não arrancar.",
+    "comp.tests.run": "{0}: a correr os testes",
+    "comp.tests.fail": "{0}: testes, {1} a falhar",
+    "comp.tests.failx": "{0}: os testes falham",
+    "comp.tests.ok": "{0}: testes OK ({1})",
+    "comp.tests.okx": "{0}: testes OK",
+    "format.area.sessions": "Acompanhamento das sessões",
+    "format.area.quota": "Quota",
+    "format.area.transcripts": "Progresso e Retomar",
+    "format.warn": "{0}: o Claude mudou algo do lado dele, o que vês pode estar errado. Uma versão corrigida virá a seguir.",
+    "health.format": "{0}: o Claude mudou o formato dos ficheiros, o que vês pode estar errado (detalhe no registo)",
+    "health.errors": "{0} erro(s) nos últimos 7 dias (registo). Último: {1}",
+    "health.noerrors": "Nenhum erro nos últimos 7 dias"
   },
   "pt-BR": {
     "lang.name": "Português (Brasil)",
@@ -2283,7 +2343,19 @@
     "comp.updated": "Agora estou na v{0} ✨",
     "set.autoupdate": "Instalar as atualizações sozinho",
     "set.autoupdate.hint.short": "Quando você não está usando o app; o companheiro avisa",
-    "set.autoupdate.hint": "Uma versão nova é instalada quando a janela está fechada e nenhuma sessão espera sua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo lugar. A versão anterior é guardada e volta sozinha se a nova não iniciar."
+    "set.autoupdate.hint": "Uma versão nova é instalada quando a janela está fechada e nenhuma sessão espera sua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo lugar. A versão anterior é guardada e volta sozinha se a nova não iniciar.",
+    "comp.tests.run": "{0}: rodando os testes",
+    "comp.tests.fail": "{0}: testes, {1} falhando",
+    "comp.tests.failx": "{0}: os testes estão falhando",
+    "comp.tests.ok": "{0}: testes OK ({1})",
+    "comp.tests.okx": "{0}: testes OK",
+    "format.area.sessions": "Acompanhamento das sessões",
+    "format.area.quota": "Cota",
+    "format.area.transcripts": "Progresso e Retomar",
+    "format.warn": "{0}: o Claude mudou algo do lado dele, o que você vê pode estar errado. Uma versão corrigida virá em seguida.",
+    "health.format": "{0}: o Claude mudou o formato dos arquivos, o que você vê pode estar errado (detalhe no registro)",
+    "health.errors": "{0} erro(s) nos últimos 7 dias (registro). Último: {1}",
+    "health.noerrors": "Nenhum erro nos últimos 7 dias"
   },
   "it": {
     "lang.name": "Italiano",
@@ -2664,7 +2736,19 @@
     "comp.updated": "Ora sono alla v{0} ✨",
     "set.autoupdate": "Installare gli aggiornamenti da sola",
     "set.autoupdate.hint.short": "Quando non usi l'app; il compagno te lo dice",
-    "set.autoupdate.hint": "Una nuova versione si installa quando la finestra è chiusa e nessuna sessione aspetta la tua risposta. L'icona e il compagno si riavviano in 2-3 secondi, nello stesso punto. La versione precedente viene conservata e rimessa da sola se la nuova non parte."
+    "set.autoupdate.hint": "Una nuova versione si installa quando la finestra è chiusa e nessuna sessione aspetta la tua risposta. L'icona e il compagno si riavviano in 2-3 secondi, nello stesso punto. La versione precedente viene conservata e rimessa da sola se la nuova non parte.",
+    "comp.tests.run": "{0}: avvia i test",
+    "comp.tests.fail": "{0}: test, {1} falliti",
+    "comp.tests.failx": "{0}: i test falliscono",
+    "comp.tests.ok": "{0}: test OK ({1})",
+    "comp.tests.okx": "{0}: test OK",
+    "format.area.sessions": "Monitoraggio delle sessioni",
+    "format.area.quota": "Quota",
+    "format.area.transcripts": "Avanzamento e Riprendi",
+    "format.warn": "{0}: Claude ha cambiato qualcosa dalla sua parte, ciò che vedi può essere sbagliato. Seguirà una versione corretta.",
+    "health.format": "{0}: Claude ha cambiato il formato dei suoi file, ciò che vedi può essere sbagliato (dettagli nel registro)",
+    "health.errors": "{0} errore/i negli ultimi 7 giorni (registro). Ultimo: {1}",
+    "health.noerrors": "Nessun errore negli ultimi 7 giorni"
   },
   "nl": {
     "lang.name": "Nederlands",
@@ -3045,6 +3129,18 @@
     "comp.updated": "Ik zit nu op v{0} ✨",
     "set.autoupdate": "Updates zelf installeren",
     "set.autoupdate.hint.short": "Als je de app niet gebruikt; de metgezel zegt het je",
-    "set.autoupdate.hint": "Een nieuwe versie wordt geïnstalleerd als het venster dicht is en geen sessie op je wacht. Pictogram en metgezel herstarten in 2 à 3 seconden op dezelfde plek. De oude versie blijft bewaard en komt vanzelf terug als de nieuwe niet start."
+    "set.autoupdate.hint": "Een nieuwe versie wordt geïnstalleerd als het venster dicht is en geen sessie op je wacht. Pictogram en metgezel herstarten in 2 à 3 seconden op dezelfde plek. De oude versie blijft bewaard en komt vanzelf terug als de nieuwe niet start.",
+    "comp.tests.run": "{0}: draait de tests",
+    "comp.tests.fail": "{0}: tests, {1} mislukt",
+    "comp.tests.failx": "{0}: de tests mislukken",
+    "comp.tests.ok": "{0}: tests OK ({1})",
+    "comp.tests.okx": "{0}: tests OK",
+    "format.area.sessions": "Sessies volgen",
+    "format.area.quota": "Quotum",
+    "format.area.transcripts": "Voortgang en Hervatten",
+    "format.warn": "{0}: Claude heeft iets aan zijn kant veranderd, wat je ziet kan fout zijn. Er volgt een verbeterde versie.",
+    "health.format": "{0}: Claude heeft de vorm van zijn bestanden veranderd, wat je ziet kan fout zijn (details in het logboek)",
+    "health.errors": "{0} fout(en) in de laatste 7 dagen (logboek). Laatste: {1}",
+    "health.noerrors": "Geen fouten in de laatste 7 dagen"
   }
 }

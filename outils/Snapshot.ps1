@@ -45,8 +45,11 @@ foreach ($f in @(@('a1', 'busy', 'site-web', 'cli'), @('a1', 'busy', 'Refonte du
     $sleepers += $sp
     $dir = Join-Path $codeFake "$($f[0])\sessions"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $o = @{ pid = $sp.Id; procStart = [string]$sp.StartTime.ToFileTimeUtc(); cwd = "C:\projets\$($f[2])"; status = $f[1]; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 60000; entrypoint = $f[3] }
+    $o = @{ pid = $sp.Id; procStart = [string]$sp.StartTime.ToFileTimeUtc(); cwd = "C:\projets\$($f[2])"; sessionId = [guid]::NewGuid().ToString(); status = $f[1]; startedAt = $nowMs - 3600000; statusUpdatedAt = $nowMs - 60000; entrypoint = $f[3] }
     [IO.File]::WriteAllText((Join-Path $dir "$($sp.Id).json"), ($o | ConvertTo-Json -Compress), $utf8)
+    # Sa conversation, comme Claude Code l'ecrit (sinon l'app croirait que le format a change)
+    $pj = Join-Path $codeFake ("$($f[0])\projects\" + ($o.cwd -replace '[^A-Za-z0-9]', '-')); New-Item -ItemType Directory -Force -Path $pj | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pj "$($o.sessionId).jsonl"), ('{"type":"assistant"}' + "`n"), $utf8)
 }
 foreach ($a in $accs) { $a.codeDir = Join-Path $codeFake $a.id }
 # Conversations Claude Code de Perso (menu du bouton terminal : section Reprendre)

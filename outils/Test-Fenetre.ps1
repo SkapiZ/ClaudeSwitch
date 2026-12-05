@@ -75,6 +75,10 @@ try {
     $sw.Restart(); while ((Test-Path (Join-Path $root 'fenetre-maj.txt')) -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 100 }
     Start-Sleep -Milliseconds 300
     Check 'mise a jour silencieuse : demande prise par la fenetre preparee' (-not (Test-Path (Join-Path $root 'fenetre-maj.txt')) -and (Select-String -Path (Join-Path $root 'switch.log') -Pattern 'Mise a jour silencieuse demandee' -Quiet))
+    # Memoire rendue a Windows apres 20 s ; la fenetre doit quand meme apparaitre en un instant ensuite
+    while (((Get-Date) - $p.StartTime).TotalSeconds -lt 27) { Start-Sleep -Milliseconds 500 }
+    $p.Refresh(); $wsMb = [int]($p.WorkingSet64 / 1MB)
+    Check "cachee, peu de memoire vive ($wsMb Mo)" ($wsMb -lt 130)
     $rc = New-Object CsTest.W+RECT; [void][CsTest.W]::GetWindowRect($h, [ref]$rc)
     Check 'cachee hors de l''ecran' ($h -ne [IntPtr]::Zero -and $rc.L -lt -10000)
     Check 'ni dans la barre des taches ni dans Alt+Tab' ((([CsTest.W]::GetWindowLong($h, -20)) -band 0x80) -ne 0)

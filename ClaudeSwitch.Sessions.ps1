@@ -94,8 +94,11 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
     $dir = $(if ($acc.id -eq $script:State.desktopActive) { [string]$script:State.dataDir } else { Join-Path $DeskStash $acc.id })
     if ($dir) {
         $h = Read-FileCached (Join-Path $dir 'plan-usage-history.json') { param($txt) $txt | ConvertFrom-Json }
+        if ($h -and [string]$h.version -ne '2') { Set-FormatIssue 'quota' "plan-usage-history version $($h.version)" }
         if ($h -and [string]$h.version -eq '2') {
             $samples = @($h.samples | Where-Object { $_ -and $_.t -and $_.u })
+            if (@($h.samples).Count -and -not $samples.Count) { Set-FormatIssue 'quota' 'releves sans t/u' }
+            elseif ($samples.Count) { Clear-FormatIssue 'quota' }
             $org = $(if ($samples.Count) { Get-AccountOrg $acc } else { '' })
             $mine = @($samples | Where-Object { $_.org -eq $org })
             if ($org -and $mine.Count) { $samples = $mine }
@@ -141,6 +144,29 @@ function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
     return T 'unit.d' ([int][Math]::Floor($m / 1440))
 }
 
+# Fichiers de Claude que l'app lit sans qu'ils soient documentes (sessions, quota, conversations) :
+# si leur forme change apres une mise a jour de Claude, on le remarque au lieu d'afficher n'importe quoi.
+#   zone ('sessions', 'quota', 'transcripts') -> @{ Since = premiere fois vue ; Detail = pour le journal }
+$script:FormatSeen = @{}
+function Set-FormatIssue([string]$area, [string]$detail) {
+    if (-not $script:FormatSeen.ContainsKey($area)) { $script:FormatSeen[$area] = @{ Since = (Get-Date); Detail = $detail } }
+}
+function Clear-FormatIssue([string]$area) { [void]$script:FormatSeen.Remove($area) }
+# Zones en defaut depuis au moins $minAge secondes (un fichier en cours d'ecriture ne compte pas)
+function Get-FormatIssues([int]$minAge = 0) {
+    $now = Get-Date
+    @($script:FormatSeen.Keys | Where-Object { ($now - $script:FormatSeen[$_].Since).TotalSeconds -ge $minAge } | Sort-Object)
+}
+# Erreurs du journal ces derniers jours : @{ Count; Last }
+function Get-LogErrors([int]$days = 7) {
+    $r = [pscustomobject]@{ Count = 0; Last = '' }
+    if (-not (Test-Path $LogFile)) { return $r }
+    $from = (Get-Date).AddDays(-$days).ToString('yyyy-MM-dd HH:mm:ss')
+    foreach ($l in (Read-FileSlice $LogFile $true 262144) -split "`r?`n") {
+        if ($l.Length -gt 21 -and $l.Substring(0, 19) -ge $from -and $l -match '^\S+ \S+\s+ERREUR') { $r.Count++; $r.Last = $l.Substring(21).Trim() }
+    }
+    return $r
+}
 function Read-SessionFile($f) {
     # Toujours relu (quelques petits fichiers) : la date d'un fichier ne change pas forcement entre
     # deux ecritures rapprochees
@@ -158,8 +184,14 @@ $script:SessDoneAt = @{}
 function Get-CodeSessions([string]$dir) {
     $files = @(Get-ChildItem (Join-Path $dir 'sessions') -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match '^\d+$' })
     if (-not $files.Count) { return @() }
-    $raw = @($files | ForEach-Object { Read-SessionFile $_ } | Where-Object { $_ -and $_.pid -and $_.spare -ne $true })
+    $parsed = @($files | ForEach-Object { Read-SessionFile $_ } | Where-Object { $_ })
+    $raw = @($parsed | Where-Object { $_.pid -and $_.spare -ne $true })
+    # Forme attendue : pid, sessionId et un etat connu. Si aucune session ne la respecte, Claude Code a change.
+    if ($parsed.Count -and -not @($parsed | Where-Object { $_.pid }).Count) { Set-FormatIssue 'sessions' 'pas de champ pid' }
     if (-not $raw.Count) { return @() }
+    $good = @($raw | Where-Object { [string]$_.status -in 'busy', 'waiting', 'idle' }).Count
+    if ($good) { Clear-FormatIssue 'sessions' }
+    else { Set-FormatIssue 'sessions' ('etats vus : ' + ((@($raw | ForEach-Object { [string]$_.status } | Select-Object -Unique)) -join ', ') + ' ; champs : ' + ((@($raw)[0].PSObject.Properties.Name | Select-Object -First 12) -join ',')) }
     $procs = @{}
     foreach ($p in @(Get-Process -Id @($raw | ForEach-Object { [int]$_.pid }) -ErrorAction SilentlyContinue)) { $procs[$p.Id] = $p }
     $now = Get-Date
@@ -843,23 +875,58 @@ function ConvertFrom-PlanTail([string]$text) {
     }
     return $null
 }
-$script:PlanCache = @{}   # session -> @{ Sig = taille|date ; Plan ; Path }
+# Tests lances par Claude pendant le tour en cours (derniere commande de tests et son resultat) :
+#   @{ Id ; Running (pas encore de resultat) ; Failed (-1 = echec sans nombre) ; Passed }
+$TestCmdRx = '(^|[\s;&|(])((npm|pnpm|yarn|bun)\s+(run\s+)?test\b|pytest\b|npx\s+(jest|vitest)\b|(cargo|go|dotnet|deno)\s+test\b|mvn\b.*\btest\b|gradlew?\s+test\b|make\s+test\b|Invoke-Pester\b|phpunit\b|rspec\b|python3?\s+-m\s+unittest\b|-File\s+\S*Test[\w-]*\.ps1)'
+function ConvertFrom-TestTail([string]$text) {
+    $lines = $text -split "`n"; $results = @{}
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        $l = $lines[$i]
+        if (-not $l) { continue }
+        if ($l.Contains('"type":"user"') -and -not $l.Contains('"tool_result"') -and -not $l.Contains('"isMeta":true') -and
+            ($l.Contains('"role":"user","content":"') -or $l.Contains('"role":"user","content":[{"type":"text"'))) { return $null }
+        foreach ($m in [regex]::Matches($l, '"tool_use_id":"([^"]+)"')) { $results[$m.Groups[1].Value] = $l }
+        foreach ($m in [regex]::Matches($l, '"type":"tool_use","id":"([^"]+)","name":"(Bash|PowerShell)","input":\{"command":"((?:[^"\\]|\\.)*)"')) {
+            # Les textes passes par <<'FIN' ... FIN ne sont pas des commandes
+            $cmd = [regex]::Replace($m.Groups[3].Value, "<<-?'?(\w+)'?\\n.*?\\n\1(?=\\n|$)", '', 'Singleline')
+            if ($cmd -notmatch $TestCmdRx) { continue }
+            $id = $m.Groups[1].Value; $r = $results[$id]
+            $o = [pscustomobject]@{ Id = $id; Running = -not $r; Failed = 0; Passed = 0 }
+            if ($r) {
+                $seg = $r.Substring($r.IndexOf('"tool_use_id":"' + $id + '"'))
+                foreach ($x in [regex]::Matches($seg, '(\d+)\s+(failed|failing|en echec|en échec|échoués?|errors?)\b|(?i:failed):\s*(\d+)')) { $n = [int]$(if ($x.Groups[1].Success) { $x.Groups[1].Value } else { $x.Groups[3].Value }); if ($n -gt $o.Failed) { $o.Failed = $n } }
+                foreach ($x in [regex]::Matches($seg, '(\d+)\s+(passed|passing|reussis|réussis)\b|(?i:passed):\s*(\d+)')) { $n = [int]$(if ($x.Groups[1].Success) { $x.Groups[1].Value } else { $x.Groups[3].Value }); if ($n -gt $o.Passed) { $o.Passed = $n } }
+                if (-not $o.Failed -and $seg -match '^[^{]{0,4000}?"is_error":true') { $o.Failed = -1 }
+            }
+            return $o
+        }
+    }
+    return $null
+}
+$script:PlanCache = @{}   # session -> @{ Sig = taille|date ; Plan ; Tests ; Path }
 function Get-SessionPlan([string]$codeDir, $s) {
     if (-not $s.SessionId -or $s.SessionId -notmatch '^[0-9a-fA-F-]{36}$') { return $null }
     $e = $script:PlanCache[$s.SessionId]
     $f = $(if ($e -and $e.Path) { $e.Path } else { Join-Path $codeDir ('projects\' + ([string]$s.Cwd -replace '[^A-Za-z0-9]', '-') + '\' + $s.SessionId + '.jsonl') })
     if (-not (Test-Path -LiteralPath $f)) {
-        # Dossier de travail different de celui du nom du dossier : on cherche le fichier une fois
+        # Dossier de travail different de celui du nom du dossier : on cherche le fichier (une fois par minute au plus)
+        if ($e -and $e.Missing -and ((Get-Date) - $e.Missing).TotalSeconds -lt 60) { return $null }
         $hit = @(Get-ChildItem (Join-Path $codeDir 'projects') -Filter "$($s.SessionId).jsonl" -Recurse -Depth 1 -File -ErrorAction SilentlyContinue)[0]
-        if (-not $hit) { return $null }
+        if (-not $hit) {
+            # Une session qui a deja travaille a forcement son fichier de conversation
+            if ($s.Status -in 'busy', 'done' -and -not $s.Desktop -and (Test-Path (Join-Path $codeDir 'projects'))) { Set-FormatIssue 'transcripts' "pas de $($s.SessionId).jsonl" }
+            $script:PlanCache[$s.SessionId] = @{ Missing = (Get-Date) }
+            return $null
+        }
         $f = $hit.FullName
     }
+    Clear-FormatIssue 'transcripts'
     $fi = Get-Item -LiteralPath $f
     $sig = "$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
     if ($e -and $e.Sig -eq $sig) { return $e.Plan }
-    $plan = $null
-    try { $plan = ConvertFrom-PlanTail (Read-FileSlice $f $true 524288) } catch {}
-    $script:PlanCache[$s.SessionId] = @{ Sig = $sig; Plan = $plan; Path = $f }
+    $plan = $null; $tests = $null
+    try { $tail = Read-FileSlice $f $true 524288; $plan = ConvertFrom-PlanTail $tail; $tests = ConvertFrom-TestTail $tail } catch {}
+    $script:PlanCache[$s.SessionId] = @{ Sig = $sig; Plan = $plan; Tests = $tests; Path = $f }
     return $plan
 }
 # Ajoute .Plan aux sessions (sauf celles de l'app Claude : elle montre deja son avancement)
@@ -869,6 +936,7 @@ function Add-SessionPlans($all) {
         foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Status -in 'busy', 'waiting', 'done' })) {
             $p = $null; try { $p = Get-SessionPlan $cd $s } catch {}
             $s | Add-Member Plan $p -Force
+            $s | Add-Member Tests $(if ($p -or $script:PlanCache[$s.SessionId]) { $script:PlanCache[$s.SessionId].Tests }) -Force
         }
     }
 }

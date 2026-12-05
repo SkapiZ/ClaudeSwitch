@@ -1346,12 +1346,13 @@ namespace ClaudeSwitchUi {
     if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
         try { Register-Notifications; $script:Toasts = $true } catch { Write-Log "Notifications Windows : $_" }
     }
-    $script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue
+    $script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue; $script:TestSeen = @{}
     function Update-CodeWatch {
         $all = Get-AllCodeSessions
         try { Add-SessionPlans $all } catch { Write-Log "Avancement des sessions : $_" }
         $script:TraySess = $all
         try { Update-PlanTalk $all } catch { Write-Log "Avancement : $_" }
+        try { Update-FormatWarn } catch {}
         $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
         $script:SessPrev = $r.Seen
         $script:SessBusy = $r.Busy
@@ -1378,6 +1379,21 @@ namespace ClaudeSwitchUi {
         }
         $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
     }
+    # Forme des fichiers de Claude changee depuis plus de 3 min : on previent une fois (par zone et par
+    # version de Claude Switch), avec le detail dans le journal pour la corriger
+    function Update-FormatWarn {
+        $warned = @(([string](Get-Setting 'formatWarned' '')).Split(';') | Where-Object { $_ })
+        foreach ($z in Get-FormatIssues 180) {
+            $key = "$z@$AppVersion"
+            if ($warned -contains $key) { continue }
+            Write-Log "ERREUR format de Claude change ($z) : $($script:FormatSeen[$z].Detail)"
+            [void](Sync-State); [void](Get-Setting 'formatWarned' ''); $script:State.settings.formatWarned = (@($warned + $key) | Select-Object -Last 12) -join ';'; Save-State
+            $warned += $key
+            $txt = T 'format.warn' (T "format.area.$z")
+            Add-AlertHistory $txt '#FFB38A'
+            if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'worried' $txt '#FFB38A' 10 }
+        }
+    }
     # Etape terminee dans la liste de Claude : une petite phrase du compagnon ("3/7 faites, maintenant : ...").
     # Pas plus d'une toutes les 2 min 30, jamais en "ne pas deranger", rien pour la derniere (le "fini" le dit).
     function Update-PlanTalk($all) {
@@ -1392,6 +1408,22 @@ namespace ClaudeSwitchUi {
                 $script:PlanSaidAt = $now
                 $txt = $(if ($p.Current) { T 'comp.step.next' $s.Name $p.Done $p.Total $p.Current } else { T 'comp.step' $s.Name $p.Done $p.Total })
                 Show-CompSay $txt '#B79CFF' 7 'low'
+            }
+            # Tests lances par Claude : seulement les moments qui comptent (lance, echec, tout passe).
+            # Un echec passe avant le reste (45 s d'ecart suffisent) ; "lance" seulement sans liste d'etapes.
+            foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Tests -and $_.Status -eq 'busy' -and -not $_.Desktop })) {
+                $t = $s.Tests
+                $state = "$($t.Id)|$(if ($t.Running) { 'run' } elseif ($t.Failed) { 'fail' } else { 'ok' })"
+                $prev = $script:TestSeen[$s.SessionId]; $script:TestSeen[$s.SessionId] = $state
+                if ($null -eq $prev -or $prev -eq $state) { continue }
+                if (-not $script:Comp -or (Test-CompDnd)) { continue }
+                $gap = ($now - $script:PlanSaidAt).TotalSeconds
+                $txt = $null; $col = '#B79CFF'
+                if ($t.Running) { if (-not $s.Plan -and $gap -ge 150) { $txt = T 'comp.tests.run' $s.Name } }
+                elseif ($t.Failed -gt 0) { if ($gap -ge 45) { $txt = T 'comp.tests.fail' $s.Name $t.Failed; $col = '#FFB38A' } }
+                elseif ($t.Failed -lt 0) { if ($gap -ge 45) { $txt = T 'comp.tests.failx' $s.Name; $col = '#FFB38A' } }
+                elseif ($gap -ge 150) { $txt = $(if ($t.Passed) { T 'comp.tests.ok' $s.Name $t.Passed } else { T 'comp.tests.okx' $s.Name }); $col = '#8CEBD7' }
+                if ($txt) { $script:PlanSaidAt = $now; Show-CompSay $txt $col 7 'low' }
             }
         }
     }
@@ -3320,8 +3352,8 @@ $ui.ToggleCompNotif.Add_Click({
 function Show-Health {
     $ui.HealthList.Children.Clear()
     $add = { param([string]$text, [bool]$ok)
-        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.Margin = '0,2,0,2'
-        $d = New-Object Windows.Controls.TextBlock; $d.Text = $(if ($ok) { [char]0xE73E } else { [char]0xE7BA }); $d.FontFamily = 'Segoe MDL2 Assets'; $d.FontSize = 12; $d.Width = 22; $d.Margin = '0,2,4,0'
+        $sp = New-Object Windows.Controls.DockPanel; $sp.Margin = '0,2,0,2'
+        $d = New-Object Windows.Controls.TextBlock; $d.Text = $(if ($ok) { [char]0xE73E } else { [char]0xE7BA }); $d.FontFamily = 'Segoe MDL2 Assets'; $d.FontSize = 12; $d.Width = 22; $d.Margin = '0,2,4,0'; $d.VerticalAlignment = 'Top'
         $d.Foreground = Brush $(if ($ok) { '#8CEBD7' } else { '#FFB38A' })
         $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.FontSize = 12.5; $t.Foreground = Brush '#CFC6E0'; $t.TextWrapping = 'Wrap'
         [void]$sp.Children.Add($d); [void]$sp.Children.Add($t); [void]$ui.HealthList.Children.Add($sp)
@@ -3334,13 +3366,20 @@ function Show-Health {
             & $add (T 'health.comp.dnd' $u.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))) $true
         } else { & $add (T 'health.comp.on') $true }
     } else { & $add (T 'health.comp.off') $true }
-    $n = 0; try { $n = @((Get-AllCodeSessions).Values | ForEach-Object { $_ }).Count } catch {}
+    $n = 0; try { $hs = Get-AllCodeSessions; Add-SessionPlans $hs; $n = @($hs.Values | ForEach-Object { $_ }).Count } catch {}
     & $add (T 'health.sessions' $n) $true
+    # Claude a change la forme de ses fichiers : dit clairement ce qui peut etre faux
+    foreach ($a in @($script:State.accounts)) { try { [void](Get-AccountQuota $a) } catch {} }
+    foreach ($z in Get-FormatIssues) { & $add (T 'health.format' (T "format.area.$z")) $false }
     foreach ($a in @($script:State.accounts)) {
         $q = $script:Quota[$a.id]
         if ($q -and $q.At) { & $add (T 'health.quota' $a.name (T 'quota.ago' (Format-Ago $q.At))) (((Get-Date) - $q.At).TotalDays -lt 2) }
         else { & $add (T 'health.noquota' $a.name) $false }
     }
+    # Erreurs du journal : visibles ici plutot que de rester cachees dans le fichier
+    $le = Get-LogErrors 7
+    if ($le.Count) { & $add (T 'health.errors' $le.Count $(if ($le.Last.Length -gt 90) { $le.Last.Substring(0, 90) + '…' } else { $le.Last })) $false }
+    else { & $add (T 'health.noerrors') $true }
 }
 $ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State; if ($ui.ToggleNotifyQuota.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
 
@@ -4114,6 +4153,16 @@ if ($script:WindowShowEv) {
             }
             # Rien a installer finalement (tests pas encore passes, reseau) : la fenetre redevient normale
             if ($script:SilentUpd -and $script:SilentAt -and ((Get-Date) - $script:SilentAt).TotalMinutes -gt 5) { $script:SilentUpd = $false; $script:View = '' }
+            # Prete et cachee depuis 20 s : la memoire du chargement est rendue a Windows (elle revient
+            # d'elle-meme, en memoire vive, quand on montre la fenetre)
+            if (-not $script:StandbyTrimmed -and ((Get-Date) - $script:StandbyBorn).TotalSeconds -gt 20) {
+                $script:StandbyTrimmed = $true
+                try {
+                    [GC]::Collect(); [GC]::WaitForPendingFinalizers(); [GC]::Collect()
+                    if (-not ('CS.Mem' -as [type])) { Add-Type -Name Mem -Namespace CS -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);' }
+                    [void][CS.Mem]::SetProcessWorkingSetSize((Get-Process -Id $PID).Handle, [IntPtr](-1), [IntPtr](-1))
+                } catch {}
+            }
             # Fenetre preparee alors que le reglage est coupe (lancee pour une mise a jour) : elle s'en va ensuite
             if ($script:StandbyTick -eq 2 -and -not $script:SilentUpd -and -not [bool](Get-Setting 'prewarm' $true) -and ((Get-Date) - $script:StandbyBorn).TotalMinutes -gt 3) { $Window.Close(); return }
         }
