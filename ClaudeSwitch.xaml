@@ -482,68 +482,13 @@
                   </StackPanel>
                 </CheckBox>
                 <CheckBox x:Name="ToggleClose" Style="{StaticResource Switch}" Margin="0,10,0,0" Content="@@set.closeafter@@"/>
-              </StackPanel>
-            </Border>
-            <TextBlock Text="@@sec.history@@" Style="{StaticResource Section}"/>
-            <Border Style="{StaticResource Group}">
-              <CheckBox x:Name="ToggleHistory" Style="{StaticResource Switch}">
-                <StackPanel>
-                  <TextBlock Text="@@set.history@@" Foreground="#F2EEF8"/>
-                  <TextBlock Text="@@set.history.hint.short@@" ToolTip="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
-                </StackPanel>
-              </CheckBox>
-            </Border>
-            <TextBlock Text="@@sec.sessions@@" Style="{StaticResource Section}"/>
-            <Border Style="{StaticResource Group}">
-              <StackPanel>
-                <CheckBox x:Name="ToggleNotify" Style="{StaticResource Switch}">
+                <CheckBox x:Name="ToggleHistory" Style="{StaticResource Switch}" Margin="0,10,0,0">
                   <StackPanel>
-                    <TextBlock Text="@@set.notify@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.notify.hint.short@@" ToolTip="@@set.notify.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="@@set.history@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.history.hint.short@@" ToolTip="@@set.history.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
-                <CheckBox x:Name="ToggleNotifyQuota" Style="{StaticResource Switch}" Margin="0,10,0,0">
-                  <StackPanel>
-                    <TextBlock Text="@@set.notifyquota@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.notifyquota.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </CheckBox>
-                <CheckBox x:Name="ToggleCompNotif" Style="{StaticResource Switch}" Margin="0,10,0,0">
-                  <StackPanel>
-                    <TextBlock Text="@@set.compnotif@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.compnotif.hint.short@@" ToolTip="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </CheckBox>
-                <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
-              </StackPanel>
-            </Border>
-            <!-- Terminaux ouverts par le bouton de chaque compte : modele et effort de Claude Code -->
-            <Border Style="{StaticResource Group}">
-              <StackPanel>
-                <TextBlock Text="@@set.term.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="@@set.term.model@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
-                  <Button x:Name="BtnTermModel" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                </Grid>
-                <Grid Margin="0,8,0,0">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="@@set.term.effort@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
-                  <Button x:Name="BtnTermEffort" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-            <!-- Reglages Claude Code d'un compte principal recopies sur les autres -->
-            <TextBlock Text="@@sec.shared@@" Style="{StaticResource Section}"/>
-            <Border Style="{StaticResource Group}">
-              <StackPanel>
-                <TextBlock Text="@@set.shared.hint.short@@" ToolTip="@@set.shared.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock Text="@@set.shared.hint.short@@" ToolTip="@@set.shared.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,8"/>
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -554,7 +499,7 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <TextBlock Text="@@sec.access@@" Style="{StaticResource Section}"/>
+            <TextBlock Text="@@sec.sessions@@" Style="{StaticResource Section}"/>
             <Border Style="{StaticResource Group}">
               <StackPanel>
                 <CheckBox x:Name="ToggleTray" Style="{StaticResource Switch}">
@@ -581,6 +526,47 @@
                   </StackPanel>
                   <Button x:Name="BtnHotkey" Grid.Column="1" Style="{StaticResource GhostBtn}" Content="@@set.hotkey.none@@" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
+                <CheckBox x:Name="ToggleNotify" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.notify@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.notify.hint.short@@" ToolTip="@@set.notify.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
+                <CheckBox x:Name="ToggleNotifyQuota" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.notifyquota@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.notifyquota.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
+                <CheckBox x:Name="ToggleCompNotif" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.compnotif@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.compnotif.hint.short@@" ToolTip="@@set.compnotif.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
+                <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="@@sec.terminals@@" Style="{StaticResource Section}"/>
+            <Border Style="{StaticResource Group}">
+              <StackPanel>
+                <TextBlock Text="@@set.term.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="@@set.term.model@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnTermModel" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="@@set.term.effort@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnTermEffort" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
               </StackPanel>
             </Border>
             <TextBlock Text="@@sec.app@@" Style="{StaticResource Section}"/>
@@ -594,18 +580,18 @@
                   <TextBlock Text="@@set.language@@" Foreground="#F2EEF8" FontSize="13" VerticalAlignment="Center"/>
                   <Button x:Name="BtnLang" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
-                <CheckBox x:Name="ToggleUpdates" Style="{StaticResource Switch}" Margin="0,10,0,0">
-                  <StackPanel>
-                    <TextBlock Text="@@set.updates@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.updates.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                <!-- Mises a jour : automatiques, annoncees, ou jamais (un seul choix au lieu de deux interrupteurs) -->
+                <Grid Margin="0,10,0,0" ToolTip="@@set.autoupdate.hint@@">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="@@set.updmode@@" Foreground="#F2EEF8" FontSize="13"/>
+                    <TextBlock x:Name="UpdModeHint" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
-                </CheckBox>
-                <CheckBox x:Name="ToggleAutoUpdate" Style="{StaticResource Switch}" Margin="0,10,0,0" ToolTip="@@set.autoupdate.hint@@">
-                  <StackPanel>
-                    <TextBlock Text="@@set.autoupdate@@" Foreground="#F2EEF8"/>
-                    <TextBlock Text="@@set.autoupdate.hint.short@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </CheckBox>
+                  <Button x:Name="BtnUpdMode" Grid.Column="1" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
                 <CheckBox x:Name="TogglePrewarm" Style="{StaticResource Switch}" Margin="0,10,0,0" ToolTip="@@set.prewarm.hint@@">
                   <StackPanel>
                     <TextBlock Text="@@set.prewarm@@" Foreground="#F2EEF8"/>
@@ -628,24 +614,33 @@
                 </Grid>
               </StackPanel>
             </Border>
-            <TextBlock Text="@@sec.health@@" Style="{StaticResource Section}"/>
-            <Border Style="{StaticResource Group}">
+            <!-- Etat de l'app : une ligne ; les details s'ouvrent au clic, ou tout seuls s'il y a un souci -->
+            <Border Style="{StaticResource Group}" Margin="0,14,0,0">
               <StackPanel>
-                <StackPanel x:Name="HealthList"/>
-                <WrapPanel Margin="0,10,0,0">
-                  <Button x:Name="BtnLog" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="0,0,8,0" ToolTip="@@nav.log.tip@@">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
-                      <TextBlock Text="@@set.openlog@@"/>
-                    </StackPanel>
-                  </Button>
-                  <Button x:Name="BtnFolder" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" ToolTip="@@link.folder@@">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
-                      <TextBlock Text="@@set.openfolder@@"/>
-                    </StackPanel>
-                  </Button>
-                </WrapPanel>
+                <Border x:Name="HealthHead" Background="Transparent" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock x:Name="HealthArrow" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#9C93AE" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HealthIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Width="22" Foreground="#8CEBD7" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HealthSummary" FontSize="13" Foreground="#F2EEF8" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  </DockPanel>
+                </Border>
+                <StackPanel x:Name="HealthBody" Visibility="Collapsed" Margin="0,10,0,0">
+                  <StackPanel x:Name="HealthList"/>
+                  <WrapPanel Margin="0,10,0,0">
+                      <Button x:Name="BtnLog" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" Margin="0,0,8,0" ToolTip="@@nav.log.tip@@">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
+                          <TextBlock Text="@@set.openlog@@"/>
+                        </StackPanel>
+                      </Button>
+                      <Button x:Name="BtnFolder" Style="{StaticResource GhostBtn}" Padding="12,5" FontSize="12" ToolTip="@@link.folder@@">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,1,7,0"/>
+                          <TextBlock Text="@@set.openfolder@@"/>
+                        </StackPanel>
+                      </Button>
+                  </WrapPanel>
+                </StackPanel>
               </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">

@@ -1026,7 +1026,7 @@ function Get-MixColor([string]$a, [string]$b, [double]$k, [int]$alpha = 255) {
 if ($Focus) {
     # Un lien claudeswitch: peut venir de n'importe quelle page web : il ne decide de rien d'autre
     # (pas de bascule de compte, pas d'icone, pas de vue choisie), meme si des options s'y sont glissees
-    $Next = $false; $Account = ''; $Tray = $false; $At = ''; $View = ''
+    $Next = $false; $Account = ''; $Tray = $false; $At = ''; $View = ''; $Standby = $false
     if ($Focus -match '^claudeswitch:update/?$') { $View = 'update' }   # la fenetre s'ouvre et installe (version signee seulement)
     if ($Focus -match 'focus/(\d+)') {
         try { [void](Show-SessionWindow ([int]$Matches[1])) } catch { Write-Log "Fenetre de la session : $_" }
@@ -3018,10 +3018,8 @@ function Update-SettingsView {
     $ui.ToggleBubble.IsChecked = [bool](Get-Setting 'bubble' $false)
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
-    $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
     $ui.TogglePrewarm.IsChecked = [bool](Get-Setting 'prewarm' $true)
-    # Etat reel : sans verification des mises a jour, rien ne s'installe
-    $ui.ToggleAutoUpdate.IsChecked = [bool](Get-Setting 'autoUpdate' $true) -and [bool](Get-Setting 'updateCheck' $true)
+    Show-UpdMode
     Show-TermPrefs
     Update-NotifyToggles
     try { Show-Health } catch { Write-Log "Etat : $_" }
@@ -3351,7 +3349,9 @@ $ui.ToggleCompNotif.Add_Click({
 # "Tout fonctionne ?" : ce que l'app voit en ce moment, en clair
 function Show-Health {
     $ui.HealthList.Children.Clear()
+    $script:HealthBad = 0
     $add = { param([string]$text, [bool]$ok)
+        if (-not $ok) { $script:HealthBad++ }
         $sp = New-Object Windows.Controls.DockPanel; $sp.Margin = '0,2,0,2'
         $d = New-Object Windows.Controls.TextBlock; $d.Text = $(if ($ok) { [char]0xE73E } else { [char]0xE7BA }); $d.FontFamily = 'Segoe MDL2 Assets'; $d.FontSize = 12; $d.Width = 22; $d.Margin = '0,2,4,0'; $d.VerticalAlignment = 'Top'
         $d.Foreground = Brush $(if ($ok) { '#8CEBD7' } else { '#FFB38A' })
@@ -3380,7 +3380,18 @@ function Show-Health {
     $le = Get-LogErrors 7
     if ($le.Count) { & $add (T 'health.errors' $le.Count $(if ($le.Last.Length -gt 90) { $le.Last.Substring(0, 90) + '…' } else { $le.Last })) $false }
     else { & $add (T 'health.noerrors') $true }
+    # Resume : une ligne verte, ou orange et deja ouverte s'il y a quelque chose a regarder
+    $bad = $script:HealthBad
+    $ui.HealthSummary.Text = $(if ($bad) { T 'health.summary.bad' $bad } else { T 'health.summary.ok' })
+    $ui.HealthIcon.Text = $(if ($bad) { [string][char]0xE7BA } else { [string][char]0xE73E })
+    $ui.HealthIcon.Foreground = Brush $(if ($bad) { '#FFB38A' } else { '#8CEBD7' })
+    if ($bad -and -not $script:HealthToggled) { Set-HealthOpen $true }
 }
+function Set-HealthOpen([bool]$open) {
+    $ui.HealthBody.Visibility = $(if ($open) { 'Visible' } else { 'Collapsed' })
+    $ui.HealthArrow.Text = $(if ($open) { [string][char]0xE70E } else { [string][char]0xE70D })
+}
+$ui.HealthHead.Add_MouseLeftButtonUp({ $script:HealthToggled = $true; Set-HealthOpen ($ui.HealthBody.Visibility -ne 'Visible') })
 $ui.ToggleNotifyQuota.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyQuota' $true); $script:State.settings.notifyQuota = [bool]$ui.ToggleNotifyQuota.IsChecked; Save-State; if ($ui.ToggleNotifyQuota.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
 
 # Reglages Claude Code partages : choix du compte principal
@@ -3458,10 +3469,32 @@ $ui.BtnImport.Add_Click({
     # Theme, langue, fond : la fenetre se rouvre avec tout
     $script:Relaunch = ' '; $Window.Close()
 })
-$ui.ToggleAutoUpdate.Add_Click({
-    $on = [bool]$ui.ToggleAutoUpdate.IsChecked
-    [void](Sync-State); [void](Get-Setting 'autoUpdate' $true); $script:State.settings.autoUpdate = $on; Save-State
-    if ($on -and -not [bool](Get-Setting 'updateCheck' $true)) { Set-UpdateCheck $true; $ui.ToggleUpdates.IsChecked = $true; Start-UpdateCheck }
+# Mises a jour : 'auto' (installees quand l'app ne sert pas), 'ask' (annoncees), 'off' (aucun echange avec Internet)
+function Get-UpdMode { if (-not [bool](Get-Setting 'updateCheck' $true)) { 'off' } elseif ([bool](Get-Setting 'autoUpdate' $true)) { 'auto' } else { 'ask' } }
+function Set-UpdMode([string]$mode) {
+    Set-UpdateCheck ($mode -ne 'off')
+    [void](Sync-State); [void](Get-Setting 'autoUpdate' $true); $script:State.settings.autoUpdate = ($mode -eq 'auto'); Save-State
+    if ($mode -ne 'off') { Start-UpdateCheck }
+    Show-UpdMode
+}
+function Show-UpdMode {
+    $m = Get-UpdMode
+    $ui.BtnUpdMode.Content = T "updmode.$m"
+    $ui.UpdModeHint.Text = T "updmode.$m.hint"
+}
+$ui.BtnUpdMode.Add_Click({ param($s, $e)
+    $cur = Get-UpdMode
+    $m = New-Object Windows.Controls.ContextMenu
+    $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    foreach ($v in 'auto', 'ask', 'off') {
+        $mi = New-Object Windows.Controls.MenuItem
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Header = (T "updmode.$v") + $(if ($v -eq $cur) { '   ✓' } else { '' })
+        $mi.Tag = $v
+        $mi.Add_Click({ param($s2, $e2) Set-UpdMode ([string]$s2.Tag) })
+        [void]$m.Items.Add($mi)
+    }
+    $m.PlacementTarget = $s; $m.IsOpen = $true
 })
 $ui.TogglePrewarm.Add_Click({
     [void](Sync-State); [void](Get-Setting 'prewarm' $true); $script:State.settings.prewarm = [bool]$ui.TogglePrewarm.IsChecked; Save-State
@@ -3469,7 +3502,6 @@ $ui.TogglePrewarm.Add_Click({
 $ui.BtnQuit.Add_Click({ Write-Log 'Quitter (fenetre)'; Stop-Tray; $Window.Close() })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
 $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecked); Render-Accounts })
-$ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck }; $ui.ToggleAutoUpdate.IsChecked = [bool]$ui.ToggleUpdates.IsChecked -and [bool](Get-Setting 'autoUpdate' $true) })
 $ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
 $ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
 $ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State; if ($ui.ToggleNotify.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })

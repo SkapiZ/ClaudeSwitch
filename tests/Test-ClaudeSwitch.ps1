@@ -837,6 +837,24 @@ try {
         $cfgR = Import-Config $cfgZip; [void](Sync-State)
         Check 'configuration : couleur du compte restauree' ($cfgR.Updated -ge 1 -and @($script:State.accounts)[0].color -eq '#AA1122')
     }
+    # Configuration piegee : rien ne sort de son dossier, rien d'autre que des reglages connus et bien formes
+    if ($cfgAcc) {
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        $evil = Join-Path $tmp 'piege.zip'; Remove-Item $evil -ErrorAction SilentlyContinue
+        $zw = [IO.Compression.ZipFile]::Open($evil, 'Create')
+        $put = { param($n, $txt) $e = $zw.CreateEntry($n); $sw = New-Object IO.StreamWriter($e.Open()); $sw.Write($txt); $sw.Dispose() }
+        & $put 'configuration.json' (@{ app = 'ClaudeSwitch'; settings = @{ updateBranch = 'piege'; theme = 'x"; calc'; bubble = 'oui'; imgZoom = 99999; notifyQuota = $false; hotkey = @{ mods = 'a'; vk = 1; label = 'x' } }; accounts = @(@{ email = 'conf@test.example'; name = "Nom`r`nfaux"; color = 'red; x'; avatar = 'avatars/a.ps1' }) } | ConvertTo-Json -Depth 5)
+        & $put 'fond./../../evade.png' 'x'
+        & $put 'avatars/a.ps1' 'Write-Host pirate'
+        $zw.Dispose()
+        [void](Sync-State); $before = @($script:State.accounts)[0]
+        $bName = $before.name; $bColor = $before.color; $bAvatar = [string]$before.avatar
+        [void](Import-Config $evil); [void](Sync-State)
+        $after = @($script:State.accounts)[0]
+        Check 'configuration piegee : aucun fichier ecrit hors du dossier' (-not (Test-Path (Join-Path $tmp 'evade.png')) -and -not (Test-Path (Join-Path (Split-Path $Root) 'evade.png')) -and -not @(Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue).Count)
+        Check 'configuration piegee : reglages inconnus ou mal formes ignores' ([string](Get-Setting 'updateBranch' 'main') -ne 'piege' -and [string](Get-Setting 'theme' 'prune') -ne 'x"; calc' -and (Get-Setting 'bubble' $false) -isnot [string] -and [double](Get-Setting 'imgZoom' 100) -ne 99999 -and (Get-Setting 'notifyQuota' $true) -eq $false -and -not (Get-Setting 'hotkey' $null))
+        Check 'configuration piegee : nom, couleur et image refuses' ($after.name -eq $bName -and $after.color -eq $bColor -and [string]$after.avatar -eq $bAvatar -and -not @(Get-ChildItem $AvatarRoot -Filter '*.ps1' -ErrorAction SilentlyContinue).Count)
+    }
     Set-Content (Join-Path $tmp 'faux.zip') 'x'
     Check 'configuration : fichier etranger refuse' ([bool](Throws { Import-Config (Join-Path $tmp 'faux.zip') }))
     Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)

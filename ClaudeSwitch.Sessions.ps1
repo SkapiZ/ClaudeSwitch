@@ -1124,6 +1124,24 @@ function Receive-BgRead([switch]$Wait) {
 # Ma configuration : un .zip avec les reglages, et pour chaque compte son nom, sa couleur et son image
 # (+ l'image de fond). Jamais les connexions. Restauration : comptes retrouves par leur e-mail.
 $ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'settingsMaster', 'styleTabSeen'
+# Un fichier de configuration peut venir d'ailleurs : seuls ces reglages sont repris, et seulement
+# avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
+$ConfigAllowed = @{
+    bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter'
+    word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
+    number = 'imgVeil', 'imgX', 'imgY', 'imgZoom'
+}
+$ConfigImageExt = '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'
+# Valeur d'un reglage restaure, ou $null si elle n'a pas la forme attendue
+function Get-ConfigValue([string]$name, $v) {
+    if ($ConfigAllowed.bool -contains $name) { if ($v -is [bool]) { return $v } else { return $null } }
+    if ($ConfigAllowed.word -contains $name) { if ($v -is [string] -and $v -match '^[\w.#-]{0,40}$') { return $v } else { return $null } }
+    if ($ConfigAllowed.number -contains $name) { if (($v -is [int] -or $v -is [long] -or $v -is [double]) -and [double]$v -ge -1000 -and [double]$v -le 1000) { return $v } else { return $null } }
+    if ($name -eq 'hotkey' -and $v -and ($v.mods -is [int] -or $v.mods -is [long]) -and ($v.vk -is [int] -or $v.vk -is [long]) -and [string]$v.label -match '^[\w +-]{1,30}$') {
+        return [pscustomobject]@{ mods = [int]$v.mods; vk = [int]$v.vk; label = [string]$v.label }
+    }
+    return $null
+}
 function Export-Config([string]$zip) {
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
     [void](Sync-State)
@@ -1158,20 +1176,22 @@ function Import-Config([string]$zip) {
         if ($cfg.app -ne 'ClaudeSwitch') { throw (T 'config.bad') }
         [void](Sync-State)
         Copy-Item (Join-Path $Root 'state.json') (Join-Path $Root 'state.avant-restauration.json') -Force -ErrorAction SilentlyContinue
-        foreach ($p in $cfg.settings.PSObject.Properties) {
-            if ($p.Name -in $ConfigSkip) { continue }
-            [void](Get-Setting $p.Name $null); $script:State.settings.($p.Name) = $p.Value
+        foreach ($p in @($cfg.settings.PSObject.Properties)) {
+            $v = Get-ConfigValue $p.Name $p.Value
+            if ($null -eq $v) { continue }
+            if ($p.Name -in 'switchCode', 'closeAfter') { $script:State.settings | Add-Member $p.Name $v -Force; continue }
+            [void](Get-Setting $p.Name $null); $script:State.settings.($p.Name) = $v
         }
         $upd = 0; $miss = 0
         New-Item -ItemType Directory -Force -Path $AvatarRoot | Out-Null
         foreach ($ca in @($cfg.accounts)) {
             $a = @($script:State.accounts | Where-Object { $_.email -and $ca.email -and $_.email -eq $ca.email })[0]
             if (-not $a) { $miss++; continue }
-            if ($ca.name) { $a.name = [string]$ca.name }
-            if ($ca.color) { $a.color = [string]$ca.color }
-            if ($ca.avatar) {
+            if ($ca.name -is [string] -and $ca.name.Trim() -and $ca.name.Length -le 40 -and $ca.name -notmatch '\p{Cc}') { $a.name = $ca.name.Trim() }
+            if ($ca.color -is [string] -and $ca.color -match '^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$') { $a.color = $ca.color }
+            if ($ca.avatar -is [string] -and $ConfigImageExt -contains [IO.Path]::GetExtension($ca.avatar).ToLowerInvariant()) {
                 $ae = $z.GetEntry([string]$ca.avatar)
-                if ($ae) {
+                if ($ae -and $ae.Length -le 20MB) {
                     $dst = Join-Path $AvatarRoot ($a.id + '-restaure' + [IO.Path]::GetExtension([string]$ca.avatar))
                     [IO.Compression.ZipFileExtensions]::ExtractToFile($ae, $dst, $true)
                     $a | Add-Member avatar $dst -Force; $a | Add-Member avatarSrc $dst -Force; $a | Add-Member avatarCrop $null -Force
@@ -1179,10 +1199,11 @@ function Import-Config([string]$zip) {
             }
             $upd++
         }
-        $be = @($z.Entries | Where-Object { $_.FullName -like 'fond.*' })[0]
+        # Fond : nom refait ici (jamais celui du fichier, qui pourrait viser un autre dossier : ../..)
+        $be = @($z.Entries | Where-Object { $_.FullName -match '^fond\.[A-Za-z]{3,4}$' -and $ConfigImageExt -contains [IO.Path]::GetExtension($_.FullName).ToLowerInvariant() -and $_.Length -le 30MB })[0]
         if ($be) {
             Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($be, (Join-Path $Root $be.FullName), $true)
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($be, (Join-Path $Root ('fond' + [IO.Path]::GetExtension($be.FullName).ToLowerInvariant())), $true)
         }
         Save-State
     } finally { $z.Dispose() }

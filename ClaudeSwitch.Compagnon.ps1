@@ -72,11 +72,11 @@ $CompanionXaml = @'
         <Line x:Name="Antenna" X1="32" Y1="4" X2="32" Y2="-9" StrokeThickness="2.5" StrokeStartLineCap="Round" Visibility="Collapsed"/>
         <Ellipse x:Name="AntBall" Width="10" Height="10" Canvas.Left="27" Canvas.Top="-16" StrokeThickness="2" Visibility="Collapsed"/>
         <Path x:Name="Tuft" StrokeThickness="2.2" StrokeLineJoin="Round" Data="M 27,8 Q 21,-4 29,-3 Q 30,2 32,6 Q 32,-8 40,-3 Q 36,2 36,8 Z" Visibility="Collapsed"/>
-        <Ellipse x:Name="WingL" Width="13" Height="21" Canvas.Left="-5" Canvas.Top="29" StrokeThickness="2.2" Visibility="Collapsed" RenderTransformOrigin="0.9,0.15">
-          <Ellipse.RenderTransform><RotateTransform Angle="28"/></Ellipse.RenderTransform>
+        <Ellipse x:Name="WingL" Width="14" Height="22" Canvas.Left="-3" Canvas.Top="30" StrokeThickness="2.2" Visibility="Collapsed" RenderTransformOrigin="0.9,0.15">
+          <Ellipse.RenderTransform><RotateTransform Angle="20"/></Ellipse.RenderTransform>
         </Ellipse>
-        <Ellipse x:Name="WingR" Width="13" Height="21" Canvas.Left="56" Canvas.Top="29" StrokeThickness="2.2" Visibility="Collapsed" RenderTransformOrigin="0.1,0.15">
-          <Ellipse.RenderTransform><RotateTransform Angle="-28"/></Ellipse.RenderTransform>
+        <Ellipse x:Name="WingR" Width="14" Height="22" Canvas.Left="53" Canvas.Top="30" StrokeThickness="2.2" Visibility="Collapsed" RenderTransformOrigin="0.1,0.15">
+          <Ellipse.RenderTransform><RotateTransform Angle="-20"/></Ellipse.RenderTransform>
         </Ellipse>
       </Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
@@ -287,6 +287,35 @@ $CompShapes = @{
     nuage   = 'M 12,58 A 10,10 0 0 1 5,40 A 12,12 0 0 1 17,22 A 16,16 0 0 1 47,20 A 12,12 0 0 1 60,40 A 10,10 0 0 1 52,58 Z'
     pixel   = 'M 16,4 H 48 V 8 H 54 V 12 H 58 V 18 H 62 V 46 H 58 V 52 H 54 V 56 H 48 V 60 H 16 V 56 H 10 V 52 H 6 V 46 H 2 V 18 H 6 V 12 H 10 V 8 H 16 Z'
 }
+# Perimetre d'une silhouette (en pixels du dessin 64x64)
+function Get-CompPerimeter($geo) {
+    $len = 0.0
+    foreach ($f in $geo.GetFlattenedPathGeometry(0.25, [Windows.Media.ToleranceType]::Absolute).Figures) {
+        $prev = $f.StartPoint; $first = $prev
+        foreach ($s in $f.Segments) { foreach ($pt in $s.Points) { $len += ($pt - $prev).Length; $prev = $pt } }
+        if ($f.IsClosed) { $len += ($first - $prev).Length }
+    }
+    return $len
+}
+# Lumiere qui fait le tour quand il travaille : un seul trait par tour, quelle que soit la silhouette
+# (le motif d'un cercle laissait des morceaux decales sur le robot, le fantome, la goutte, le pixel...)
+function Set-CompSpinner($c) {
+    $t = $c.Spinner.StrokeThickness
+    $lap = (Get-CompPerimeter $c.Shell.Data) / $t
+    $dash = [Math]::Round($lap * 0.14, 2)
+    $c.Spinner.StrokeDashArray = New-Object Windows.Media.DoubleCollection(,[double[]]@($dash, ($lap - $dash)))
+    $c.SpinLap = $lap
+    if ($c.Spinner.Visibility -eq 'Visible') { Start-CompSpinner $c }
+}
+function Start-CompSpinner($c) {
+    if ($script:CompNoAnim -or -not $c.SpinLap) { return }
+    # Meme vitesse le long du bord pour toutes les allures (1,3 s pour le tour d'un cercle)
+    $ms = [Math]::Max(900, 1300 * $c.SpinLap / 62.8)
+    $sa = New-Object Windows.Media.Animation.DoubleAnimation(0, -$c.SpinLap, [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms)))
+    $sa.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+    [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($sa, 30)
+    $c.Spinner.BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $sa)
+}
 # Allure : la silhouette, les accessoires (oreilles, antenne, plumes, ailes) et les yeux (carres en pixel)
 function Set-CompStyle($c, [string]$style) {
     if ($style -notin $CompStyles) { $style = 'blob' }
@@ -294,6 +323,7 @@ function Set-CompStyle($c, [string]$style) {
     $c.Shell.Data = [Windows.Media.Geometry]::Parse($(if ($CompShapes.ContainsKey($style)) { $CompShapes[$style] } else { $CompShapes.blob }))
     $c.Shell.StrokeLineJoin = $(if ($style -eq 'pixel') { 'Miter' } else { 'Round' })
     $c.Spinner.Data = $c.Shell.Data
+    Set-CompSpinner $c
     $vis = @{
         EarL = $style -eq 'chat'; EarR = $style -eq 'chat'; EarInL = $style -eq 'chat'; EarInR = $style -eq 'chat'
         BunL = $style -eq 'lapin'; BunR = $style -eq 'lapin'; Antenna = $style -eq 'robot'; AntBall = $style -eq 'robot'
@@ -645,11 +675,18 @@ function Get-CompSizeK { $s = [string](Get-Setting 'companionSize' 'medium'); if
 function Set-CompThinkPos($c) {
     $k = $c.SizeK; if (-not $k) { $k = 1 }
     $side = $(if ($c.DX -lt -0.3) { -1 } else { 1 })
-    if ($c.DY -gt 0.5) { $x = $c.BX + $side * 30 * $k; $y = $c.BY - 22 }
+    # Range en haut de l'ecran : pas de place au-dessus. La bulle se met a cote, retournee : les petites
+    # bulles partent de la tete et le nuage descend le long du corps
+    $top = $c.DY -gt 0.5
+    if ($top) { $x = $c.BX + $side * 26 * $k; $y = $c.BY - 24 * $k }
     else { $x = $c.BX + $side * 12 * $k; $y = $c.BY - 30 * $k - 44 }
-    if ($side -lt 0) { $x -= 56; $c.Think.RenderTransform.ScaleX = -1; $c.Think.RenderTransformOrigin = '0.5,1' } else { $c.Think.RenderTransform.ScaleX = 1; $c.Think.RenderTransformOrigin = '0,1' }
+    if ($side -lt 0) { $x -= 56 }
+    $c.Think.RenderTransform.ScaleX = $(if ($side -lt 0) { -1 } else { 1 })
+    $c.Think.RenderTransform.ScaleY = $(if ($top) { -1 } else { 1 })
+    $c.Think.RenderTransformOrigin = $(if ($side -lt 0) { '0.5,' } else { '0,' }) + $(if ($top) { '0.5' } else { '1' })
     # Le texte de la bulle se retourne aussi pour rester lisible
     $c.ThinkText.RenderTransform.ScaleX = $c.Think.RenderTransform.ScaleX
+    $c.ThinkText.RenderTransform.ScaleY = $c.Think.RenderTransform.ScaleY
     [Windows.Controls.Canvas]::SetLeft($c.Think, $x); [Windows.Controls.Canvas]::SetTop($c.Think, $y)
 }
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
@@ -761,12 +798,7 @@ function New-Companion {
     $i = 0; foreach ($l in $c.CodeL1, $c.CodeL2, $c.CodeL3) { Start-CompAnim $l.RenderTransform ([Windows.Media.ScaleTransform]::ScaleXProperty) 1 (700 + 260 * $i) 0.15 -Loop -delay (180 * $i); $i++ }
     Start-CompAnim $c.SweatDrop.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) 7 900 0 -Loop -ease (New-CompEase)
     Start-CompAnim $c.PropAsk.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) -4 420 0 -Loop -ease (New-CompEase)
-    if (-not $script:CompNoAnim) {
-        $sa = New-Object Windows.Media.Animation.DoubleAnimation(0, -64, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(1300)))
-        $sa.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-        [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($sa, 20)
-        $c.Spinner.BeginAnimation([Windows.Shapes.Shape]::StrokeDashOffsetProperty, $sa)
-    }
+    Start-CompSpinner $c
     # Souris : survol = eventail ; glisser = le poser ou on veut (aimant pres d'un bord) ; clic = ouvre /
     # ferme l'eventail ; caresse (va-et-vient) = content ; secoue en glissant = tete qui tourne ;
     # clics en rafale = chatouille ; molette = boing ; clic droit = petit menu
