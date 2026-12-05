@@ -2685,17 +2685,8 @@ function New-Card($acc) {
         $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag)
         $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
     })
-    # Reprendre une conversation Claude Code de ce compte (liste avec leurs titres)
-    $res = New-Object Windows.Controls.Button
-    $res.Style = $Window.FindResource('IconBtn'); $res.Content = [string][char]0xE81C; $res.Margin = '6,0,0,0'
-    $res.ToolTip = T 'card.resume'; $res.Tag = $acc.id
-    $res.Add_Click({ param($s, $e)
-        $e.Handled = $true
-        $s.ContextMenu = New-ResumeMenu (Get-Acc $s.Tag)
-        $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
-    })
     $btns = New-Object Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.VerticalAlignment = 'Center'
-    [void]$btns.Children.Add($res); [void]$btns.Children.Add($term); [void]$btns.Children.Add($more)
+    [void]$btns.Children.Add($term); [void]$btns.Children.Add($more)
     [Windows.Controls.Grid]::SetColumn($btns, 3); [void]$g.Children.Add($btns)
 
     $card.Child = $g
@@ -2790,39 +2781,21 @@ function Open-AccountTerminal([string]$id, [string]$dir) {
         Save-State
     } catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
 }
-# Menu du bouton Reprendre : conversations recentes du compte (titre, dossier, il y a...)
-function New-ResumeMenu($acc) {
-    $menu = New-Object Windows.Controls.ContextMenu
-    $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
-    $list = @(); try { $list = @(Get-AccountConversations $acc) } catch { Write-Log "Conversations : $_" }
-    if (-not $list.Count) {
-        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = T 'resume.none'; $mi.IsEnabled = $false
-        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi)
-        return $menu
-    }
-    foreach ($cv in $list) {
-        $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 360
-        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $cv.Title; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
-        $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd }); if (-not $leaf) { $leaf = $cv.Cwd }
-        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)); $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
-        $t2.ToolTip = $cv.Cwd
-        [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
-        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $sp; $mi.Tag = $cv
-        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
-        $mi.Add_Click({ param($s, $e)
-            $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
-            try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
-            catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
-        })
-        [void]$menu.Items.Add($mi)
-    }
-    $menu.Tag = $acc.id
-    return $menu
+# Titre de section dans un menu (pas cliquable)
+function New-MenuSection([string]$text, [bool]$first = $false) {
+    $tb = New-Object Windows.Controls.TextBlock; $tb.Text = $text.ToUpper(); $tb.FontSize = 10.5; $tb.FontWeight = 'SemiBold'; $tb.Foreground = Brush '#9890AE'
+    $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $tb; $mi.IsEnabled = $false; $mi.Cursor = [Windows.Input.Cursors]::Arrow
+    $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); $mi.Margin = $(if ($first) { '0' } else { '0,6,0,0' }); $mi.Padding = '0'
+    return $mi
 }
-# Menu du bouton terminal d'une carte : derniers dossiers, puis "Autre dossier..."
+# Menu du bouton terminal d'une carte :
+#   Nouvelle conversation : derniers dossiers, puis "Autre dossier..."
+#   Reprendre : conversations recentes du compte (titre, dossier, il y a...), rouvertes la ou on les avait laissees
 function New-TerminalMenu($acc) {
     $menu = New-Object Windows.Controls.ContextMenu
     $menu.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    $menu.Tag = $acc.id
+    [void]$menu.Items.Add((New-MenuSection (T 'term.menu.new') $true))
     $items = @()
     foreach ($d in @(@($acc.termDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) {
         $hd = New-Object Windows.Controls.TextBlock; $hd.Text = $d   # TextBlock : un "_" du chemin reste un "_"
@@ -2834,6 +2807,28 @@ function New-TerminalMenu($acc) {
         $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $it[0]; $mi.Tag = "$($acc.id)|$($it[1])"
         $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
         $mi.Add_Click({ param($s, $e) $p = ([string]$s.Tag).Split([char]'|', 2); Open-AccountTerminal $p[0] $p[1] })
+        [void]$menu.Items.Add($mi)
+    }
+    [void]$menu.Items.Add((New-MenuSection (T 'term.menu.resume')))
+    $list = @(); try { $list = @(Get-AccountConversations $acc 8) } catch { Write-Log "Conversations : $_" }
+    if (-not $list.Count) {
+        $tb = New-Object Windows.Controls.TextBlock; $tb.Text = T 'resume.none'; $tb.Foreground = Brush '#9890AE'
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $tb; $mi.IsEnabled = $false; $mi.Cursor = [Windows.Input.Cursors]::Arrow
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); [void]$menu.Items.Add($mi)
+    }
+    foreach ($cv in $list) {
+        $sp = New-Object Windows.Controls.StackPanel; $sp.MaxWidth = 360
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.Text = $cv.Title; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'
+        $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd }); if (-not $leaf) { $leaf = $cv.Cwd }
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)); $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
+        [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2)
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $sp; $mi.Tag = $cv; $mi.ToolTip = $cv.Cwd
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Add_Click({ param($s, $e)
+            $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
+            try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
+            catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+        })
         [void]$menu.Items.Add($mi)
     }
     return $menu
@@ -3756,6 +3751,14 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $nb = New-Object Windows.Media.Imaging.RenderTargetBitmap(380, [int]$nc.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $nb.Render($nc)
                 $ne = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ne.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($nb))
                 $nf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-nom-terminal.png")); try { $ne.Save($nf) } finally { $nf.Close() }
+                # Menu du bouton terminal : nouvelle conversation / reprendre
+                $tm = New-TerminalMenu @($script:State.accounts)[0]; $its = @($tm.Items); $tm.Items.Clear()
+                $mb = $tm.Template.LoadContent(); $sp = $mb.Child; $sp.IsItemsHost = $false
+                foreach ($it in $its) { [void]$sp.Children.Add($it) }
+                $mb.Measure((New-Object Windows.Size(380, [double]::PositiveInfinity))); $mb.Arrange((New-Object Windows.Rect(0, 0, 380, $mb.DesiredSize.Height))); $mb.UpdateLayout()
+                $mbb = New-Object Windows.Media.Imaging.RenderTargetBitmap(380, [int]$mb.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $mbb.Render($mb)
+                $me = New-Object Windows.Media.Imaging.PngBitmapEncoder; $me.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($mbb))
+                $mf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-menu-terminal.png")); try { $me.Save($mf) } finally { $mf.Close() }
                 Show-Guide $false
             } else { Show-Guide $true }
             for ($i = 1; $i -le (Get-GuideCount); $i++) { Set-GuideStep $i; Save-Snap "guide$i" }

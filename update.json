@@ -1,13 +1,13 @@
 {
     "version": "1.26.0",
     "importance": "normal",
-    "notes": "• Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
+    "notes": "• Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
     "sha256": {
-        "ClaudeSwitch.ps1": "56F9B8D79B062D20EEB39307F7DA43E703E97FD04025F3DF4D26C050E9CDABD6",
+        "ClaudeSwitch.ps1": "079DA9504E8A9428538432FAFF0DB8E1585A029700CF67E45B824548044A9D6C",
         "ClaudeSwitch.Sessions.ps1": "C23E65570AD79DF8A816208C8512A1153238BE2A2BDBEBA4A1FF6DA6641DF8F2",
         "ClaudeSwitch.Compagnon.ps1": "1063FA9AA12BDEEEA1A9814406819D158FF883CCD00DEDDDB2F75EFF3ADDBB1D",
         "ClaudeSwitch.xaml": "7CC8E4C01AE5C5BEE6689989032E60093DA628461B024E3043A8E9D2188E2D66",
-        "ClaudeSwitch.lang.json": "9C8966E15343677AAE5A5C805F0580E547063D2AE85A09C51632421FB61034F1",
+        "ClaudeSwitch.lang.json": "6FA5543D01C239B2FABAE5F06D36C8409B0B70A37DED94AF72DB7F2691484E17",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
@@ -32,14 +32,14 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
-        "en": "• Resume button on each account: a list of its Claude Code conversations with their title, folder and when you last worked on them; one click reopens it in a terminal, right where you left off",
-        "es": "• Botón Retomar en cada cuenta: la lista de sus conversaciones de Claude Code con su título, su carpeta y cuándo trabajaste en ellas; un clic la reabre en una terminal, donde la dejaste",
-        "de": "• Knopf Fortsetzen bei jedem Konto: die Liste seiner Claude-Code-Gespräche mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; ein Klick öffnet es im Terminal genau dort, wo du aufgehört hast",
-        "pt": "• Botão Retomar em cada conta: a lista das conversas do Claude Code com o título, a pasta e quando trabalhaste nelas; um clique reabre-a num terminal, onde a deixaste",
-        "pt-BR": "• Botão Retomar em cada conta: a lista das conversas do Claude Code com título, pasta e quando você trabalhou nelas; um clique reabre no terminal, de onde você parou",
-        "it": "• Pulsante Riprendi su ogni account: l'elenco delle sue conversazioni di Claude Code con titolo, cartella e quando ci hai lavorato; un clic la riapre in un terminale, dove l'avevi lasciata",
-        "nl": "• Knop Hervatten bij elk account: de lijst van zijn Claude Code-gesprekken met titel, map en wanneer je eraan werkte; één klik opent het in een terminal, precies waar je was gebleven"
+        "fr": "• Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
+        "en": "• Each account's terminal button now offers two choices: a new conversation (in one of your folders), or resume one of its recent Claude Code conversations, listed with their title, folder and when you last worked on them; it reopens right where you left off",
+        "es": "• El botón de terminal de cada cuenta ofrece dos opciones: una conversación nueva (en una de tus carpetas) o retomar una de sus últimas conversaciones de Claude Code, con su título, su carpeta y cuándo trabajaste en ella; se reabre donde la dejaste",
+        "de": "• Der Terminal-Knopf jedes Kontos bietet zwei Möglichkeiten: ein neues Gespräch (in einem deiner Ordner) oder eines der letzten Claude-Code-Gespräche fortsetzen, mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; es öffnet sich genau dort, wo du aufgehört hast",
+        "pt": "• O botão do terminal de cada conta oferece duas opções: uma nova conversa (numa das tuas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando trabalhaste nela; reabre onde a deixaste",
+        "pt-BR": "• O botão do terminal de cada conta oferece duas opções: uma nova conversa (em uma das suas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando você trabalhou nela; reabre de onde você parou",
+        "it": "• Il pulsante del terminale di ogni account offre due scelte: una nuova conversazione (in una delle tue cartelle) o riprendere una delle sue ultime conversazioni di Claude Code, con titolo, cartella e quando ci hai lavorato; si riapre dove l'avevi lasciata",
+        "nl": "• De terminalknop van elk account biedt twee keuzes: een nieuw gesprek (in een van je mappen) of een van de laatste Claude Code-gesprekken hervatten, met titel, map en wanneer je eraan werkte; het opent precies waar je was gebleven"
     },
     "history": [
         {
@@ -47,14 +47,14 @@
             "date": "2026-12-05",
             "importance": "normal",
             "notes": {
-                "fr": "[new] Bouton Reprendre sur chaque compte : la liste de ses conversations Claude Code avec leur titre, leur dossier et quand tu y as travaillé ; un clic la rouvre dans un terminal, là où tu l'avais laissée",
-                "en": "[new] Resume button on each account: a list of its Claude Code conversations with their title, folder and when you last worked on them; one click reopens it in a terminal, right where you left off",
-                "es": "[new] Botón Retomar en cada cuenta: la lista de sus conversaciones de Claude Code con su título, su carpeta y cuándo trabajaste en ellas; un clic la reabre en una terminal, donde la dejaste",
-                "de": "[new] Knopf Fortsetzen bei jedem Konto: die Liste seiner Claude-Code-Gespräche mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; ein Klick öffnet es im Terminal genau dort, wo du aufgehört hast",
-                "pt": "[new] Botão Retomar em cada conta: a lista das conversas do Claude Code com o título, a pasta e quando trabalhaste nelas; um clique reabre-a num terminal, onde a deixaste",
-                "pt-BR": "[new] Botão Retomar em cada conta: a lista das conversas do Claude Code com título, pasta e quando você trabalhou nelas; um clique reabre no terminal, de onde você parou",
-                "it": "[new] Pulsante Riprendi su ogni account: l'elenco delle sue conversazioni di Claude Code con titolo, cartella e quando ci hai lavorato; un clic la riapre in un terminale, dove l'avevi lasciata",
-                "nl": "[new] Knop Hervatten bij elk account: de lijst van zijn Claude Code-gesprekken met titel, map en wanneer je eraan werkte; één klik opent het in een terminal, precies waar je was gebleven"
+                "fr": "[new] Le bouton terminal de chaque compte propose deux choix : une nouvelle conversation (dans un de tes dossiers), ou reprendre une de ses dernières conversations Claude Code, listées avec leur titre, leur dossier et quand tu y as travaillé ; elle se rouvre là où tu l'avais laissée",
+                "en": "[new] Each account's terminal button now offers two choices: a new conversation (in one of your folders), or resume one of its recent Claude Code conversations, listed with their title, folder and when you last worked on them; it reopens right where you left off",
+                "es": "[new] El botón de terminal de cada cuenta ofrece dos opciones: una conversación nueva (en una de tus carpetas) o retomar una de sus últimas conversaciones de Claude Code, con su título, su carpeta y cuándo trabajaste en ella; se reabre donde la dejaste",
+                "de": "[new] Der Terminal-Knopf jedes Kontos bietet zwei Möglichkeiten: ein neues Gespräch (in einem deiner Ordner) oder eines der letzten Claude-Code-Gespräche fortsetzen, mit Titel, Ordner und wann du zuletzt daran gearbeitet hast; es öffnet sich genau dort, wo du aufgehört hast",
+                "pt": "[new] O botão do terminal de cada conta oferece duas opções: uma nova conversa (numa das tuas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando trabalhaste nela; reabre onde a deixaste",
+                "pt-BR": "[new] O botão do terminal de cada conta oferece duas opções: uma nova conversa (em uma das suas pastas) ou retomar uma das últimas conversas do Claude Code, com título, pasta e quando você trabalhou nela; reabre de onde você parou",
+                "it": "[new] Il pulsante del terminale di ogni account offre due scelte: una nuova conversazione (in una delle tue cartelle) o riprendere una delle sue ultime conversazioni di Claude Code, con titolo, cartella e quando ci hai lavorato; si riapre dove l'avevi lasciata",
+                "nl": "[new] De terminalknop van elk account biedt twee keuzes: een nieuw gesprek (in een van je mappen) of een van de laatste Claude Code-gesprekken hervatten, met titel, map en wanneer je eraan werkte; het opent precies waar je was gebleven"
             }
         },
         {

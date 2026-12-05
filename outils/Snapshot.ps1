@@ -49,6 +49,17 @@ foreach ($f in @(@('a1', 'busy', 'site-web', 'cli'), @('a1', 'busy', 'Refonte du
     [IO.File]::WriteAllText((Join-Path $dir "$($sp.Id).json"), ($o | ConvertTo-Json -Compress), $utf8)
 }
 foreach ($a in $accs) { $a.codeDir = Join-Path $codeFake $a.id }
+# Conversations Claude Code de Perso (menu du bouton terminal : section Reprendre)
+$convDir = Join-Path $codeFake 'a1\projects\x'; New-Item -ItemType Directory -Force -Path $convDir | Out-Null
+$convWork = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$i = 0
+foreach ($t in @('Bouton Reprendre sur la carte du compte', 'Corriger la notification en double', 'Guide plus court')) {
+    $i++; $f = Join-Path $convDir ("{0}0000000-0000-0000-0000-000000000000.jsonl" -f $i)
+    [IO.File]::WriteAllText($f, ('{"cwd":' + ($convWork | ConvertTo-Json) + '}' + "`n" + '{"type":"custom-title","customTitle":' + ($t | ConvertTo-Json) + '}' + "`n"), $utf8)
+    (Get-Item $f).LastWriteTime = (Get-Date).AddMinutes(-25 * $i * $i)
+}
+$accs[0] | Add-Member termDirs @($convWork) -Force
+
 foreach ($l in $langs) {
     foreach ($scenario in 'premier', 'comptes') {
         $root = New-FakeRoot $(if ($scenario -eq 'comptes') { $accs } else { @() })
