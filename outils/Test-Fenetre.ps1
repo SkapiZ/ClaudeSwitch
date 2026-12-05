@@ -65,9 +65,16 @@ try {
     $ev = $null; $sw = [Diagnostics.Stopwatch]::StartNew()
     while (-not [Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowShow-essai', [ref]$ev) -and $sw.ElapsedMilliseconds -lt 30000) { Start-Sleep -Milliseconds 100 }
     Check "prete en arriere-plan ($([int]($sw.ElapsedMilliseconds / 100) / 10) s)" ([bool]$ev)
+    $vis = $null; $visNo = -not [Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowVisible-essai', [ref]$vis); if ($vis) { $vis.Dispose() }
+    Check 'cachee : pas marquee "a l''ecran"' $visNo
     $h = [IntPtr]::Zero; $sw.Restart()
     while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 15000) { Start-Sleep -Milliseconds 200; $h = [CsTest.W]::Find($p.Id) }
     Start-Sleep 3   # fin du chargement (cartes, verifications d'apres affichage)
+    # Demande de mise a jour silencieuse de l'icone : prise en compte par la fenetre preparee
+    [IO.File]::WriteAllText((Join-Path $root 'fenetre-maj.txt'), '99.0.0')
+    $sw.Restart(); while ((Test-Path (Join-Path $root 'fenetre-maj.txt')) -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 100 }
+    Start-Sleep -Milliseconds 300
+    Check 'mise a jour silencieuse : demande prise par la fenetre preparee' (-not (Test-Path (Join-Path $root 'fenetre-maj.txt')) -and (Select-String -Path (Join-Path $root 'switch.log') -Pattern 'Mise a jour silencieuse demandee' -Quiet))
     $rc = New-Object CsTest.W+RECT; [void][CsTest.W]::GetWindowRect($h, [ref]$rc)
     Check 'cachee hors de l''ecran' ($h -ne [IntPtr]::Zero -and $rc.L -lt -10000)
     Check 'ni dans la barre des taches ni dans Alt+Tab' ((([CsTest.W]::GetWindowLong($h, -20)) -band 0x80) -ne 0)
@@ -80,6 +87,8 @@ try {
         Check "montree en un instant ($ms ms)" ($ms -lt 1000)
         Check 'a l''ecran, en entier' ($rc.L -ge $wa.Left - 8 -and $rc.T -ge $wa.Top - 8 -and $rc.R -le $wa.Right + 8 -and ($rc.R - $rc.L) -gt 200) ("fenetre $($rc.L),$($rc.T)-$($rc.R),$($rc.B) ecran $($wa.Left),$($wa.Top)-$($wa.Right),$($wa.Bottom)")
         Start-Sleep -Milliseconds 400
+        $vis = $null; $visOk = [Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowVisible-essai', [ref]$vis); if ($vis) { $vis.Dispose() }
+        Check 'marquee "a l''ecran" une fois montree (pas de mise a jour silencieuse)' $visOk
         Check 'visible dans la barre des taches une fois montree' ((([CsTest.W]::GetWindowLong($h, -20)) -band 0x80) -eq 0)
         [void]$ev.Set(); Start-Sleep -Milliseconds 600
         Check 'deuxieme demande : reste ouverte' (-not $p.HasExited)

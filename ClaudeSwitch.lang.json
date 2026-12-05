@@ -371,7 +371,14 @@
     "config.exported": "Configuration sauvegardée :\n{0}",
     "config.imported": "Configuration restaurée ({0} compte(s) mis à jour). La fenêtre va se rouvrir.",
     "config.missing": "{0} compte(s) de la sauvegarde ne sont pas sur ce PC : ajoute-les avec « Ajouter un compte », puis restaure à nouveau pour retrouver leurs couleurs et images.",
-    "config.bad": "Ce fichier n'est pas une sauvegarde de Claude Switch."
+    "config.bad": "Ce fichier n'est pas une sauvegarde de Claude Switch.",
+    "comp.step": "{0} : {1}/{2} étapes faites",
+    "comp.step.next": "{0} : {1}/{2} faites · maintenant : {3}",
+    "comp.done.plan": "C'est fini : {0} ({1} étapes) !",
+    "comp.updated": "Je suis passé en v{0} ✨",
+    "set.autoupdate": "Installer les mises à jour toute seule",
+    "set.autoupdate.hint.short": "Quand tu n'utilises pas l'app ; le compagnon te le dit",
+    "set.autoupdate.hint": "Une nouvelle version s'installe quand la fenêtre est fermée et qu'aucune session n'attend ta réponse. L'icône et le compagnon redémarrent en 2 ou 3 secondes, à la même place. Ancienne version gardée et remise toute seule si la nouvelle ne démarre pas."
   },
   "en": {
     "lang.name": "English",
@@ -745,7 +752,14 @@
     "config.exported": "Setup saved:\n{0}",
     "config.imported": "Setup restored ({0} account(s) updated). The window will reopen.",
     "config.missing": "{0} account(s) from the backup are not on this PC: add them with \"Add an account\", then restore again to get their colors and pictures back.",
-    "config.bad": "This file is not a Claude Switch backup."
+    "config.bad": "This file is not a Claude Switch backup.",
+    "comp.step": "{0}: {1}/{2} steps done",
+    "comp.step.next": "{0}: {1}/{2} done · now: {3}",
+    "comp.done.plan": "All done: {0} ({1} steps)!",
+    "comp.updated": "I'm now on v{0} ✨",
+    "set.autoupdate": "Install updates by itself",
+    "set.autoupdate.hint.short": "When you're not using the app; the companion tells you",
+    "set.autoupdate.hint": "A new version installs when the window is closed and no session is waiting for you. The icon and companion restart in 2 or 3 seconds, in the same spot. The old version is kept and put back by itself if the new one doesn't start."
   },
   "es": {
     "lang.name": "Español",
@@ -1119,7 +1133,14 @@
     "config.exported": "Configuración guardada:\n{0}",
     "config.imported": "Configuración restaurada ({0} cuenta(s) actualizada(s)). La ventana se volverá a abrir.",
     "config.missing": "{0} cuenta(s) de la copia no están en este PC: añádelas con «Añadir una cuenta» y vuelve a restaurar para recuperar sus colores e imágenes.",
-    "config.bad": "Este archivo no es una copia de Claude Switch."
+    "config.bad": "Este archivo no es una copia de Claude Switch.",
+    "comp.step": "{0}: {1}/{2} pasos hechos",
+    "comp.step.next": "{0}: {1}/{2} hechos · ahora: {3}",
+    "comp.done.plan": "¡Terminado: {0} ({1} pasos)!",
+    "comp.updated": "Ya estoy en la v{0} ✨",
+    "set.autoupdate": "Instalar las actualizaciones sola",
+    "set.autoupdate.hint.short": "Cuando no usas la app; el compañero te lo dice",
+    "set.autoupdate.hint": "Una versión nueva se instala cuando la ventana está cerrada y ninguna sesión espera tu respuesta. El icono y el compañero se reinician en 2 o 3 segundos, en el mismo sitio. La versión anterior se guarda y vuelve sola si la nueva no arranca."
   },
   "de": {
     "lang.name": "Deutsch",
@@ -1493,7 +1514,14 @@
     "config.exported": "Einrichtung gesichert:\n{0}",
     "config.imported": "Einrichtung wiederhergestellt ({0} Konto/Konten aktualisiert). Das Fenster öffnet sich neu.",
     "config.missing": "{0} Konto/Konten aus der Sicherung fehlen auf diesem PC: füge sie mit „Konto hinzufügen“ hinzu und stelle dann erneut wieder her, um Farben und Bilder zu erhalten.",
-    "config.bad": "Diese Datei ist keine Claude-Switch-Sicherung."
+    "config.bad": "Diese Datei ist keine Claude-Switch-Sicherung.",
+    "comp.step": "{0}: {1}/{2} Schritte erledigt",
+    "comp.step.next": "{0}: {1}/{2} erledigt · jetzt: {3}",
+    "comp.done.plan": "Fertig: {0} ({1} Schritte)!",
+    "comp.updated": "Ich bin jetzt auf v{0} ✨",
+    "set.autoupdate": "Updates selbst installieren",
+    "set.autoupdate.hint.short": "Wenn du die App nicht nutzt; der Begleiter sagt es dir",
+    "set.autoupdate.hint": "Eine neue Version wird installiert, wenn das Fenster geschlossen ist und keine Sitzung auf dich wartet. Symbol und Begleiter starten in 2 bis 3 Sekunden an derselben Stelle neu. Die alte Version bleibt erhalten und kommt von selbst zurück, falls die neue nicht startet."
   },
   "pt": {
     "lang.name": "Português (Portugal)",
@@ -1867,7 +1895,14 @@
     "config.exported": "Configuração guardada:\n{0}",
     "config.imported": "Configuração restaurada ({0} conta(s) atualizada(s)). A janela vai reabrir.",
     "config.missing": "{0} conta(s) da cópia não estão neste PC: adiciona-as com «Adicionar uma conta» e restaura de novo para recuperar as cores e imagens.",
-    "config.bad": "Este ficheiro não é uma cópia do Claude Switch."
+    "config.bad": "Este ficheiro não é uma cópia do Claude Switch.",
+    "comp.step": "{0}: {1}/{2} passos feitos",
+    "comp.step.next": "{0}: {1}/{2} feitos · agora: {3}",
+    "comp.done.plan": "Terminado: {0} ({1} passos)!",
+    "comp.updated": "Já estou na v{0} ✨",
+    "set.autoupdate": "Instalar as atualizações sozinha",
+    "set.autoupdate.hint.short": "Quando não estás a usar a app; o companheiro avisa-te",
+    "set.autoupdate.hint": "Uma versão nova instala-se quando a janela está fechada e nenhuma sessão espera a tua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo sítio. A versão anterior é guardada e volta sozinha se a nova não arrancar."
   },
   "pt-BR": {
     "lang.name": "Português (Brasil)",
@@ -2241,7 +2276,14 @@
     "config.exported": "Configuração salva:\n{0}",
     "config.imported": "Configuração restaurada ({0} conta(s) atualizada(s)). A janela vai reabrir.",
     "config.missing": "{0} conta(s) do backup não estão neste PC: adicione-as com \"Adicionar uma conta\" e restaure de novo para recuperar as cores e imagens.",
-    "config.bad": "Este arquivo não é um backup do Claude Switch."
+    "config.bad": "Este arquivo não é um backup do Claude Switch.",
+    "comp.step": "{0}: {1}/{2} etapas feitas",
+    "comp.step.next": "{0}: {1}/{2} feitas · agora: {3}",
+    "comp.done.plan": "Terminou: {0} ({1} etapas)!",
+    "comp.updated": "Agora estou na v{0} ✨",
+    "set.autoupdate": "Instalar as atualizações sozinho",
+    "set.autoupdate.hint.short": "Quando você não está usando o app; o companheiro avisa",
+    "set.autoupdate.hint": "Uma versão nova é instalada quando a janela está fechada e nenhuma sessão espera sua resposta. O ícone e o companheiro reiniciam em 2 ou 3 segundos, no mesmo lugar. A versão anterior é guardada e volta sozinha se a nova não iniciar."
   },
   "it": {
     "lang.name": "Italiano",
@@ -2615,7 +2657,14 @@
     "config.exported": "Configurazione salvata:\n{0}",
     "config.imported": "Configurazione ripristinata ({0} account aggiornati). La finestra si riaprirà.",
     "config.missing": "{0} account del backup non sono su questo PC: aggiungili con «Aggiungi un account», poi ripristina di nuovo per ritrovare colori e immagini.",
-    "config.bad": "Questo file non è un backup di Claude Switch."
+    "config.bad": "Questo file non è un backup di Claude Switch.",
+    "comp.step": "{0}: {1}/{2} passi fatti",
+    "comp.step.next": "{0}: {1}/{2} fatti · ora: {3}",
+    "comp.done.plan": "Finito: {0} ({1} passi)!",
+    "comp.updated": "Ora sono alla v{0} ✨",
+    "set.autoupdate": "Installare gli aggiornamenti da sola",
+    "set.autoupdate.hint.short": "Quando non usi l'app; il compagno te lo dice",
+    "set.autoupdate.hint": "Una nuova versione si installa quando la finestra è chiusa e nessuna sessione aspetta la tua risposta. L'icona e il compagno si riavviano in 2-3 secondi, nello stesso punto. La versione precedente viene conservata e rimessa da sola se la nuova non parte."
   },
   "nl": {
     "lang.name": "Nederlands",
@@ -2989,6 +3038,13 @@
     "config.exported": "Instellingen opgeslagen:\n{0}",
     "config.imported": "Instellingen hersteld ({0} account(s) bijgewerkt). Het venster gaat opnieuw open.",
     "config.missing": "{0} account(s) uit de back-up staan niet op deze pc: voeg ze toe met 'Account toevoegen' en herstel opnieuw voor hun kleuren en afbeeldingen.",
-    "config.bad": "Dit bestand is geen back-up van Claude Switch."
+    "config.bad": "Dit bestand is geen back-up van Claude Switch.",
+    "comp.step": "{0}: {1}/{2} stappen klaar",
+    "comp.step.next": "{0}: {1}/{2} klaar · nu: {3}",
+    "comp.done.plan": "Klaar: {0} ({1} stappen)!",
+    "comp.updated": "Ik zit nu op v{0} ✨",
+    "set.autoupdate": "Updates zelf installeren",
+    "set.autoupdate.hint.short": "Als je de app niet gebruikt; de metgezel zegt het je",
+    "set.autoupdate.hint": "Een nieuwe versie wordt geïnstalleerd als het venster dicht is en geen sessie op je wacht. Pictogram en metgezel herstarten in 2 à 3 seconden op dezelfde plek. De oude versie blijft bewaard en komt vanzelf terug als de nieuwe niet start."
   }
 }

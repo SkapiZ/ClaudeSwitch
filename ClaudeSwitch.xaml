@@ -600,6 +600,12 @@
                     <TextBlock Text="@@set.updates.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="ToggleAutoUpdate" Style="{StaticResource Switch}" Margin="0,10,0,0" ToolTip="@@set.autoupdate.hint@@">
+                  <StackPanel>
+                    <TextBlock Text="@@set.autoupdate@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.autoupdate.hint.short@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
                 <CheckBox x:Name="TogglePrewarm" Style="{StaticResource Switch}" Margin="0,10,0,0" ToolTip="@@set.prewarm.hint@@">
                   <StackPanel>
                     <TextBlock Text="@@set.prewarm@@" Foreground="#F2EEF8"/>

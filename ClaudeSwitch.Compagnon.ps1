@@ -48,6 +48,7 @@ $CompanionXaml = @'
       <Ellipse x:Name="T1" Width="5" Height="5" Fill="#7E7594" Canvas.Left="22" Canvas.Top="15"/>
       <Ellipse x:Name="T2" Width="5" Height="5" Fill="#7E7594" Canvas.Left="30.5" Canvas.Top="15"/>
       <Ellipse x:Name="T3" Width="5" Height="5" Fill="#7E7594" Canvas.Left="39" Canvas.Top="15"/>
+      <TextBlock x:Name="ThinkText" Width="34" Canvas.Left="16" Canvas.Top="9.5" TextAlignment="Center" FontSize="11" FontWeight="Bold" Foreground="#5B4F78" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform/></TextBlock.RenderTransform></TextBlock>
     </Canvas>
     <Grid x:Name="Body" Width="64" Height="64" Cursor="Hand" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
@@ -152,7 +153,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
@@ -647,6 +648,8 @@ function Set-CompThinkPos($c) {
     if ($c.DY -gt 0.5) { $x = $c.BX + $side * 30 * $k; $y = $c.BY - 22 }
     else { $x = $c.BX + $side * 12 * $k; $y = $c.BY - 30 * $k - 44 }
     if ($side -lt 0) { $x -= 56; $c.Think.RenderTransform.ScaleX = -1; $c.Think.RenderTransformOrigin = '0.5,1' } else { $c.Think.RenderTransform.ScaleX = 1; $c.Think.RenderTransformOrigin = '0,1' }
+    # Le texte de la bulle se retourne aussi pour rester lisible
+    $c.ThinkText.RenderTransform.ScaleX = $c.Think.RenderTransform.ScaleX
     [Windows.Controls.Canvas]::SetLeft($c.Think, $x); [Windows.Controls.Canvas]::SetTop($c.Think, $y)
 }
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
@@ -1228,8 +1231,23 @@ function Show-CompCard($entry, [double]$x, [double]$y) {
                 $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.TextTrimming = 'CharacterEllipsis'; $tb.MaxWidth = 210; $tb.VerticalAlignment = 'Center'
                 $r1 = New-Object Windows.Documents.Run((T "status.$($s.Status)")); $r1.Foreground = CBrush $CompColors[$s.Status]; $r1.FontWeight = 'SemiBold'
                 $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = CBrush '#CFC6E0'
-                $tb.Inlines.Add($r1); $tb.Inlines.Add($r2); [void]$row.Children.Add($tb)
+                $tb.Inlines.Add($r1); $tb.Inlines.Add($r2)
+                $pc = Format-PlanCount $s.Plan
+                if ($pc -and $s.Status -eq 'busy') { $r3 = New-Object Windows.Documents.Run("  $pc"); $r3.Foreground = CBrush '#B79CFF'; $r3.FontWeight = 'SemiBold'; $tb.Inlines.Add($r3) }
+                [void]$row.Children.Add($tb)
                 [void]$p.Children.Add($row)
+                # Les etapes de Claude : faites, en cours, a venir
+                if ($pc -and $s.Status -eq 'busy') {
+                    foreach ($it in @($s.Plan.Items | Select-Object -First 8)) {
+                        $ok = $it.Status -eq 'completed'; $now = $it.Status -eq 'in_progress'
+                        $glyph = $(if ($ok) { [string][char]0x2713 } elseif ($now) { [string][char]0x25B8 } else { [string][char]0x00B7 })
+                        $col = $(if ($ok) { '#8CEBD7' } elseif ($now) { '#F2EEF8' } else { '#9890AE' })
+                        $st = New-Object Windows.Controls.TextBlock; $st.FontSize = 11; $st.Margin = '22,1,0,0'; $st.TextTrimming = 'CharacterEllipsis'; $st.MaxWidth = 210
+                        $st.Text = "$glyph  $($it.Text)"; $st.Foreground = CBrush $col; if ($now) { $st.FontWeight = 'SemiBold' }
+                        [void]$p.Children.Add($st)
+                    }
+                    if (@($s.Plan.Items).Count -gt 8) { [void](Add-CompText $p ('… +' + (@($s.Plan.Items).Count - 8)) 10.5 '#9890AE' -margin '22,1,0,0') }
+                }
             }
         }
     }
@@ -1281,6 +1299,16 @@ function Update-Companion {
     # Ne pas deranger : plus discret
     if (-not $c.Hidden) { $c.Root.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $c.Root.Opacity = $(if (Test-CompDnd) { 0.6 } else { 1 }) }
     Update-CompMood
+    Update-CompThink $all
+}
+# Bulle de reflexion : "3/7" a la place des trois points quand Claude suit une liste d'etapes
+function Update-CompThink($all) {
+    $c = $script:Comp
+    $p = @(@($all) | Where-Object { $_.Status -eq 'busy' -and $_.Plan -and $_.Plan.Total -gt 1 } | Sort-Object { $_.Plan.Done / $_.Plan.Total } -Descending | ForEach-Object { $_.Plan })[0]
+    $txt = Format-PlanCount $p
+    $c.ThinkText.Text = $txt
+    $c.ThinkText.Visibility = $(if ($txt) { 'Visible' } else { 'Collapsed' })
+    foreach ($k in 'T1', 'T2', 'T3') { $c[$k].Visibility = $(if ($txt) { 'Collapsed' } else { 'Visible' }) }
 }
 
 # ---------------------------------------------------------------------

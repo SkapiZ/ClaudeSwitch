@@ -802,6 +802,77 @@ function Start-TerminalLook($acc, [string]$title, [string]$title2, [string]$rela
 # <dossier>\<id>.jsonl. Titre = nom donne (custom-title), sinon titre automatique (ai-title), sinon dernier
 # message. Seuls le debut (dossier de travail) et la fin (titres, souvent repetes) des fichiers sont lus :
 # certains font des dizaines de Mo.
+# Avancement d'une session : la liste d'etapes que Claude se fait (TodoWrite dans le terminal, update_plan
+# dans l'app), lue a la fin du fichier de la conversation. Seulement celle du tour en cours : on remonte
+# depuis la fin et on s'arrete au dernier message de l'utilisateur. $null si pas de liste.
+#   @{ Done; Total; Current (etape en cours) ; Items = @(@{ Text; Status }) }
+function Get-JsonArrayAt([string]$s, [int]$start) {
+    # Tableau JSON qui commence a $start ('[') : jusqu'au ']' correspondant, chaines comprises
+    $depth = 0; $inStr = $false; $esc = $false
+    for ($i = $start; $i -lt $s.Length; $i++) {
+        $ch = $s[$i]
+        if ($inStr) { if ($esc) { $esc = $false } elseif ($ch -eq [char]92) { $esc = $true } elseif ($ch -eq '"') { $inStr = $false }; continue }
+        if ($ch -eq '"') { $inStr = $true }
+        elseif ($ch -eq '[' -or $ch -eq '{') { $depth++ }
+        elseif ($ch -eq ']' -or $ch -eq '}') { $depth--; if ($depth -eq 0) { return $s.Substring($start, $i - $start + 1) } }
+    }
+    return $null
+}
+function ConvertFrom-PlanTail([string]$text) {
+    $lines = $text -split "`n"
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        $l = $lines[$i]
+        if (-not $l) { continue }
+        # Message de l'utilisateur (pas un resultat d'outil) : la liste d'avant est celle d'un autre tour
+        if ($l.Contains('"type":"user"') -and -not $l.Contains('"tool_result"') -and -not $l.Contains('"isMeta":true') -and
+            ($l.Contains('"role":"user","content":"') -or $l.Contains('"role":"user","content":[{"type":"text"'))) { return $null }
+        $m = [regex]::Match($l, '"name":"(TodoWrite|[A-Za-z0-9_]*update_plan)","input":\{"(todos|items)":\[')
+        if (-not $m.Success) { continue }
+        $arr = Get-JsonArrayAt $l ($m.Index + $m.Length - 1)
+        if (-not $arr) { continue }
+        $items = @(try { @($arr | ConvertFrom-Json) | ForEach-Object { $_ } } catch { })
+        $items = @($items | Where-Object { $_ -and $_.content })
+        if (-not $items.Count) { return $null }
+        $cur = @($items | Where-Object { $_.status -eq 'in_progress' })[0]
+        if (-not $cur) { $cur = @($items | Where-Object { $_.status -ne 'completed' })[0] }
+        return [pscustomobject]@{
+            Done = @($items | Where-Object { $_.status -eq 'completed' }).Count; Total = $items.Count
+            Current = $(if ($cur) { if ($cur.status -eq 'in_progress' -and $cur.activeForm) { [string]$cur.activeForm } else { [string]$cur.content } } else { '' })
+            Items = @($items | ForEach-Object { [pscustomobject]@{ Text = [string]$_.content; Status = [string]$_.status } })
+        }
+    }
+    return $null
+}
+$script:PlanCache = @{}   # session -> @{ Sig = taille|date ; Plan ; Path }
+function Get-SessionPlan([string]$codeDir, $s) {
+    if (-not $s.SessionId -or $s.SessionId -notmatch '^[0-9a-fA-F-]{36}$') { return $null }
+    $e = $script:PlanCache[$s.SessionId]
+    $f = $(if ($e -and $e.Path) { $e.Path } else { Join-Path $codeDir ('projects\' + ([string]$s.Cwd -replace '[^A-Za-z0-9]', '-') + '\' + $s.SessionId + '.jsonl') })
+    if (-not (Test-Path -LiteralPath $f)) {
+        # Dossier de travail different de celui du nom du dossier : on cherche le fichier une fois
+        $hit = @(Get-ChildItem (Join-Path $codeDir 'projects') -Filter "$($s.SessionId).jsonl" -Recurse -Depth 1 -File -ErrorAction SilentlyContinue)[0]
+        if (-not $hit) { return $null }
+        $f = $hit.FullName
+    }
+    $fi = Get-Item -LiteralPath $f
+    $sig = "$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
+    if ($e -and $e.Sig -eq $sig) { return $e.Plan }
+    $plan = $null
+    try { $plan = ConvertFrom-PlanTail (Read-FileSlice $f $true 524288) } catch {}
+    $script:PlanCache[$s.SessionId] = @{ Sig = $sig; Plan = $plan; Path = $f }
+    return $plan
+}
+# Ajoute .Plan aux sessions (sauf celles de l'app Claude : elle montre deja son avancement)
+function Add-SessionPlans($all) {
+    foreach ($a in @($script:State.accounts)) {
+        $cd = Get-CodeDir $a
+        foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Status -in 'busy', 'waiting', 'done' })) {
+            $p = $null; try { $p = Get-SessionPlan $cd $s } catch {}
+            $s | Add-Member Plan $p -Force
+        }
+    }
+}
+function Format-PlanCount($p) { if ($p -and $p.Total -gt 1) { "$($p.Done)/$($p.Total)" } else { '' } }
 function Read-FileSlice([string]$f, [bool]$tail, [int]$bytes = 262144) {
     $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite, Delete')
     try {
@@ -938,6 +1009,7 @@ $BgReadScript = @'
 param($st)
 $global:State = $st
 $s = Get-AllCodeSessions
+try { Add-SessionPlans $s } catch {}
 $q = @{}
 foreach ($a in @($st.accounts)) { try { $q[$a.id] = Get-AccountQuota $a } catch {} }
 [pscustomobject]@{ Sess = $s; Quota = $q }

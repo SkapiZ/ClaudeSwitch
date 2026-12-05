@@ -475,6 +475,13 @@ try {
     $cmp.SizeK = 1.5; Set-CompSide 'top'; $topBY = $cmp.BY; Set-CompSide 'left'; $leftBX = $cmp.BX; Set-CompSide 'right'
     Check 'compagnon : halo jamais coupe par le bord de sa fenetre (grande taille)' ($haloOk -and $topBY -ge 53 * 1.5 -and $leftBX -ge 53 * 1.5 -and ($CompW - $cmp.BX) -ge 53 * 1.5)
     $cmp.SizeK = Get-CompSizeK; Set-CompSide 'right'
+    # Bulle de reflexion : 3/7 au lieu des trois points
+    $script:CompSess = @{ (@($script:State.accounts)[0].id) = @([pscustomobject]@{ Key = 'k'; Status = 'busy'; Name = 'site'; Since = (Get-Date); Desktop = $false; Pid = 1; Plan = [pscustomobject]@{ Done = 3; Total = 7; Current = 'x'; Items = @() } }) }
+    Update-Companion
+    $thinkOk = $cmp.ThinkText.Text -eq '3/7' -and $cmp.ThinkText.Visibility -eq 'Visible' -and $cmp.T1.Visibility -eq 'Collapsed'
+    $script:CompSess = @{ (@($script:State.accounts)[0].id) = @([pscustomobject]@{ Key = 'k'; Status = 'busy'; Name = 'site'; Since = (Get-Date); Desktop = $false; Pid = 1; Plan = $null }) }
+    Update-Companion
+    Check 'compagnon : 3/7 dans la bulle quand il y a une liste, sinon les trois points' ($thinkOk -and $cmp.ThinkText.Visibility -eq 'Collapsed' -and $cmp.T1.Visibility -eq 'Visible')
     Check 'compagnon : eventail en arc, bulles distinctes, tournees vers l''interieur (range a droite)' ((@($ys | Sort-Object -Unique).Count -eq 6) -and -not @($xs | Where-Object { $_ -ge $cmp.BX }).Count -and (($ys -join ',') -eq ((@($ys | Sort-Object)) -join ',')))
     $lay = Get-CompFanLayout 6 ($cmp.Window.Top + $cmp.BY - 60) 1e9
     Check 'compagnon : pres du haut de l''ecran, l''arc descend pour rester visible' (-not @($lay.Points | Where-Object { $cmp.Window.Top + $_.Y -lt $cmp.Window.Top + $cmp.BY - 60 + 28 }).Count)
@@ -755,6 +762,26 @@ try {
     Check 'reprendre : renommer ajoute le nom, relu ensuite' ((Rename-Conversation $c8 '  Nouveau   nom "é" ') -and ((@(Get-AccountConversations $tsAcc) | Where-Object { $_.Id -eq $u8 }).Title -eq 'Nouveau nom "é"'))
     Check 'reprendre : renommer refuse un nom vide' (-not (Rename-Conversation $c8 '   '))
     Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
+    # Avancement : liste d'etapes de Claude (TodoWrite / update_plan) du tour en cours
+    $todo = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"TodoWrite","input":{"todos":[{"content":"Lire [le] code \"vite\"","status":"completed","activeForm":"Lit le code"},{"content":"Corriger","status":"in_progress","activeForm":"Corrige le bug"},{"content":"Tester","status":"pending","activeForm":"Teste"}]}}]}}'
+    $prompt = '{"type":"user","message":{"role":"user","content":"autre chose"}}'
+    $toolRes = '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":"ok"}]}}'
+    $pl = ConvertFrom-PlanTail ($prompt + "`n" + $todo + "`n" + $toolRes)
+    Check 'avancement : 1/3, etape en cours, crochets et guillemets dans le texte' ($pl.Done -eq 1 -and $pl.Total -eq 3 -and $pl.Current -eq 'Corrige le bug' -and $pl.Items[0].Text -eq 'Lire [le] code "vite"' -and (Format-PlanCount $pl) -eq '1/3')
+    Check 'avancement : liste d''un tour precedent ignoree' ($null -eq (ConvertFrom-PlanTail ($todo + "`n" + $prompt + "`n" + $toolRes)))
+    $up = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__ccd_turn__update_plan","input":{"items":[{"content":"A","status":"completed"},{"content":"B","status":"completed"},{"content":"C","status":"pending"}]}}]}}'
+    $pu = ConvertFrom-PlanTail $up
+    Check 'avancement : liste de l''app (update_plan), prochaine etape' ($pu.Done -eq 2 -and $pu.Total -eq 3 -and $pu.Current -eq 'C')
+    Check 'avancement : pas de liste, ou une seule etape -> rien' ($null -eq (ConvertFrom-PlanTail $toolRes) -and (Format-PlanCount ([pscustomobject]@{ Done = 0; Total = 1 })) -eq '')
+    $pcd = Join-Path $tmp 'plan-code'; $pid8 = [guid]::NewGuid().ToString()
+    $pdir = Join-Path $pcd 'projects\C--x-y'; New-Item -ItemType Directory -Force -Path $pdir | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pdir "$pid8.jsonl"), ($prompt + "`n" + $todo + "`n"))
+    $ps8 = [pscustomobject]@{ SessionId = $pid8; Cwd = 'C:\x\y'; Status = 'busy' }
+    Check 'avancement : retrouve le fichier de la session' ((Format-PlanCount (Get-SessionPlan $pcd $ps8)) -eq '1/3')
+    [IO.File]::AppendAllText((Join-Path $pdir "$pid8.jsonl"), ($up + "`n"))
+    Check 'avancement : relu quand le fichier change' ((Format-PlanCount (Get-SessionPlan $pcd $ps8)) -eq '2/3')
+    $ps9 = [pscustomobject]@{ SessionId = $pid8; Cwd = 'C:\ailleurs'; Status = 'busy' }; $script:PlanCache.Remove($pid8)
+    Check 'avancement : dossier de travail deplace -> fichier retrouve quand meme' ((Format-PlanCount (Get-SessionPlan $pcd $ps9)) -eq '2/3')
     # Recherche dans Reprendre
     $cvq = [pscustomobject]@{ Title = 'Refonte du Menu'; Cwd = 'C:\proj\site-web' }
     Check 'recherche : chaque mot, titre ou dossier, sans casse' ((Test-ConversationMatch $cvq 'menu SITE') -and -not (Test-ConversationMatch $cvq 'menu zz') -and (Test-ConversationMatch $cvq '  '))

@@ -1073,6 +1073,8 @@ $TrayMutexName = 'Local\ClaudeSwitchTray' + $NameSfx
 $TrayQuitName = 'Local\ClaudeSwitchTrayQuit' + $NameSfx
 $WindowQuitName = 'Local\ClaudeSwitchWindowQuit' + $NameSfx
 $WindowShowName = 'Local\ClaudeSwitchWindowShow' + $NameSfx
+$WindowVisibleName = 'Local\ClaudeSwitchWindowVisible' + $NameSfx   # existe tant qu'une fenetre est a l'ecran
+$AutoUpdFile = Join-Path $Root 'fenetre-maj.txt'   # l'icone demande a la fenetre preparee de se mettre a jour
 # Demande pour la fenetre deja ouverte (ou preparee en avance) : quel ecran montrer
 function Set-WindowRequest([string]$view) { try { [IO.File]::WriteAllText((Join-Path $Root 'fenetre-demande.txt'), $view) } catch {} }
 function Get-WindowRequest {
@@ -1182,6 +1184,7 @@ if ($Tray) {
     $quitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $TrayQuitName)
     $notifTestEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $NotifTestName)
     $script:NextUpdCheck = (Get-Date).AddMinutes(2); $script:BgUpd = $null
+    $script:AutoTried = @{}; $script:AutoUpd = $null
     [void]$quitEv.Reset()
 
     # Raccourci clavier global (RegisterHotKey) + menu sombre : petit bout de C#
@@ -1343,9 +1346,12 @@ namespace ClaudeSwitchUi {
     if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
         try { Register-Notifications; $script:Toasts = $true } catch { Write-Log "Notifications Windows : $_" }
     }
+    $script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue
     function Update-CodeWatch {
         $all = Get-AllCodeSessions
+        try { Add-SessionPlans $all } catch { Write-Log "Avancement des sessions : $_" }
         $script:TraySess = $all
+        try { Update-PlanTalk $all } catch { Write-Log "Avancement : $_" }
         $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
         $script:SessPrev = $r.Seen
         $script:SessBusy = $r.Busy
@@ -1356,7 +1362,9 @@ namespace ClaudeSwitchUi {
         if ($r.Alert -and $script:Comp) {
             try {
                 $script:CompSess = $all
+                $pl = $r.Alert.Session.Plan
                 if ($r.Alert.Kind -eq 'waiting') { Invoke-CompReact 'worried' (T 'comp.waiting' (Get-AlertTitle $r.Alert)) '#FFB38A' 9 }
+                elseif ($pl -and $pl.Total -gt 1 -and $pl.Done -eq $pl.Total) { Invoke-CompReact 'happy' (T 'comp.done.plan' (Get-AlertTitle $r.Alert) $pl.Total) '#8CEBD7' 7 }
                 else { Invoke-CompReact 'happy' (T 'comp.done' (Get-AlertTitle $r.Alert)) '#8CEBD7' 7 }
             } catch { Write-Log "Compagnon : $_" }
         }
@@ -1369,6 +1377,23 @@ namespace ClaudeSwitchUi {
             try { Show-CodeToast $r.Alert; return } catch { Write-Log "Notification Windows : $_" ; $script:Toasts = $false }
         }
         $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
+    }
+    # Etape terminee dans la liste de Claude : une petite phrase du compagnon ("3/7 faites, maintenant : ...").
+    # Pas plus d'une toutes les 2 min 30, jamais en "ne pas deranger", rien pour la derniere (le "fini" le dit).
+    function Update-PlanTalk($all) {
+        $now = Get-Date
+        foreach ($a in @($script:State.accounts)) {
+            foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Plan -and $_.Status -eq 'busy' -and -not $_.Desktop })) {
+                $p = $s.Plan; $prev = $script:PlanSeen[$s.SessionId]
+                $script:PlanSeen[$s.SessionId] = $p.Done
+                if ($null -eq $prev -or $p.Done -le $prev -or $p.Total -lt 3 -or $p.Done -ge $p.Total) { continue }
+                if (($now - $script:PlanSaidAt).TotalSeconds -lt 150) { continue }
+                if (-not $script:Comp -or (Test-CompDnd)) { continue }
+                $script:PlanSaidAt = $now
+                $txt = $(if ($p.Current) { T 'comp.step.next' $s.Name $p.Done $p.Total $p.Current } else { T 'comp.step' $s.Name $p.Done $p.Total })
+                Show-CompSay $txt '#B79CFF' 7 'low'
+            }
+        }
     }
     # Quota de chaque compte : alerte a 90 %, puis quand il revient (toutes les 30 s, lectures en cache)
     $script:QuotaPrev = $null
@@ -1425,6 +1450,18 @@ namespace ClaudeSwitchUi {
     # Fenetre preparee en avance (reglage "prewarm") : un PowerShell cache a deja tout charge, la fenetre
     # hors de l'ecran ; un clic la montre en un instant. Refaite apres chaque fermeture.
     $script:StandbyNext = (Get-Date).AddSeconds(25); $script:WindowSeen = $false
+    # Mise a jour en attente : lancee des que personne n'utilise l'app (pas de fenetre a l'ecran, aucune
+    # session qui attend une reponse, pas de bascule). Par la fenetre preparee si elle est la.
+    function Invoke-AutoUpdate {
+        if (-not $script:AutoUpd -or $script:Switching) { return }
+        $ev = $null
+        if ([Threading.EventWaitHandle]::TryOpenExisting($WindowVisibleName, [ref]$ev)) { $ev.Dispose(); return }
+        foreach ($k in @($script:TraySess.Keys)) { if (@($script:TraySess[$k] | Where-Object { $_ -and $_.Status -eq 'waiting' }).Count) { return } }
+        $v = $script:AutoUpd; $script:AutoUpd = $null
+        Write-Log "Mise a jour silencieuse vers v$v"
+        if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) { $ev.Dispose(); [IO.File]::WriteAllText($AutoUpdFile, $v) }
+        else { Start-AppProcess '-Standby -View update' }
+    }
     function Update-Standby {
         if (-not [bool](Get-Setting 'prewarm' $true) -or ($env:CLAUDESWITCH_ROOT -and -not $NameSfx) -or -not @($script:State.accounts).Count) { return }
         $ev = $null
@@ -1529,7 +1566,13 @@ namespace ClaudeSwitchUi {
         if ($script:BgUpd -and -not $script:BgUpd.Done) {
             Step-BgUpdateCheck
             $nu = $script:BgUpd.Result
-            if ($script:BgUpd.Done -and $nu -and [string](Get-Setting 'updateAnnounced' '') -ne [string]$nu.version) {
+            # Installee toute seule quand personne n'utilise l'app (une fois par version ; si ca n'a pas
+            # marche, on revient a l'annonce habituelle)
+            if ($script:BgUpd.Done -and $nu -and [bool](Get-Setting 'autoUpdate' $true) -and -not $script:AutoTried[[string]$nu.version] -and -not $env:CLAUDESWITCH_ROOT) {
+                $script:AutoTried[[string]$nu.version] = $true; $script:AutoUpd = [string]$nu.version; $script:AutoUpdSince = Get-Date
+                Write-Log "Mise a jour v$($nu.version) : installation quand l'app ne sert pas"
+            }
+            elseif ($script:BgUpd.Done -and $nu -and [string](Get-Setting 'updateAnnounced' '') -ne [string]$nu.version) {
                 try {
                     [void](Sync-State); [void](Get-Setting 'updateAnnounced' ''); $script:State.settings.updateAnnounced = [string]$nu.version; Save-State
                     $AppVersion = $script:BgUpd.From
@@ -1564,6 +1607,18 @@ namespace ClaudeSwitchUi {
         }
         $script:SlowTick = ($script:SlowTick + 1) % 60
         if ($script:SlowTick % 5 -eq 3) { try { Update-Standby } catch { Write-Log "Fenetre preparee : $_" } }
+        if ($script:SlowTick % 5 -eq 1) { try { Invoke-AutoUpdate } catch { Write-Log "Mise a jour silencieuse : $_" } }
+        if ($script:TrayReady -and -not $script:UpdSaid -and $script:SlowTick -ge 4) {
+            $script:UpdSaid = $true
+            $jd = [string](Get-Setting 'updateJustDone' '')
+            if ($jd) {
+                [void](Sync-State); $script:State.settings.updateJustDone = ''; Save-State
+                if ($jd -eq $AppVersion -or -not $AppVersion -or $AppVersion -eq '0.0.0') {
+                    if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'happy' (T 'comp.updated' $jd) '#FF8CC8' 7 }
+                    Add-AlertHistory (T 'comp.updated' $jd) '#FF8CC8'
+                }
+            }
+        }
         if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
         if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
     })
@@ -1608,9 +1663,14 @@ if ((-not $env:CLAUDESWITCH_ROOT -or $NameSfx) -and -not $env:CLAUDESWITCH_SNAPS
     # prete, elle rend la main a ce moment-la
     if ($At) { $mine = $true }
     else { try { $mine = $script:WindowMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true } }
+    if (-not $mine -and $Standby) {
+        # Fenetre preparee : si une fenetre existe deja, pas besoin d'en preparer une. Mais apres une mise a
+        # jour silencieuse, l'ancienne fenetre se ferme juste apres nous avoir lancee : on lui laisse le temps.
+        try { $mine = $script:WindowMutex.WaitOne(8000) } catch [Threading.AbandonedMutexException] { $mine = $true }
+        if (-not $mine) { exit }
+    }
     if (-not $mine) {
         # La fenetre deja ouverte a le droit de passer devant (c'est l'utilisateur qui vient de cliquer)
-        if ($Standby) { exit }   # une fenetre existe deja : pas besoin d'en preparer une
         Grant-Foreground
         if ($View) { Set-WindowRequest $View }
         $ev = $null
@@ -1619,6 +1679,7 @@ if ((-not $env:CLAUDESWITCH_ROOT -or $NameSfx) -and -not $env:CLAUDESWITCH_SNAPS
         if (-not $mine) { exit }
     }
     $script:WindowShowEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $WindowShowName)
+    if (-not $Standby) { $script:WindowVisibleEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $WindowVisibleName) }
     $script:WindowQuitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $WindowQuitName)
 }
 
@@ -2007,7 +2068,17 @@ function Install-Update {
         $pending = [pscustomobject]@{ pid = 0; appDir = $AppDir; backup = $bak; changed = @($done | Where-Object { $added -notcontains $_ }); added = @($added); from = $AppVersion; to = [string]$r.version }
         $utf8 = New-Object Text.UTF8Encoding($false)
         if ($script:Watcher) { [IO.File]::WriteAllText($PendingFile, (ConvertTo-Json $pending -Depth 3), $utf8) }
-        $newApp = Start-Process -FilePath $PsExe -PassThru -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`"" -WindowStyle Hidden
+        # Silencieuse : la nouvelle version revient cachee (fenetre preparee) et le compagnon le dira.
+        # Sinon la fenetre se rouvre sur la page ou on etait.
+        $relArgs = ''
+        if ($script:SilentUpd) {
+            $relArgs = '-Standby'
+            [void](Sync-State); [void](Get-Setting 'updateJustDone' ''); $script:State.settings.updateJustDone = [string]$r.version; Save-State
+        } else {
+            $cv = @{ ViewSettings = 'settings'; ViewStyle = 'style'; ViewNotes = 'notes' }.GetEnumerator() | Where-Object { $ui[$_.Key].Visibility -eq 'Visible' } | Select-Object -First 1
+            if ($cv) { $relArgs = "-View $($cv.Value)" }
+        }
+        $newApp = Start-Process -FilePath $PsExe -PassThru -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'ClaudeSwitch.ps1')`" $relArgs" -WindowStyle Hidden
         if ($script:Watcher -and (Test-Path $PendingFile)) {
             $pending.pid = $newApp.Id
             [IO.File]::WriteAllText($PendingFile, (ConvertTo-Json $pending -Depth 3), $utf8)
@@ -2018,6 +2089,8 @@ function Install-Update {
         Write-Log "ERREUR mise a jour : $_"
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
         Show-Result (T 'update.failed' $_.Exception.Message) $false
+        # Silencieuse : rien a l'ecran ; l'icone l'annoncera normalement a la prochaine verification
+        if ($script:SilentUpd) { $ui.Overlay.Visibility = 'Collapsed'; $script:SilentUpd = $false }
     }
 }
 
@@ -2521,6 +2594,13 @@ function New-Card($acc) {
             $r1 = New-Object Windows.Documents.Run((T "status.$($s.Status)")); $r1.Foreground = Brush $colors[$s.Status]; $r1.FontWeight = [Windows.FontWeights]::SemiBold
             $r2 = New-Object Windows.Documents.Run(" · $($s.Name)"); $r2.Foreground = Brush '#CFC6E0'
             foreach ($r in $r1, $r2) { $tx.Inlines.Add($r) }
+            # Liste d'etapes de Claude : ou il en est (3/7 · etape en cours)
+            $pc = Format-PlanCount $s.Plan
+            if ($pc -and $s.Status -eq 'busy') {
+                $rp = New-Object Windows.Documents.Run("  ·  $pc"); $rp.Foreground = Brush '#B79CFF'; $rp.FontWeight = [Windows.FontWeights]::SemiBold; $tx.Inlines.Add($rp)
+                if ($s.Plan.Current) { $rc = New-Object Windows.Documents.Run("  $($s.Plan.Current)"); $rc.Foreground = Brush '#9890AE'; $tx.Inlines.Add($rc) }
+                $row.ToolTip = (Get-SessionLine $s) + "`n" + (@($s.Plan.Items | ForEach-Object { $(if ($_.Status -eq 'completed') { [string][char]0x2713 } elseif ($_.Status -eq 'in_progress') { [string][char]0x25B8 } else { [string][char]0x00B7 }) + ' ' + $_.Text }) -join "`n") + "`n" + (T 'status.click')
+            }
             # Terminee : depuis quand, pour savoir si c'est tout frais ou deja ancien
             if ($s.Status -eq 'done' -and $s.Since) { $r3 = New-Object Windows.Documents.Run('  ·  ' + (T 'quota.ago' (Format-Ago $s.Since))); $r3.Foreground = Brush '#9890AE'; $tx.Inlines.Add($r3) }
             # Ou elle tourne (terminal, VS Code, app) : seulement dans l'info-bulle, la place va au nom
@@ -2852,14 +2932,14 @@ function Update-CodeSess([switch]$FromBg) {
     }
     if ($data) { $script:CodeSess = $data.Sess; $script:Quota = $data.Quota }
     else {
-        try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
+        try { $script:CodeSess = Get-AllCodeSessions; Add-SessionPlans $script:CodeSess } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
         $script:Quota = @{}
         foreach ($a in @($script:State.accounts)) { try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" } }
     }
     # Signature par compte (sessions + quota, "il y a 2 h" compris) : seules les cartes qui changent sont refaites
     $script:AccSig = @{}
     foreach ($a in @($script:State.accounts)) {
-        $sig = (@($script:CodeSess[$a.id] | Where-Object { $_ } | ForEach-Object { "$($_.Key):$($_.Status):$($_.Name)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',')
+        $sig = (@($script:CodeSess[$a.id] | Where-Object { $_ } | ForEach-Object { "$($_.Key):$($_.Status):$($_.Name):$(Format-PlanCount $_.Plan)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',')
         $qq = $script:Quota[$a.id]
         if ($qq) { $sig += "|$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)/$($qq.FiveHourReset)/$($qq.FiveHourBack)/$($qq.WeekBack)/$($qq.FiveHourFull)" }
         $script:AccSig[$a.id] = $sig
@@ -2908,6 +2988,8 @@ function Update-SettingsView {
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
     $ui.TogglePrewarm.IsChecked = [bool](Get-Setting 'prewarm' $true)
+    # Etat reel : sans verification des mises a jour, rien ne s'installe
+    $ui.ToggleAutoUpdate.IsChecked = [bool](Get-Setting 'autoUpdate' $true) -and [bool](Get-Setting 'updateCheck' $true)
     Show-TermPrefs
     Update-NotifyToggles
     try { Show-Health } catch { Write-Log "Etat : $_" }
@@ -3337,13 +3419,18 @@ $ui.BtnImport.Add_Click({
     # Theme, langue, fond : la fenetre se rouvre avec tout
     $script:Relaunch = ' '; $Window.Close()
 })
+$ui.ToggleAutoUpdate.Add_Click({
+    $on = [bool]$ui.ToggleAutoUpdate.IsChecked
+    [void](Sync-State); [void](Get-Setting 'autoUpdate' $true); $script:State.settings.autoUpdate = $on; Save-State
+    if ($on -and -not [bool](Get-Setting 'updateCheck' $true)) { Set-UpdateCheck $true; $ui.ToggleUpdates.IsChecked = $true; Start-UpdateCheck }
+})
 $ui.TogglePrewarm.Add_Click({
     [void](Sync-State); [void](Get-Setting 'prewarm' $true); $script:State.settings.prewarm = [bool]$ui.TogglePrewarm.IsChecked; Save-State
 })
 $ui.BtnQuit.Add_Click({ Write-Log 'Quitter (fenetre)'; Stop-Tray; $Window.Close() })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
 $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecked); Render-Accounts })
-$ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck } })
+$ui.ToggleUpdates.Add_Click({ Set-UpdateCheck ([bool]$ui.ToggleUpdates.IsChecked); if ($ui.ToggleUpdates.IsChecked) { Start-UpdateCheck }; $ui.ToggleAutoUpdate.IsChecked = [bool]$ui.ToggleUpdates.IsChecked -and [bool](Get-Setting 'autoUpdate' $true) })
 $ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
 $ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
 $ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State; if ($ui.ToggleNotify.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
@@ -3716,6 +3803,8 @@ if ($lastSeen -ne $AppVersion) {
 try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" }
 try { Set-WindowBackground } catch { Write-Log "Fond : $_" }
 $Window.Add_ContentRendered({ Update-NavDots; if ($View -eq 'style') { Set-View 'ViewStyle'; Render-Cosmetics }
+    elseif ($View -eq 'settings' -and -not $script:Standby) { Set-View 'ViewSettings' }
+    elseif ($View -eq 'notes' -and -not $script:Standby) { Show-Notes }
     if ($At) {
         $ev = $null
         try { if ([Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchThemeReady', [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() } } catch {}
@@ -3983,6 +4072,9 @@ if ($script:Standby) {
     $Window.WindowStartupLocation = 'Manual'; $Window.Left = -32000; $Window.Top = -32000
     $Window.ShowInTaskbar = $false; $Window.ShowActivated = $false
     $script:StandbyStamp = (Get-Item (Join-Path $AppDir 'ClaudeSwitch.ps1')).LastWriteTimeUtc
+    $script:StandbyBorn = Get-Date
+    # Lancee par l'icone pour une mise a jour silencieuse (pas de fenetre preparee avant)
+    if ($View -eq 'update') { $script:SilentUpd = $true; $script:SilentAt = Get-Date }
     $Window.Add_SourceInitialized({ Set-ToolWindow $true })
     Write-Log 'Fenetre preparee en avance'
 }
@@ -3999,6 +4091,10 @@ function Show-StandbyWindow {
     $Window.Top = $wa.Top + [Math]::Max(0, ($wa.Height - $Window.ActualHeight) / 2)
     Set-ToolWindow $false
     $Window.ShowInTaskbar = $true
+    # Tu ouvres la fenetre pendant qu'une mise a jour silencieuse se prepare : elle attend (la carte
+    # « mise a jour » reste proposee normalement)
+    if ($script:SilentUpd -and -not $script:UpdAuto) { $script:SilentUpd = $false; $script:UpdAuto = $true; $script:View = '' }
+    if (-not $script:WindowVisibleEv) { try { $script:WindowVisibleEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $WindowVisibleName) } catch {} }
 }
 # Une autre ouverture de l'app demande la fenetre : on la ramene devant
 if ($script:WindowShowEv) {
@@ -4009,7 +4105,17 @@ if ($script:WindowShowEv) {
         if ($script:Standby) {
             # Plus d'icone, ou app mise a jour : cette fenetre preparee n'a plus lieu d'etre
             $script:StandbyTick = ($script:StandbyTick + 1) % 8
-            if ($script:StandbyTick -eq 0 -and (-not (Test-TrayRunning) -or (Get-Item (Join-Path $AppDir 'ClaudeSwitch.ps1')).LastWriteTimeUtc -ne $script:StandbyStamp)) { $Window.Close(); return }
+            if ($script:StandbyTick -eq 0 -and -not $script:SilentUpd -and (-not (Test-TrayRunning) -or (Get-Item (Join-Path $AppDir 'ClaudeSwitch.ps1')).LastWriteTimeUtc -ne $script:StandbyStamp)) { $Window.Close(); return }
+            # Mise a jour silencieuse demandee par l'icone (personne n'utilise l'app)
+            if ($script:StandbyTick -eq 4 -and -not $script:SilentUpd -and (Test-Path $AutoUpdFile)) {
+                Remove-Item $AutoUpdFile -Force -ErrorAction SilentlyContinue
+                Write-Log 'Mise a jour silencieuse demandee'
+                $script:SilentUpd = $true; $script:SilentAt = Get-Date; $script:View = 'update'; $script:UpdAuto = $false; Start-UpdateCheck
+            }
+            # Rien a installer finalement (tests pas encore passes, reseau) : la fenetre redevient normale
+            if ($script:SilentUpd -and $script:SilentAt -and ((Get-Date) - $script:SilentAt).TotalMinutes -gt 5) { $script:SilentUpd = $false; $script:View = '' }
+            # Fenetre preparee alors que le reglage est coupe (lancee pour une mise a jour) : elle s'en va ensuite
+            if ($script:StandbyTick -eq 2 -and -not $script:SilentUpd -and -not [bool](Get-Setting 'prewarm' $true) -and ((Get-Date) - $script:StandbyBorn).TotalMinutes -gt 3) { $Window.Close(); return }
         }
         if (-not $script:WindowShowEv.WaitOne(0)) { return }
         if ($script:Standby) { try { Show-StandbyWindow } catch { Write-Log "Fenetre preparee : $_"; $Window.Left = 100; $Window.Top = 100; $Window.ShowInTaskbar = $true } }
