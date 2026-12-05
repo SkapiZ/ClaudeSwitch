@@ -1364,9 +1364,20 @@ foreach ($node in $Xaml.SelectNodes('//*')) {
 }
 $Window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $Xaml))
 $ui = @{}
+# Fenetre opaque (une fenetre transparente fait recopier toute l'image a chaque animation : 15 % d'un
+# coeur au repos, des ralentissements sur un portable). Coins arrondis par Windows 11 ; carres sur Windows 10
+$script:RoundCorners = [Environment]::OSVersion.Version.Build -ge 22000
+$Window.Add_SourceInitialized({
+    if (-not $script:RoundCorners) { return }
+    try {
+        if (-not ('CS.Dwm' -as [type])) { Add-Type -Name Dwm -Namespace CS -MemberDefinition '[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);' }
+        $v = 2; [void][CS.Dwm]::DwmSetWindowAttribute((New-Object Windows.Interop.WindowInteropHelper($Window)).Handle, 33, [ref]$v, 4)
+    } catch {}
+})
 foreach ($node in $Xaml.SelectNodes('//*')) {
     foreach ($attr in @($node.Attributes)) { if ($attr.LocalName -eq 'Name') { $ui[$attr.Value] = $Window.FindName($attr.Value) } }
 }
+if (-not $script:RoundCorners) { $ui.RootBorder.CornerRadius = 0 }
 
 function Update-I18n {
     foreach ($t in $script:I18nTargets) { $el = $Window.FindName($t[0]); if ($el) { $el.($t[1]) = T $t[2] } }
@@ -3157,6 +3168,7 @@ function Show-DuoView {
     $ui.DuoOptions.Visibility = $(if ($on) { 'Visible' } else { 'Collapsed' })
     $ui.DuoName.Text = [string](Get-Setting 'duoName' '')
     $ui.ToggleCompSounds.IsChecked = [bool](Get-Setting 'compSounds' $true)
+    $ui.ToggleCompFull.IsChecked = [bool](Get-Setting 'compFullscreen' $false)
 }
 function Invoke-DuoTestUi {
     $Window.Cursor = [Windows.Input.Cursors]::Wait
@@ -3205,6 +3217,7 @@ $ui.DuoName.Add_LostFocus({
     $n = Get-DuoClean $ui.DuoName.Text 30
     [void](Sync-State); [void](Get-Setting 'duoName' ''); if ($script:State.settings.duoName -ne $n) { $script:State.settings.duoName = $n; Save-State }
 })
+$ui.ToggleCompFull.Add_Click({ [void](Sync-State); [void](Get-Setting 'compFullscreen' $false); $script:State.settings.compFullscreen = [bool]$ui.ToggleCompFull.IsChecked; Save-State })
 $ui.ToggleCompSounds.Add_Click({ [void](Sync-State); [void](Get-Setting 'compSounds' $true); $script:State.settings.compSounds = [bool]$ui.ToggleCompSounds.IsChecked; Save-State })
 $ui.BtnExport.Add_Click({
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
@@ -3325,6 +3338,7 @@ function Render-Cosmetics {
     if (-not (Get-Setting 'styleTabSeen' $false)) { $script:State.settings.styleTabSeen = $true; Save-State; Update-NavDots }
     Render-CosmeticOptions
     $ui.StyleOff.Visibility = $(if (Get-Setting 'bubble' $false) { 'Collapsed' } else { 'Visible' })
+    if (-not $ui.CompName.IsKeyboardFocusWithin) { $ui.CompName.Text = [string](Get-Setting 'companionName' '') }
     $cur = [string](Get-Setting 'companionStyle' 'blob')
     $acc = Get-Acc $script:State.desktopActive
     $col = $(if ($acc) { [string]$acc.color } else { Convert-ThemeHex '#FF8CC8' })
@@ -3332,7 +3346,7 @@ function Render-Cosmetics {
     foreach ($s in $CompStyles) {
         $b = New-CosmeticCard $s 132 ($s -eq $cur)
         $sp = New-Object Windows.Controls.StackPanel
-        try { [void]$sp.Children.Add((New-CompPreview $s $col)) } catch { Write-Log "Apercu du compagnon ($s) : $_" }
+        try { [void]$sp.Children.Add((New-CompPreview $s $col ($s -eq $cur))) } catch { Write-Log "Apercu du compagnon ($s) : $_" }
         [void]$sp.Children.Add((New-CosmeticLabel (T "style.$s") ($s -eq $cur)))
         $b.Child = $sp
         $b.Add_MouseLeftButtonUp({ param($x, $e)
@@ -3373,7 +3387,8 @@ function Render-Cosmetics {
             # onglet ; celle-ci se ferme des que l'autre est affichee (pas d'ecran vide entre les deux)
             $script:ThemeReady = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, 'Local\ClaudeSwitchThemeReady')
             [void]$script:ThemeReady.Reset()
-            Start-AppProcess ('-View style -At {0},{1},{2},{3}' -f [int]$Window.Left, [int]$Window.Top, [int]$Window.ActualWidth, [int]$Window.ActualHeight)
+            Start-AppProcess ('-View style -At {0},{1},{2},{3},{4}' -f [int]$Window.Left, [int]$Window.Top, [int]$Window.ActualWidth, [int]$Window.ActualHeight, [int]$ui.StyleScroll.VerticalOffset)
+            Show-Busy (T 'style.theme.applying')
             $script:ThemeWaitStart = Get-Date
             $script:ThemeWait = New-Object Windows.Threading.DispatcherTimer; $script:ThemeWait.Interval = [TimeSpan]::FromMilliseconds(120)
             $script:ThemeWait.Add_Tick({
@@ -3384,6 +3399,13 @@ function Render-Cosmetics {
         [void]$ui.ThemeList.Children.Add($b)
     }
 }
+function Save-CompName {
+    $n = ($ui.CompName.Text -replace '\s+', ' ').Trim()
+    [void](Sync-State); [void](Get-Setting 'companionName' '')
+    if ([string]$script:State.settings.companionName -ne $n) { $script:State.settings.companionName = $n; Save-State }
+}
+$ui.CompName.Add_LostFocus({ Save-CompName })
+$ui.CompName.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { $e.Handled = $true; Save-CompName; [void]$ui.StyleScroll.Focus() } })
 $ui.BtnStyleEnable.Add_Click({ Set-BubbleEnabled $true; Render-Cosmetics })
 $BackImage = Join-Path $Root 'fond'
 function Get-BackImagePath { @(Get-ChildItem -Path "$BackImage.*" -File -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { $_.FullName })[0] }
@@ -3458,6 +3480,17 @@ function Set-WindowBackground {
     }
     $ui.RootBorder.Background = $(if ($brush) { $brush } else { $Window.FindResource('Bg') })
 }
+# Fait defiler la page pour que le panneau qui vient de s'ouvrir (couleurs du degrade, reglages de
+# l'image) soit visible en entier, sans avoir a le chercher plus bas
+function Show-CosmeticPanel($panel) {
+    if (-not $panel -or $panel.Visibility -ne 'Visible') { return }
+    $ui.StyleScroll.UpdateLayout()
+    try {
+        $y = $panel.TransformToAncestor($ui.StyleScroll).Transform((New-Object Windows.Point(0, 0))).Y
+        $bottom = $y + $panel.ActualHeight + 12 - $ui.StyleScroll.ViewportHeight
+        if ($bottom -gt 0) { $ui.StyleScroll.ScrollToVerticalOffset($ui.StyleScroll.VerticalOffset + $bottom) }
+    } catch {}
+}
 $GradSwatches = @('#FF8CC8', '#B79CFF', '#8CC8FF', '#8CEBD7', '#F5E08A', '#FFB38A', '#FF7A8A', '#FFFFFF', '#16131D')
 function Render-CosmeticOptions {
     # Taille du compagnon
@@ -3491,6 +3524,7 @@ function Render-CosmeticOptions {
             $m = [string]$s.Tag
             if ($m -eq 'image' -and -not (Get-BackImagePath) -and -not (Select-BackImage)) { return }
             Set-CosmeticSetting 'background' $m 'plain'; Set-WindowBackground; Render-Cosmetics
+            Show-CosmeticPanel $(if ($m -eq 'image') { $ui.ImgPanel } elseif ($m -eq 'gradient') { $ui.GradPanel })
         } $o[1]))
     }
     # Degrade : couleur de depart et d'arrivee
@@ -3525,7 +3559,7 @@ foreach ($pair in @(@('ImgVeil', 'imgVeil'), @('ImgZoom', 'imgZoom'), @('ImgX', 
         $script:ImgSave.Stop(); $script:ImgSave.Start()
     })
 }
-$ui.BtnBackImg.Add_Click({ if (Select-BackImage) { $script:BackBmpPath = $null; Set-CosmeticSetting 'background' 'image' 'plain'; Set-WindowBackground; Render-Cosmetics } })
+$ui.BtnBackImg.Add_Click({ if (Select-BackImage) { $script:BackBmpPath = $null; Set-CosmeticSetting 'background' 'image' 'plain'; Set-WindowBackground; Render-Cosmetics; Show-CosmeticPanel $ui.ImgPanel } })
 $Window.Add_KeyDown({ param($s, $e)
     if ($e.Key -eq 'Escape') {
         if ($ui.Confirm.Visibility -eq 'Visible') { $ui.Confirm.Visibility = 'Collapsed' }
@@ -3630,7 +3664,12 @@ if ($lastSeen -ne $AppVersion) {
 # Reglages Claude Code partages : rattrape une modification du compte principal faite depuis
 try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" }
 try { Set-WindowBackground } catch { Write-Log "Fond : $_" }
-$Window.Add_ContentRendered({ Update-NavDots; if ($View -eq 'style') { Set-View 'ViewStyle'; Render-Cosmetics }
+$Window.Add_ContentRendered({ Update-NavDots
+    if ($View -eq 'style') {
+        Set-View 'ViewStyle'; Render-Cosmetics
+        # Relance apres un changement de theme : la page reprend la ou elle etait
+        if ($script:AtScroll) { $Window.UpdateLayout(); $ui.StyleScroll.ScrollToVerticalOffset($script:AtScroll) }
+    }
     elseif ($View -eq 'settings' -and -not $script:Standby) { Set-View 'ViewSettings' }
     elseif ($View -eq 'notes' -and -not $script:Standby) { Show-Notes }
     if ($At) {
@@ -3639,8 +3678,9 @@ $Window.Add_ContentRendered({ Update-NavDots; if ($View -eq 'style') { Set-View 
         if ($script:WindowMutex) { try { [void]$script:WindowMutex.WaitOne(10000) } catch [Threading.AbandonedMutexException] {} }
     }
 })
-if ($At -match '^(-?\d+),(-?\d+),(\d+),(\d+)$') {
+if ($At -match '^(-?\d+),(-?\d+),(\d+),(\d+)(?:,(\d+))?$') {
     $Window.WindowStartupLocation = 'Manual'; $Window.Left = [int]$Matches[1]; $Window.Top = [int]$Matches[2]; $Window.Width = [int]$Matches[3]; $Window.Height = [int]$Matches[4]
+    $script:AtScroll = $(if ($Matches[5]) { [int]$Matches[5] } else { 0 })
 }
 
 # Une mise a jour n'a pas demarre et l'ancienne version a ete remise : on le dit une fois

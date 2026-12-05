@@ -1266,7 +1266,7 @@ $ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'se
 # Un fichier de configuration peut venir d'ailleurs : seuls ces reglages sont repris, et seulement
 # avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
 $ConfigAllowed = @{
-    bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter'
+    bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter', 'compFullscreen', 'compSounds'
     word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
     number = 'imgVeil', 'imgX', 'imgY', 'imgZoom'
 }
@@ -1276,6 +1276,8 @@ function Get-ConfigValue([string]$name, $v) {
     if ($ConfigAllowed.bool -contains $name) { if ($v -is [bool]) { return $v } else { return $null } }
     if ($ConfigAllowed.word -contains $name) { if ($v -is [string] -and $v -match '^[\w.#-]{0,40}$') { return $v } else { return $null } }
     if ($ConfigAllowed.number -contains $name) { if (($v -is [int] -or $v -is [long] -or $v -is [double]) -and [double]$v -ge -1000 -and [double]$v -le 1000) { return $v } else { return $null } }
+    # Nom du compagnon : un petit texte, sans saut de ligne
+    if ($name -eq 'companionName') { if ($v -is [string] -and $v.Length -le 20 -and $v -notmatch '[\x00-\x1F]') { return $v } else { return $null } }
     if ($name -eq 'hotkey' -and $v -and ($v.mods -is [int] -or $v.mods -is [long]) -and ($v.vk -is [int] -or $v.vk -is [long]) -and [string]$v.label -match '^[\w +-]{1,30}$') {
         return [pscustomobject]@{ mods = [int]$v.mods; vk = [int]$v.vk; label = [string]$v.label }
     }

@@ -567,6 +567,25 @@ try {
     Check 'compagnon : allure robot = tete carree + antenne' ($cmp.Shell.Data.ToString() -ne [Windows.Media.Geometry]::Parse($CompShapes.blob).ToString() -and $cmp.Antenna.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible')
     Set-CompStyle $cmp 'pixel'
     Check 'compagnon : allure pixel = yeux carres' ($cmp.EyeLS.Visibility -eq 'Visible' -and $cmp.EyeLO.Visibility -ne 'Visible')
+    Set-CompStyle $cmp 'chien'
+    Check 'compagnon : allure chien = oreilles tombantes + truffe' ($cmp.DogEarL.Visibility -eq 'Visible' -and $cmp.DogNose.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.DogEarL.Fill -is [Windows.Media.SolidColorBrush])
+    # Nom : dans le salut et en tete du menu ; vide = rien de change
+    $script:State.settings | Add-Member -Force companionName '  Médor   le  chien '
+    $nameHello = Add-CompName 'Coucou !'
+    Show-CompMenu; $menuHead = $cmp.MenuBody.Children[0]; Hide-CompMenu
+    $script:State.settings.companionName = ''
+    Check 'compagnon : son nom dans le salut et en tete du menu' ($nameHello -eq ('Coucou ! ' + (T 'comp.me' 'Médor le chien')) -and $menuHead -is [Windows.Controls.TextBlock] -and $menuHead.Text -eq 'Médor le chien' -and (Add-CompName 'Coucou !') -eq 'Coucou !') "$nameHello / $($menuHead.Text)"
+    Check 'compagnon : nom repris d''une configuration seulement s''il est court et sur une ligne' ((Get-ConfigValue 'companionName' 'Rex') -eq 'Rex' -and $null -eq (Get-ConfigValue 'companionName' ('x' * 21)) -and $null -eq (Get-ConfigValue 'companionName' "a`nb") -and (Get-ConfigValue 'compFullscreen' $true) -eq $true)
+    $script:State.settings.PSObject.Properties.Remove('companionName')
+    # Plein ecran : cache par defaut, reste la avec le reglage
+    $realFs = ${function:Test-CompFullscreen}; function Test-CompFullscreen { $true }
+    $script:CompNoAnim = $false; $cmp.Hidden = $false
+    Update-CompVisibility; $hidDefault = [bool]$cmp.Hidden
+    $cmp.Hidden = $false; $script:State.settings | Add-Member -Force compFullscreen $true
+    Update-CompVisibility; $hidKept = [bool]$cmp.Hidden
+    $script:State.settings.PSObject.Properties.Remove('compFullscreen'); $script:CompNoAnim = $true; $cmp.Hidden = $false
+    ${function:Test-CompFullscreen} = $realFs
+    Check 'compagnon : cache en plein ecran, sauf avec "visible en plein ecran"' ($hidDefault -and -not $hidKept)
     Set-CompStyle $cmp 'inconnue'
     Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.EyeLO.Visibility -eq 'Visible')
     Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)

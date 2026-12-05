@@ -1,10 +1,13 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Claude Switch" Width="470" Height="740" MinHeight="560"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStyle="None" AllowsTransparency="False" Background="#16131D"
         ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display">
 
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
   <Window.Resources>
     <SolidColorBrush x:Key="Bg" Color="#16131D"/>
     <SolidColorBrush x:Key="Surface" Color="#211C2B"/>
@@ -361,7 +364,7 @@
     </Style>
   </Window.Resources>
 
-  <Border x:Name="RootBorder" Background="{StaticResource Bg}" CornerRadius="18" BorderBrush="{StaticResource Line}" BorderThickness="1">
+  <Border x:Name="RootBorder" Background="{StaticResource Bg}" CornerRadius="8" BorderBrush="{StaticResource Line}" BorderThickness="1">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -550,6 +553,12 @@
                     <TextBlock Text="@@set.compsounds.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="ToggleCompFull" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.compfull@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.compfull.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
                 <Button x:Name="BtnNotifTest" Style="{StaticResource GhostBtn}" Content="@@set.notiftest@@" Padding="12,5" FontSize="12" Margin="0,12,0,0" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
@@ -726,6 +735,9 @@
               </DockPanel>
             </Border>
             <WrapPanel x:Name="StyleList"/>
+            <TextBlock Text="@@style.name@@" Style="{StaticResource Section}"/>
+            <TextBox x:Name="CompName" HorizontalAlignment="Left" Width="200" FontSize="12.5" Padding="8,5" Margin="6,0,0,4" MaxLength="20" Background="#2C2539" Foreground="#F2EEF8" CaretBrush="#F2EEF8" BorderBrush="#4A4060"/>
+            <TextBlock Text="@@style.name.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,4"/>
             <TextBlock Text="@@style.glow@@" Style="{StaticResource Section}"/>
             <WrapPanel x:Name="GlowList"/>
             <TextBlock Text="@@style.halo@@" Style="{StaticResource Section}"/>

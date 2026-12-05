@@ -12,7 +12,10 @@
 #  l'icone pres de l'horloge.
 # ---------------------------------------------------------------------
 $CompW = 520; $CompH = 480
-$CompStyles = @('blob', 'chat', 'lapin', 'robot', 'fantome', 'goutte', 'nuage', 'poussin', 'pixel')
+# Images par seconde des mouvements en boucle (respiration, balancement...) : sa fenetre transparente est
+# recopiee a chaque image, 14 suffisent pour ces gestes lents et menagent un portable
+$CompLoopFps = 14
+$CompStyles = @('blob', 'chien', 'chat', 'lapin', 'robot', 'fantome', 'goutte', 'nuage', 'poussin', 'pixel')
 $CompanionXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -80,6 +83,11 @@ $CompanionXaml = @'
         </Ellipse>
       </Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
+      <!-- Chien : oreilles tombantes, devant la tete -->
+      <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.7,0.1"
+            Data="M 18,6 Q 6,2 1,14 Q -4,28 1,40 Q 5,45 9,40 Q 13,30 15,20 Q 16,12 18,6 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+      <Path x:Name="DogEarR" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.3,0.1"
+            Data="M 46,6 Q 58,2 63,14 Q 68,28 63,40 Q 59,45 55,40 Q 51,30 49,20 Q 48,12 46,6 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
       <Path x:Name="Spinner" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" Stroke="#F2EEF8" StrokeDashArray="9 55"
             Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Canvas x:Name="Face" Width="64" Height="64" IsHitTestVisible="False">
@@ -112,6 +120,8 @@ $CompanionXaml = @'
           <Path Stroke="#1A1622" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 31.5,27 Q 32,25 32.5,27 M 16.5,26.5 L 11,24.5 M 47.5,26.5 L 53,24.5"/>
           <Path Stroke="#FFFFFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.8" Data="M 20,24.5 L 22.5,22.8 M 36,24.5 L 38.5,22.8"/>
         </Canvas>
+        <Ellipse x:Name="DogMuzzle" Width="20" Height="13" Canvas.Left="22" Canvas.Top="32" Fill="#FFFFFF" Opacity="0.4" Visibility="Collapsed"/>
+        <Path x:Name="DogNose" Fill="#1A1622" Visibility="Collapsed" Data="M 28.5,34.6 Q 32,33.2 35.5,34.6 Q 35.6,37.6 32,38.8 Q 28.4,37.6 28.5,34.6 Z"/>
         <Path x:Name="Mouth" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 27,40 Q 32,44.5 37,40"/>
         <Ellipse x:Name="BlushL" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="10" Canvas.Top="35"/>
         <Ellipse x:Name="BlushR" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="46" Canvas.Top="35"/>
@@ -153,7 +163,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
@@ -167,7 +177,7 @@ function Start-CompAnim($target, $prop, [double]$to, [int]$ms, $from = $null, [s
     if ($null -ne $from) { $a.From = [double]$from }
     $a.To = $to; $a.Duration = [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms))
     if ($delay) { $a.BeginTime = [TimeSpan]::FromMilliseconds($delay) }
-    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 20) }
+    if ($Loop) { $a.AutoReverse = $true; $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever; [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, $CompLoopFps) }
     elseif ($repeat) { $a.AutoReverse = $true; $a.RepeatBehavior = New-Object Windows.Media.Animation.RepeatBehavior([double]$repeat); $a.FillBehavior = 'Stop' }
     if ($ease) { $a.EasingFunction = $ease }
     $target.BeginAnimation($prop, $a)
@@ -328,6 +338,7 @@ function Set-CompStyle($c, [string]$style) {
         EarL = $style -eq 'chat'; EarR = $style -eq 'chat'; EarInL = $style -eq 'chat'; EarInR = $style -eq 'chat'
         BunL = $style -eq 'lapin'; BunR = $style -eq 'lapin'; Antenna = $style -eq 'robot'; AntBall = $style -eq 'robot'
         Tuft = $style -eq 'poussin'; WingL = $style -eq 'poussin'; WingR = $style -eq 'poussin'
+        DogEarL = $style -eq 'chien'; DogEarR = $style -eq 'chien'; DogMuzzle = $style -eq 'chien'; DogNose = $style -eq 'chien'
         EyeLO = $style -ne 'pixel'; EyeRO = $style -ne 'pixel'; EyeLS = $style -eq 'pixel'; EyeRS = $style -eq 'pixel'
     }
     foreach ($k in $vis.Keys) { $c[$k].Visibility = $(if ($vis[$k]) { 'Visible' } else { 'Collapsed' }) }
@@ -367,11 +378,16 @@ function Set-CompColor($c, [string]$col) {
     }
     foreach ($k in 'Shell', 'EarL', 'EarR', 'BunL', 'BunR', 'Tuft', 'WingL', 'WingR', 'AntBall') { $c[$k].Fill = $fill; $c[$k].Stroke = $stroke }
     $c.Antenna.Stroke = $stroke
+    $earMap = { param($h) Get-MixColor $h '#1A1622' 0.28 }
+    $ear = New-Object Windows.Media.SolidColorBrush((& $earMap $base))
+    if ($mode -eq 'rainbow') { Start-CompRainbow $ear ([Windows.Media.SolidColorBrush]::ColorProperty) $earMap }
+    foreach ($k in 'DogEarL', 'DogEarR') { $c[$k].Fill = $ear; $c[$k].Stroke = $stroke }
     $c.Glow.Fill = $glow
     $c.Glow.Visibility = $(if ($halo) { 'Visible' } else { 'Collapsed' })
 }
 # Apercu fixe d'une allure (onglet Cosmetique) : la tete seule, qui respire
-function New-CompPreview([string]$style, [string]$col) {
+# Seul l'apercu choisi respire : dix animations en continu chargeaient la fenetre pour rien
+function New-CompPreview([string]$style, [string]$col, [bool]$animate = $true) {
     $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $CompanionXaml (Get-CompTheme)))
     $c = Get-CompParts $w
     Set-CompStyle $c $style; Set-CompColor $c $col
@@ -379,7 +395,7 @@ function New-CompPreview([string]$style, [string]$col) {
     $c.Root.Children.Remove($c.Body)
     $c.Body.Cursor = $null; $c.Body.Margin = '0,26,0,6'; $c.Body.HorizontalAlignment = 'Center'
     $c.Size.ScaleX = 1; $c.Size.ScaleY = 1   # apercu : toujours a la meme taille
-    Start-CompAnim $c.Bob ([Windows.Media.TranslateTransform]::YProperty) -2 1700 2 -Loop -ease (New-CompEase)
+    if ($animate) { Start-CompAnim $c.Bob ([Windows.Media.TranslateTransform]::YProperty) -2 1700 2 -Loop -ease (New-CompEase) }
     return $c.Body
 }
 # --- Petits gestes : caresse, chatouille, boing, gestes au repos, coeurs ---
@@ -434,6 +450,11 @@ function Show-CompMenu([string]$page = '') {
     $duoOn = $false; try { $duoOn = [bool](Get-DuoConfig) } catch {}
     if ($duoOn -and $page -ne 'duo') { $pn = Get-DuoPartner; $items = @(, @('duo', [char]0xEB51, $(if ($pn) { T 'duo.menu' $pn } else { T 'duo.menu.anon' }))) + $items }
     if ($page -eq 'duo') { $items = @(@('duo:heart', [char]0xEB51, (T 'duo.menu.heart')), @('duo:hug', [char]0xE76E, (T 'duo.menu.hug')), @('duo:coffee', [char]0xEC32, (T 'duo.menu.coffee')), @('duo:think', [char]0xE8BD, (T 'duo.menu.think')), @('back', [char]0xE72B, (T 'duo.menu.back'))) }
+    # Son nom en tete du menu
+    if (($nm = Get-CompName) -and $page -ne 'duo') {
+        $h = New-Object Windows.Controls.TextBlock; $h.Text = $nm; $h.FontSize = 12.5; $h.FontWeight = 'Bold'; $h.Margin = '9,4,9,5'; $h.Foreground = CBrush '#FF8CC8'
+        [void]$c.MenuBody.Children.Add($h)
+    }
     foreach ($it in $items) {
         $b = New-Object Windows.Controls.Border; $b.CornerRadius = 9; $b.Padding = '9,7'; $b.Cursor = 'Hand'; $b.Tag = $it[0]
         $b.Background = [Windows.Media.Brushes]::Transparent
@@ -825,7 +846,8 @@ function Test-CompCovers {
 function Update-CompVisibility {
     $c = $script:Comp
     if ($script:CompNoAnim -or $c.Drag) { return }
-    $full = Test-CompFullscreen
+    # Reglage "Rester visible en plein ecran" : jamais cache
+    $full = -not [bool](Get-Setting 'compFullscreen' $false) -and (Test-CompFullscreen)
     if ($full -and -not $c.Hidden) {
         $c.Hidden = $true; Close-CompFan; Hide-CompMenu; Hide-CompSay
         $c.Window.Hide()
@@ -1003,6 +1025,10 @@ function Invoke-CompGesture {
     $ang = [Windows.Media.RotateTransform]::AngleProperty; $side = Get-Random -Maximum 2
     switch ($c.Style) {
         'chat' { $e = @($c.EarL, $c.EarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(-14, 14)[$side]) 2 70 }
+        'chien' {   # oreille qui se souleve, ou les deux qui battent
+            if ((Get-Random -Maximum 3) -eq 0) { Start-CompTwitch $c.DogEarL.RenderTransform $ang 0 10 3 80; Start-CompTwitch $c.DogEarR.RenderTransform $ang 0 -10 3 80 }
+            else { $e = @($c.DogEarL, $c.DogEarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(22, -22)[$side]) 1 160 }
+        }
         'lapin' { $e = @($c.BunL, $c.BunR)[$side]; $b = $e.RenderTransform.Angle; Start-CompTwitch $e.RenderTransform $ang $b (@(-22, 22)[$side]) 2 110 }
         'robot' { Start-CompAnim $c.AntBall ([Windows.UIElement]::OpacityProperty) 0.15 120 1 -repeat 3 }
         'fantome' {
@@ -1026,7 +1052,7 @@ function Invoke-CompGesture {
 # Endormi : oreilles du lapin et du chat qui tombent, houppette du poussin qui se couche
 function Set-CompSleepPose($c, [bool]$on) {
     $ang = [Windows.Media.RotateTransform]::AngleProperty
-    foreach ($x in @(@($c.BunL, -12, -58), @($c.BunR, 12, 58), @($c.EarL, 0, -16), @($c.EarR, 0, 16), @($c.Tuft, 0, 20))) {
+    foreach ($x in @(@($c.BunL, -12, -58), @($c.BunR, 12, 58), @($c.EarL, 0, -16), @($c.EarR, 0, 16), @($c.Tuft, 0, 20), @($c.DogEarL, 0, -8), @($c.DogEarR, 0, 8))) {
         Start-CompAnim $x[0].RenderTransform $ang $(if ($on) { $x[2] } else { $x[1] }) 700 -ease (New-CompEase 'cubic' 'EaseInOut')
     }
 }
@@ -1143,6 +1169,10 @@ function Stop-CompYawn {
     $lvl = $(if ($c.EyeLevel) { [double]$c.EyeLevel } else { 1.0 })
     foreach ($b in $c.BlinkL, $c.BlinkR) { Start-CompAnim $b ([Windows.Media.ScaleTransform]::ScaleYProperty) $lvl 300 }
 }
+# Nom donne au compagnon (onglet Cosmetique), vide s'il n'en a pas
+function Get-CompName { $n = ([string](Get-Setting 'companionName' '') -replace '\s+', ' ').Trim(); if ($n.Length -gt 20) { $n = $n.Substring(0, 20) }; $n }
+# Ajoute "C'est moi, <nom> !" a un message de salut quand il a un nom
+function Add-CompName([string]$text) { $n = Get-CompName; if ($n) { "$text $(T 'comp.me' $n)" } else { $text } }
 # Bonjour du jour : la premiere fois qu'il se montre dans la journee, il salue selon l'heure
 function Invoke-CompHello {
     $c = $script:Comp; $today = (Get-Date).ToString('yyyy-MM-dd')
@@ -1150,7 +1180,7 @@ function Invoke-CompHello {
     $h = (Get-Date).Hour
     $k = $(if ($h -ge 5 -and $h -lt 12) { 'morning' } elseif ($h -lt 18 -and $h -ge 12) { 'day' } elseif ($h -ge 18 -and $h -lt 23) { 'evening' } else { 'night' })
     try { [void](Sync-State); [void](Get-Setting 'compHello' ''); $script:State.settings.compHello = $today; Save-State } catch {}
-    Show-CompSay (T "comp.hello.$k") '#B79CFF' 5
+    Show-CompSay (Add-CompName (T "comp.hello.$k")) '#B79CFF' 5
     Start-CompWiggle $c.Rot ([Windows.Media.RotateTransform]::AngleProperty) 8 3 150
 }
 # Humeur de fond : reflechit (une session travaille), dort (rien depuis 15 min), ou normal.
