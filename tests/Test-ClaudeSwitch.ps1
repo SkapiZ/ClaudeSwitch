@@ -799,6 +799,8 @@ try {
     Check 'quota : prevision "plein vers" au rythme de la derniere heure' ($eta -and [Math]::Abs(($eta - $now5.AddMinutes(-5).AddMinutes(38 / (22 / 45.0))).TotalMinutes) -lt 1) ("$eta")
     Check 'quota : pas de prevision si la remise a zero arrive avant' ($null -eq (Get-FiveHourEta $smp $now5.AddMinutes(30) $now5))
     Check 'theme clair : fond clair, texte fonce, couleur fixe gardee' ((Convert-ThemeHex '#1A1622' 'clair') -match '^#[C-F]' -and (Convert-ThemeHex '#F2EEF8' 'clair') -match '^#[0-3]' -and (Convert-ThemeHex '#FFFFFF' 'clair') -eq '#FFFFFF')
+    $uxOk = $true; try { $udoc = [xml](New-UpdateToastXml '9.9.9' 'Mise à jour conseillée · 2 nouveautés') } catch { $uxOk = $false }
+    Check 'mise a jour : notification valide, bouton qui ouvre et installe' ($uxOk -and $udoc.toast.actions.action.arguments -eq 'claudeswitch:update')
     Check 'plus de marge : le compte le moins charge, sous la limite' ((Get-BestAccount $qs).id -eq $B.id -and $null -eq (Get-BestAccount $qs $B.id))
     Check 'menu : quota court' ((Format-QuotaShort ([pscustomobject]@{ FiveHour = 72; Week = 10 })) -eq '5 h 72 % · semaine 10 %' -and (Format-QuotaShort $null) -eq '')
 

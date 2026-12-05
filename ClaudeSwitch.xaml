@@ -718,8 +718,7 @@
             </StackPanel>
             <!-- 3. Le reste : sessions, quota, compagnon, cosmetique, reglages -->
             <StackPanel x:Name="GuideStep3" Visibility="Collapsed">
-              <TextBlock Text="@@guide.more.title@@" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Text}" Margin="0,0,0,14"/>
-              <StackPanel x:Name="GuideMoreList"/>
+              <!-- plus utilise : contenu sur la page 2 -->
             </StackPanel>
             <!-- 4. Confidentialite + Claude Code -->
             <StackPanel x:Name="GuideStep4" Visibility="Collapsed">

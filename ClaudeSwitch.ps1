@@ -3000,7 +3000,9 @@ $Window.Add_PreviewKeyDown({ param($s, $e)
 #     et a tout moment depuis le lien « Guide » (3 etapes) ---
 $script:GuideStep = 1
 $script:GuideFirstRun = $false
-function Get-GuideCount { $(if ($script:GuideFirstRun) { 5 } else { 4 }) }
+function Get-GuideCount { $(if ($script:GuideFirstRun) { 4 } else { 3 }) }
+# Etape affichee -> panneau (le panneau 3 n'est plus utilise : son contenu est sur la page 2)
+$GuidePanels = @(0, 1, 2, 4, 5)
 
 function New-GuideItem([int]$glyph, [string]$text) {
     $g = New-Object Windows.Controls.Grid; $g.Margin = '0,0,0,14'
@@ -3021,15 +3023,14 @@ function New-GuideItem([int]$glyph, [string]$text) {
 
 function Build-Guide {
     $ui.GuideHowList.Children.Clear()
-    foreach ($p in @(@(0xE8AB, 'guide.how.1'), @(0xE77B, 'guide.how.2'), @(0xE823, 'guide.how.3'), @(0xE8EF, 'guide.how.3b'), @(0xE765, 'guide.how.3c'), @(0xE7BA, 'guide.how.4'))) {
+    foreach ($p in @(@(0xE8AB, 'guide.how.1'), @(0xE823, 'guide.how.3'))) {
         [void]$ui.GuideHowList.Children.Add((New-GuideItem $p[0] (T $p[1])))
     }
-    $ui.GuideMoreList.Children.Clear()
-    foreach ($p in @(@(0xE943, 'guide.more.1'), @(0xE9D9, 'guide.more.2'), @(0xE899, 'guide.more.3'), @(0xE790, 'guide.more.4'), @(0xE713, 'guide.more.5'))) {
-        [void]$ui.GuideMoreList.Children.Add((New-GuideItem $p[0] (T $p[1])))
+    foreach ($p in @(@(0xE9D9, 'guide.more.1'), @(0xE899, 'guide.more.3'), @(0xE713, 'guide.more.5'))) {
+        [void]$ui.GuideHowList.Children.Add((New-GuideItem $p[0] (T $p[1])))
     }
     $ui.GuidePrivacyList.Children.Clear()
-    foreach ($p in @(@(0xE72E, 'guide.privacy.1'), @(0xE774, 'guide.privacy.2'), @(0xE821, 'guide.privacy.3'))) {
+    foreach ($p in @(, @(0xE72E, 'guide.privacy.1'))) {
         [void]$ui.GuidePrivacyList.Children.Add((New-GuideItem $p[0] (T $p[1])))
     }
     $ui.GuideLangs.Children.Clear()
@@ -3047,7 +3048,7 @@ function Set-GuideStep([int]$n) {
     $count = Get-GuideCount
     $n = [Math]::Max(1, [Math]::Min($n, $count))
     $script:GuideStep = $n
-    for ($i = 1; $i -le 5; $i++) { $ui["GuideStep$i"].Visibility = $(if ($i -eq $n) { 'Visible' } else { 'Collapsed' }) }
+    for ($i = 1; $i -le 5; $i++) { $ui["GuideStep$i"].Visibility = $(if ($i -eq $GuidePanels[$n]) { 'Visible' } else { 'Collapsed' }) }
     $ui.GuideBack.Visibility = $(if ($n -gt 1) { 'Visible' } else { 'Collapsed' })
     $ui.GuideNext.Content = $(if ($n -lt $count) { T 'guide.next' } elseif ($script:GuideFirstRun) { T 'guide.account.go' } else { T 'guide.finish' })
     $ui.GuideStepText.Text = T 'guide.step' $n $count
@@ -3059,7 +3060,7 @@ function Set-GuideStep([int]$n) {
         $dot.Background = Brush $(if ($i -eq $n) { '#FF8CC8' } else { '#4A4160' })
         [void]$ui.GuideDots.Children.Add($dot)
     }
-    if ($n -eq 5) {
+    if ($GuidePanels[$n] -eq 5) {
         $ui.GuideNoClaude.Visibility = $(if (Get-ClaudeInstall) { 'Collapsed' } else { 'Visible' })
         $ui.OnbName.Focus() | Out-Null
     }
@@ -3111,7 +3112,7 @@ function Set-Language([string]$code) {
 $ui.GuideBack.Add_Click({ Set-GuideStep ($script:GuideStep - 1) })
 $ui.GuideNext.Add_Click({
     if ($script:GuideStep -lt (Get-GuideCount)) {
-        if ($script:GuideStep -eq 4) { Save-GuideChoices }
+        if ($GuidePanels[$script:GuideStep] -eq 4) { Save-GuideChoices }
         Set-GuideStep ($script:GuideStep + 1)
         return
     }
