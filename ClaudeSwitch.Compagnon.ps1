@@ -84,10 +84,10 @@ $CompanionXaml = @'
       </Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
       <!-- Chien : oreilles tombantes, devant la tete -->
-      <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.7,0.1"
-            Data="M 18,6 Q 6,2 1,14 Q -4,28 1,40 Q 5,45 9,40 Q 13,30 15,20 Q 16,12 18,6 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
-      <Path x:Name="DogEarR" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.3,0.1"
-            Data="M 46,6 Q 58,2 63,14 Q 68,28 63,40 Q 59,45 55,40 Q 51,30 49,20 Q 48,12 46,6 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+      <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.75,0.05"
+            Data="M 20,5 C 10,-1 -1,4 -3,15 C -5,25 -2,33 4,33 C 9,33 11,26 12,20 C 13,13 15,8 20,5 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+      <Path x:Name="DogEarR" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.25,0.05"
+            Data="M 44,5 C 54,-1 65,4 67,15 C 69,25 66,33 60,33 C 55,33 53,26 52,20 C 51,13 49,8 44,5 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
       <Path x:Name="Spinner" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" Stroke="#F2EEF8" StrokeDashArray="9 55"
             Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z" Visibility="Collapsed" IsHitTestVisible="False"/>
       <Canvas x:Name="Face" Width="64" Height="64" IsHitTestVisible="False">
@@ -120,8 +120,12 @@ $CompanionXaml = @'
           <Path Stroke="#1A1622" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 31.5,27 Q 32,25 32.5,27 M 16.5,26.5 L 11,24.5 M 47.5,26.5 L 53,24.5"/>
           <Path Stroke="#FFFFFF" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.8" Data="M 20,24.5 L 22.5,22.8 M 36,24.5 L 38.5,22.8"/>
         </Canvas>
-        <Ellipse x:Name="DogMuzzle" Width="20" Height="13" Canvas.Left="22" Canvas.Top="32" Fill="#FFFFFF" Opacity="0.4" Visibility="Collapsed"/>
-        <Path x:Name="DogNose" Fill="#1A1622" Visibility="Collapsed" Data="M 28.5,34.6 Q 32,33.2 35.5,34.6 Q 35.6,37.6 32,38.8 Q 28.4,37.6 28.5,34.6 Z"/>
+        <Ellipse x:Name="DogMuzzle" Width="22" Height="14" Canvas.Left="21" Canvas.Top="31.5" Fill="#FFFFFF" Opacity="0.55" Visibility="Collapsed"/>
+        <Path x:Name="DogTongue" Fill="#FF7A9A" Stroke="#1A1622" StrokeThickness="1.1" Visibility="Collapsed" Data="M 29.8,41.4 L 34.2,41.4 L 34.2,43.8 A 2.2,2.2 0 0 1 29.8,43.8 Z"/>
+        <Canvas x:Name="DogNose" Visibility="Collapsed">
+          <Path Fill="#1A1622" Data="M 28.4,35 C 28.4,33 35.6,33 35.6,35 C 35.6,37.2 33.6,38.6 32,38.6 C 30.4,38.6 28.4,37.2 28.4,35 Z"/>
+          <Ellipse Width="2.4" Height="1.4" Canvas.Left="29.8" Canvas.Top="34.2" Fill="#FFFFFF" Opacity="0.75"/>
+        </Canvas>
         <Path x:Name="Mouth" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 27,40 Q 32,44.5 37,40"/>
         <Ellipse x:Name="BlushL" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="10" Canvas.Top="35"/>
         <Ellipse x:Name="BlushR" Width="8" Height="5" Fill="#FF7A9A" Opacity="0.55" Canvas.Left="46" Canvas.Top="35"/>
@@ -163,7 +167,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'BunL', 'BunR', 'Antenna', 'AntBall', 'Tuft', 'WingL', 'WingR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
@@ -342,6 +346,7 @@ function Set-CompStyle($c, [string]$style) {
         EyeLO = $style -ne 'pixel'; EyeRO = $style -ne 'pixel'; EyeLS = $style -eq 'pixel'; EyeRS = $style -eq 'pixel'
     }
     foreach ($k in $vis.Keys) { $c[$k].Visibility = $(if ($vis[$k]) { 'Visible' } else { 'Collapsed' }) }
+    Set-CompMouth $c $(if ($c.Mood) { $c.Mood } else { 'idle' })
 }
 $CompRainbow = '#FF8CC8', '#FFB38A', '#F5E08A', '#8CEBD7', '#8CC8FF', '#B79CFF', '#FF8CC8'
 # Couleur qui passe doucement par l'arc-en-ciel ($map : comment chaque couleur est eclaircie ou foncee)
@@ -378,7 +383,7 @@ function Set-CompColor($c, [string]$col) {
     }
     foreach ($k in 'Shell', 'EarL', 'EarR', 'BunL', 'BunR', 'Tuft', 'WingL', 'WingR', 'AntBall') { $c[$k].Fill = $fill; $c[$k].Stroke = $stroke }
     $c.Antenna.Stroke = $stroke
-    $earMap = { param($h) Get-MixColor $h '#1A1622' 0.28 }
+    $earMap = { param($h) Get-MixColor $h '#1A1622' 0.16 }
     $ear = New-Object Windows.Media.SolidColorBrush((& $earMap $base))
     if ($mode -eq 'rainbow') { Start-CompRainbow $ear ([Windows.Media.SolidColorBrush]::ColorProperty) $earMap }
     foreach ($k in 'DogEarL', 'DogEarR') { $c[$k].Fill = $ear; $c[$k].Stroke = $stroke }
@@ -1208,6 +1213,17 @@ function Update-CompMood {
     # Il attend ta reponse : un petit bond de temps en temps pour se faire remarquer
     if ($mood -eq 'waiting' -and -not $c.Drag -and $c.Tick % 5 -eq 0) { Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -7 170 0 -repeat 1 -ease (New-CompEase 'cubic' 'EaseOut') }
 }
+# Bouche selon l'humeur ; le chien a une bouche de chiot en w (reliee a la truffe) et tire la langue
+# quand il est au repos ou content
+function Set-CompMouth($c, [string]$mood) {
+    $dog = $c.Style -eq 'chien'
+    $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; busy = 'M 29,41 Q 32,43 35,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
+    $tongue = $dog -and $mood -in 'idle', 'happy'
+    if ($tongue) { $mouth = $(if ($mood -eq 'happy') { 'M 32,38.4 L 32,40.6 M 25.5,38.8 Q 28.5,44 32,40.6 Q 35.5,44 38.5,38.8' } else { 'M 32,38.4 L 32,40.6 M 27,40 Q 29.5,43.2 32,40.6 Q 34.5,43.2 37,40' }) }
+    elseif ($dog -and -not $mouth) { $mouth = 'M 32,38.4 L 32,40.6 M 27,40 Q 29.5,43.2 32,40.6 Q 34.5,43.2 37,40' }
+    $c.Mouth.Data = [Windows.Media.Geometry]::Parse($(if ($mouth) { $mouth } else { 'M 27,40 Q 32,44.5 37,40' }))
+    $c.DogTongue.Visibility = $(if ($tongue) { 'Visible' } else { 'Collapsed' })
+}
 function Set-CompMood([string]$mood) {
     $c = $script:Comp
     if ($c.Mood -eq $mood) { return }
@@ -1218,8 +1234,7 @@ function Set-CompMood([string]$mood) {
     $c.DizzyEyes.Visibility = $(if ($mood -eq 'dizzy') { 'Visible' } else { 'Collapsed' })
     $c.SquintEyes.Visibility = $(if ($mood -eq 'poke') { 'Visible' } else { 'Collapsed' })
     $c.EyeL.Visibility = $(if ($mood -in 'happy', 'dizzy', 'poke') { 'Collapsed' } else { 'Visible' }); $c.EyeR.Visibility = $c.EyeL.Visibility
-    $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; busy = 'M 29,41 Q 32,43 35,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
-    $c.Mouth.Data = [Windows.Media.Geometry]::Parse($(if ($mouth) { $mouth } else { 'M 27,40 Q 32,44.5 37,40' }))
+    Set-CompMouth $c $mood
     if ($c.Sleeping -ne ($mood -eq 'sleep')) { Set-CompSleepPose $c ($mood -eq 'sleep') }
     $c.Sleeping = $mood -eq 'sleep'
     $eye = $(switch ($mood) { 'sleep' { 0.22 } 'worried' { 1.15 } 'waiting' { 1.15 } 'busy' { 0.72 } default { 1 } })   # concentre : yeux mi-clos ; guette : grands ouverts

@@ -1,12 +1,12 @@
 {
-    "version": "1.41.0",
+    "version": "1.41.1",
     "importance": "normal",
-    "notes": "• Un chien comme compagnon, avec ses oreilles qui tombent (Cosmétique)\n• Donne un nom à ton compagnon : il te le dit en te saluant et l'affiche en haut de son menu\n• Réglage « Compagnon visible en plein écran » : il reste par-dessus une vidéo ou un jeu si tu veux\n• Fenêtre bien plus fluide : elle demande environ cinq fois moins de calcul au repos\n• Changer de thème garde ta place dans la page et l'indique pendant qu'il s'applique\n• Les couleurs du dégradé et les réglages de l'image s'affichent à l'écran dès qu'on les choisit\n• L'icône près de l'horloge porte son vrai nom : la zone de notification",
+    "notes": "• Chien plus mignon : oreilles rondes, museau clair, truffe qui brille et petite langue qui dépasse",
     "sha256": {
         "ClaudeSwitch.ps1": "B57AF06EF56B849E76FCDC115E1CD6533C7815BD4B90F230E6B4F3FD6FA190E3",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "F7C0BFCFF08DC88E38F9AECC638F62D0D2BE4C1DBAE694A23D32D6CAD24A3840",
-        "ClaudeSwitch.Compagnon.ps1": "4BDDD482BF86719729711D5A98538CABD82895E1D4BDF45D04943E2535D3DE95",
+        "ClaudeSwitch.Compagnon.ps1": "841CFB1D3ABC862D93059CCA5D592F55DFFCEE181B64AB3C400E3E0CB1E0AF27",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "F2D59F51B26640D19181A176BE59D5F62003C2D4ECEA0055D271295528C0D574",
         "ClaudeSwitch.xaml": "15E8DC23C94076D2A088B1F2D96DED02BB06C013DA4C77A8F79A450AAB804D1B",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Un chien comme compagnon, avec ses oreilles qui tombent (Cosmétique)\n• Donne un nom à ton compagnon : il te le dit en te saluant et l'affiche en haut de son menu\n• Réglage « Compagnon visible en plein écran » : il reste par-dessus une vidéo ou un jeu si tu veux\n• Fenêtre bien plus fluide : elle demande environ cinq fois moins de calcul au repos\n• Changer de thème garde ta place dans la page et l'indique pendant qu'il s'applique\n• Les couleurs du dégradé et les réglages de l'image s'affichent à l'écran dès qu'on les choisit\n• L'icône près de l'horloge porte son vrai nom : la zone de notification",
-        "en": "• A dog companion, with floppy ears (Style)\n• Give your companion a name: it says it when greeting you and shows it at the top of its menu\n• \"Companion visible in full screen\" setting: it stays on top of a video or game if you want\n• Much smoother window: it needs about five times less computing when idle\n• Changing the theme keeps your place on the page and shows that it is being applied\n• The gradient colors and image settings come into view as soon as you pick them",
-        "es": "• Un perro como compañero, con las orejas caídas (Estilo)\n• Ponle nombre a tu compañero: lo dice al saludarte y lo muestra arriba de su menú\n• Ajuste «Compañero visible en pantalla completa»: se queda encima de un vídeo o un juego si quieres\n• Ventana mucho más fluida: necesita unas cinco veces menos cálculo en reposo\n• Cambiar de tema conserva tu sitio en la página e indica que se está aplicando\n• Los colores del degradado y los ajustes de la imagen aparecen en pantalla en cuanto los eliges",
-        "de": "• Ein Hund als Begleiter, mit Schlappohren (Stil)\n• Gib deinem Begleiter einen Namen: Er sagt ihn beim Begrüßen und zeigt ihn oben in seinem Menü\n• Einstellung „Begleiter im Vollbild sichtbar“: Er bleibt auf Wunsch über einem Video oder Spiel\n• Viel flüssigeres Fenster: Im Ruhezustand braucht es etwa fünfmal weniger Rechenleistung\n• Beim Designwechsel bleibt deine Stelle auf der Seite erhalten, und es wird angezeigt, dass er angewendet wird\n• Die Farben des Verlaufs und die Bildeinstellungen erscheinen sofort im sichtbaren Bereich",
-        "pt": "• Um cão como companheiro, com orelhas caídas (Estilo)\n• Dá um nome ao teu companheiro: diz-o ao cumprimentar-te e mostra-o no topo do menu\n• Definição «Companheiro visível em ecrã inteiro»: fica por cima de um vídeo ou jogo, se quiseres\n• Janela muito mais fluida: precisa de cerca de cinco vezes menos cálculo em repouso\n• Mudar de tema mantém o teu lugar na página e indica que está a ser aplicado\n• As cores do degradê e as definições da imagem aparecem no ecrã assim que as escolhes",
-        "pt-BR": "• Um cachorro como companheiro, com orelhas caídas (Estilo)\n• Dê um nome ao seu companheiro: ele fala ao cumprimentar você e mostra no topo do menu\n• Configuração \"Companheiro visível em tela cheia\": ele fica por cima de um vídeo ou jogo, se você quiser\n• Janela muito mais fluida: precisa de cerca de cinco vezes menos processamento em repouso\n• Trocar de tema mantém seu lugar na página e mostra que está sendo aplicado\n• As cores do degradê e as configurações da imagem aparecem na tela assim que você as escolhe",
-        "it": "• Un cane come compagno, con le orecchie pendenti (Stile)\n• Dai un nome al tuo compagno: lo dice quando ti saluta e lo mostra in cima al suo menu\n• Impostazione «Compagno visibile a schermo intero»: resta sopra un video o un gioco, se vuoi\n• Finestra molto più fluida: a riposo richiede circa cinque volte meno calcolo\n• Cambiare tema mantiene il punto della pagina e mostra che lo sta applicando\n• I colori della sfumatura e le impostazioni dell'immagine compaiono sullo schermo appena li scegli",
-        "nl": "• Een hond als metgezel, met flaporen (Stijl)\n• Geef je metgezel een naam: hij zegt die als hij je begroet en toont die bovenaan zijn menu\n• Instelling 'Metgezel zichtbaar op volledig scherm': hij blijft desgewenst boven een video of game\n• Veel vloeiender venster: in rust vraagt het ongeveer vijf keer minder rekenwerk\n• Van thema wisselen houdt je plek op de pagina vast en toont dat het wordt toegepast\n• De kleuren van het verloop en de afbeeldingsinstellingen komen meteen in beeld zodra je ze kiest"
+        "fr": "• Chien plus mignon : oreilles rondes, museau clair, truffe qui brille et petite langue qui dépasse",
+        "en": "• Cuter dog: round ears, light muzzle, shiny nose and a little tongue sticking out",
+        "es": "• Perro más mono: orejas redondas, hocico claro, nariz brillante y una lengüita fuera",
+        "de": "• Süßerer Hund: runde Ohren, helle Schnauze, glänzende Nase und eine kleine herausgestreckte Zunge",
+        "pt": "• Cão mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
+        "pt-BR": "• Cachorro mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
+        "it": "• Cane più carino: orecchie tonde, muso chiaro, nasino lucido e una linguetta di fuori",
+        "nl": "• Schattigere hond: ronde oren, lichte snuit, glimmende neus en een tongetje dat uitsteekt"
     },
     "history": [
+        {
+            "version": "1.41.1",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[better] Chien plus mignon : oreilles rondes, museau clair, truffe qui brille et petite langue qui dépasse",
+                "en": "[better] Cuter dog: round ears, light muzzle, shiny nose and a little tongue sticking out",
+                "es": "[better] Perro más mono: orejas redondas, hocico claro, nariz brillante y una lengüita fuera",
+                "de": "[better] Süßerer Hund: runde Ohren, helle Schnauze, glänzende Nase und eine kleine herausgestreckte Zunge",
+                "pt": "[better] Cão mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
+                "pt-BR": "[better] Cachorro mais fofo: orelhas redondas, focinho claro, nariz brilhante e uma linguinha de fora",
+                "it": "[better] Cane più carino: orecchie tonde, muso chiaro, nasino lucido e una linguetta di fuori",
+                "nl": "[better] Schattigere hond: ronde oren, lichte snuit, glimmende neus en een tongetje dat uitsteekt"
+            }
+        },
         {
             "version": "1.41.0",
             "date": "2026-12-05",

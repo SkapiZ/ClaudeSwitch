@@ -568,7 +568,7 @@ try {
     Set-CompStyle $cmp 'pixel'
     Check 'compagnon : allure pixel = yeux carres' ($cmp.EyeLS.Visibility -eq 'Visible' -and $cmp.EyeLO.Visibility -ne 'Visible')
     Set-CompStyle $cmp 'chien'
-    Check 'compagnon : allure chien = oreilles tombantes + truffe' ($cmp.DogEarL.Visibility -eq 'Visible' -and $cmp.DogNose.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.DogEarL.Fill -is [Windows.Media.SolidColorBrush])
+    Check 'compagnon : allure chien = oreilles tombantes + truffe' ($cmp.DogEarL.Visibility -eq 'Visible' -and $cmp.DogNose.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.DogEarL.Fill -is [Windows.Media.SolidColorBrush] -and $cmp.DogTongue.Visibility -eq 'Visible')
     # Nom : dans le salut et en tete du menu ; vide = rien de change
     $script:State.settings | Add-Member -Force companionName '  Médor   le  chien '
     $nameHello = Add-CompName 'Coucou !'
