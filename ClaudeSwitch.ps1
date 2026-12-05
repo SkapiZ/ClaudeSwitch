@@ -8,7 +8,7 @@
 #  ClaudeSwitch.ps1 -Tray           -> icone pres de l'horloge (menu des comptes)
 #  . ClaudeSwitch.ps1 -LoadOnly     -> charge les fonctions sans rien lancer (tests)
 # =====================================================================
-param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly, [string]$Focus, [string]$View, [string]$At)
+param([switch]$Next, [string]$Account, [switch]$Tray, [switch]$LoadOnly, [string]$Focus, [string]$View, [string]$At, [switch]$Standby)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
@@ -1067,8 +1067,37 @@ if ($Next -or $Account) {
 #  Un processus "-Tray" lance a l'ouverture de session (dossier Demarrage).
 # ---------------------------------------------------------------------
 $TrayLink     = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude Switch (icône).lnk'
-$TrayQuitName = 'Local\ClaudeSwitchTrayQuit'
-$WindowQuitName = 'Local\ClaudeSwitchWindowQuit'
+# Copie d'essai qui teste la fenetre (CLAUDESWITCH_WINTEST) : ses propres signaux, jamais ceux de l'app installee
+$NameSfx = $(if ($env:CLAUDESWITCH_ROOT -and $env:CLAUDESWITCH_WINTEST) { '-essai' } else { '' })
+$TrayMutexName = 'Local\ClaudeSwitchTray' + $NameSfx
+$TrayQuitName = 'Local\ClaudeSwitchTrayQuit' + $NameSfx
+$WindowQuitName = 'Local\ClaudeSwitchWindowQuit' + $NameSfx
+$WindowShowName = 'Local\ClaudeSwitchWindowShow' + $NameSfx
+# Demande pour la fenetre deja ouverte (ou preparee en avance) : quel ecran montrer
+function Set-WindowRequest([string]$view) { try { [IO.File]::WriteAllText((Join-Path $Root 'fenetre-demande.txt'), $view) } catch {} }
+function Get-WindowRequest {
+    $f = Join-Path $Root 'fenetre-demande.txt'
+    if (-not (Test-Path $f)) { return '' }
+    $v = ''; try { $v = ([IO.File]::ReadAllText($f)).Trim(); Remove-Item $f -Force } catch {}
+    return $v
+}
+function Grant-Foreground {
+    try {
+        if (-not ('CS.Fg' -as [type])) { Add-Type -Name Fg -Namespace CS -MemberDefinition '[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p);' }
+        [void][CS.Fg]::AllowSetForegroundWindow(-1)
+    } catch {}
+}
+# Ouvre la fenetre : si elle existe deja (ouverte, ou preparee en avance par l'icone), on la montre
+# tout de suite au lieu de lancer un nouveau PowerShell (~2,5 s)
+function Open-AppWindow([string]$view = '') {
+    $ev = $null
+    if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) {
+        Grant-Foreground
+        if ($view) { Set-WindowRequest $view }
+        [void]$ev.Set(); $ev.Dispose(); return
+    }
+    Start-AppProcess $(if ($view) { "-View $view" } else { '' })
+}
 $NotifTestName = 'Local\ClaudeSwitchNotifTest'
 function New-TestToastXml {
     $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
@@ -1084,7 +1113,7 @@ function Start-AppProcess([string]$extra) {
 
 function Test-TrayRunning {
     $m = $null
-    if ([Threading.Mutex]::TryOpenExisting('Local\ClaudeSwitchTray', [ref]$m)) { $m.Dispose(); return $true }
+    if ([Threading.Mutex]::TryOpenExisting($TrayMutexName, [ref]$m)) { $m.Dispose(); return $true }
     return $false
 }
 
@@ -1148,7 +1177,7 @@ function New-TrayAvatar($acc, [int]$size = 32) {
 
 if ($Tray) {
     $created = $false
-    $script:TrayMutex = New-Object Threading.Mutex($true, 'Local\ClaudeSwitchTray', [ref]$created)
+    $script:TrayMutex = New-Object Threading.Mutex($true, $TrayMutexName, [ref]$created)
     if (-not $created) { exit }   # deja lancee
     $quitEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $TrayQuitName)
     $notifTestEv = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::AutoReset, $NotifTestName)
@@ -1320,6 +1349,10 @@ namespace ClaudeSwitchUi {
         $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
         $script:SessPrev = $r.Seen
         $script:SessBusy = $r.Busy
+        if ($r.Alert) {
+            $wait = $r.Alert.Kind -eq 'waiting'
+            Add-AlertHistory ((T $(if ($wait) { 'comp.waiting' } else { 'comp.done' }) (Get-AlertTitle $r.Alert)) + ' · ' + $r.Alert.Account.name) $(if ($wait) { '#FFB38A' } else { '#8CEBD7' }) ([int]$r.Alert.Session.Pid)
+        }
         if ($r.Alert -and $script:Comp) {
             try {
                 $script:CompSess = $all
@@ -1356,12 +1389,17 @@ namespace ClaudeSwitchUi {
                 $hh = $qa.FiveHourFull.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))
                 $msg = $(if ($alt) { T 'comp.eta.switch' $accA.name $hh $alt.name } else { T 'comp.eta' $accA.name $hh })
                 Write-Log "Quota : $($accA.name) plein vers $hh"
+                Add-AlertHistory $msg '#FFB38A'
                 if ($script:Comp -and (Test-CompCovers)) { Invoke-CompReact 'worried' $msg '#FFB38A' 10 }
                 elseif ((Get-Setting 'notifyQuota' $true) -and -not (Test-CompDnd)) { $script:NotifPid = 0; $ni.ShowBalloonTip(6000, $accA.name, $msg, 'Info') }
             }
         } catch { Write-Log "Prevision quota : $_" }
         $r = Get-QuotaAlerts $script:QuotaPrev $qs
         $script:QuotaPrev = $r.State
+        foreach ($al in @($r.Alerts)) {
+            if ($al.Kind -eq 'back') { Add-AlertHistory (T 'comp.quotaback' $al.Account.name) '#8CEBD7' }
+            else { Add-AlertHistory (T 'comp.quotahigh' $al.Account.name $al.Pct) '#FF7A8A' }
+        }
         if ($script:Comp) {
             foreach ($al in @($r.Alerts)) {
                 try {
@@ -1383,6 +1421,20 @@ namespace ClaudeSwitchUi {
         }
     }
     $ni.Add_BalloonTipClicked({ if ($script:NotifPid) { try { [void](Show-SessionWindow $script:NotifPid) } catch { Write-Log "Fenetre de la session : $_" } } })
+
+    # Fenetre preparee en avance (reglage "prewarm") : un PowerShell cache a deja tout charge, la fenetre
+    # hors de l'ecran ; un clic la montre en un instant. Refaite apres chaque fermeture.
+    $script:StandbyNext = (Get-Date).AddSeconds(25); $script:WindowSeen = $false
+    function Update-Standby {
+        if (-not [bool](Get-Setting 'prewarm' $true) -or ($env:CLAUDESWITCH_ROOT -and -not $NameSfx) -or -not @($script:State.accounts).Count) { return }
+        $ev = $null
+        if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) { $ev.Dispose(); $script:WindowSeen = $true; return }
+        # La fenetre vient de se fermer : on laisse souffler le PC quelques secondes
+        if ($script:WindowSeen) { $script:WindowSeen = $false; $script:StandbyNext = [datetime]::Max((Get-Date).AddSeconds(8), $script:StandbyNext) }
+        if ((Get-Date) -lt $script:StandbyNext) { return }
+        $script:StandbyNext = (Get-Date).AddSeconds(60)   # si elle n'arrive pas a demarrer : un essai par minute
+        Start-AppProcess '-Standby'
+    }
 
     # Panneau de l'icone (voir New-TrayPanel), refait a chaque ouverture
     $script:TrayPanel = $null
@@ -1420,7 +1472,7 @@ namespace ClaudeSwitchUi {
         switch ($pick.Kind) {
             'acc' { Invoke-TraySwitch $pick.Id }
             'session' { try { [void](Show-SessionWindow $pick.Id) } catch { Write-Log "Fenetre de la session : $_" } }
-            'open' { Start-AppProcess '' }
+            'open' { Open-AppWindow }
             'bubble' { [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble }
             'dnd' { Set-CompDnd (-not (Test-CompDnd)) }
             'quit' { Write-Log 'Quitter (icone)'; Stop-AppWindow; [void]$quitEv.Set() }
@@ -1435,11 +1487,11 @@ namespace ClaudeSwitchUi {
 
     # Compagnon flottant (reglage "bubble") : voir New-Companion. Ses gestes passent par ici.
     $script:Comp = $null; $script:CompSess = @{}; $script:TrayReady = $false
-    $script:CompOnPick = { param($entry) if ($entry.Kind -eq 'app') { Start-AppProcess '' } else { Invoke-TraySwitch $entry.Acc.id } }
+    $script:CompOnPick = { param($entry) if ($entry.Kind -eq 'app') { Open-AppWindow } else { Invoke-TraySwitch $entry.Acc.id } }
     $script:CompOnMenu = { param($what)
         switch ($what) {
-            'open' { Start-AppProcess '' }
-            'style' { Start-AppProcess '-View style' }
+            'open' { Open-AppWindow }
+            'style' { Open-AppWindow 'style' }
             'quit' { Write-Log 'Quitter (compagnon)'; Stop-AppWindow; [void]$quitEv.Set() }
             'hide' { [void](Sync-State); [void](Get-Setting 'bubble' $false); $script:State.settings.bubble = $false; Save-State; Update-Bubble }
         }
@@ -1511,6 +1563,7 @@ namespace ClaudeSwitchUi {
             try { Update-Bubble } catch { Write-Log "Bulle : $_" }
         }
         $script:SlowTick = ($script:SlowTick + 1) % 60
+        if ($script:SlowTick % 5 -eq 3) { try { Update-Standby } catch { Write-Log "Fenetre preparee : $_" } }
         if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
         if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
     })
@@ -1548,20 +1601,18 @@ if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git'))) {
 # Une seule fenetre a la fois : si elle est deja ouverte, on la ramene devant et on s'arrete.
 # On attend un peu avant d'abandonner : apres une mise a jour, l'ancienne version lance la nouvelle
 # juste avant de se fermer. Les essais (tests, captures) ont leur propre dossier : pas concernes.
-$WindowShowName = 'Local\ClaudeSwitchWindowShow'
-if (-not $env:CLAUDESWITCH_ROOT -and -not $env:CLAUDESWITCH_SNAPSHOT) {
-    $script:WindowMutex = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchWindow')
+if ((-not $env:CLAUDESWITCH_ROOT -or $NameSfx) -and -not $env:CLAUDESWITCH_SNAPSHOT) {
+    $script:WindowMutex = New-Object Threading.Mutex($false, ('Local\ClaudeSwitchWindow' + $NameSfx))
     $mine = $false
     # Relance apres un changement de theme : l'ancienne fenetre reste ouverte jusqu'a ce que celle-ci soit
     # prete, elle rend la main a ce moment-la
     if ($At) { $mine = $true }
     else { try { $mine = $script:WindowMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true } }
     if (-not $mine) {
-        try {
-            # La fenetre deja ouverte a le droit de passer devant (c'est l'utilisateur qui vient de cliquer)
-            Add-Type -Name Fg -Namespace CS -MemberDefinition '[DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int p);'
-            [void][CS.Fg]::AllowSetForegroundWindow(-1)
-        } catch {}
+        # La fenetre deja ouverte a le droit de passer devant (c'est l'utilisateur qui vient de cliquer)
+        if ($Standby) { exit }   # une fenetre existe deja : pas besoin d'en preparer une
+        Grant-Foreground
+        if ($View) { Set-WindowRequest $View }
         $ev = $null
         if ([Threading.EventWaitHandle]::TryOpenExisting($WindowShowName, [ref]$ev)) { [void]$ev.Set(); $ev.Dispose() }
         try { $mine = $script:WindowMutex.WaitOne(4000) } catch [Threading.AbandonedMutexException] { $mine = $true }
@@ -2694,15 +2745,71 @@ function New-TerminalMenu($acc) {
         $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $row; $mi.Tag = $cv
         $mi.ToolTip = $(if ($cv.Untitled) { "« $($cv.Title) »`n$($cv.Cwd)" } else { $cv.Cwd })
         $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
-        $mi.Add_Click({ param($s, $e)
-            $cv = $s.Tag; $a = Get-Acc ([string]$s.Parent.Tag)
-            if ($cv.OpenWhere -and [Windows.MessageBox]::Show((T 'resume.open.confirm' (T "status.where.$($cv.OpenWhere)")), 'Claude Switch', 'YesNo', 'Warning') -ne 'Yes') { return }
-            try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
-            catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
-        })
+        $mi.Add_Click({ param($s, $e) Resume-Conversation (Get-Acc ([string]$s.Parent.Tag)) $s.Tag })
+        [void]$menu.Items.Add($mi)
+    }
+    if ($list.Count) {
+        $st = New-Object Windows.Controls.StackPanel; $st.Orientation = 'Horizontal'
+        $sg = New-Object Windows.Controls.TextBlock; $sg.Text = [string][char]0xE721; $sg.FontFamily = 'Segoe MDL2 Assets'; $sg.FontSize = 12; $sg.Margin = '0,1,8,0'; $sg.Foreground = $Window.FindResource('Accent')
+        $sx = New-Object Windows.Controls.TextBlock; $sx.Text = T 'term.search'
+        [void]$st.Children.Add($sg); [void]$st.Children.Add($sx)
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Header = $st; $mi.Tag = $acc.id
+        $mi.Style = $Window.FindResource([Windows.Controls.MenuItem])
+        $mi.Add_Click({ param($s, $e) Show-ConversationSearch (Get-Acc ([string]$s.Tag)) })
         [void]$menu.Items.Add($mi)
     }
     return $menu
+}
+function Resume-Conversation($a, $cv) {
+    if (-not $a -or -not $cv) { return }
+    if ($cv.OpenWhere -and [Windows.MessageBox]::Show((T 'resume.open.confirm' (T "status.where.$($cv.OpenWhere)")), 'Claude Switch', 'YesNo', 'Warning') -ne 'Yes') { return }
+    try { Start-AccountTerminal $a $cv.Cwd '' $cv.Id; Add-TerminalDir $a $cv.Cwd; Save-State }
+    catch { Write-Log "Terminal : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+}
+function Update-ConvSearchList($lb, $all, [string]$q) {
+    $lb.Items.Clear()
+    foreach ($cv in @($all | Where-Object { Test-ConversationMatch $_ $q })) {
+        $it = New-Object Windows.Controls.StackPanel; $it.Margin = '2,3'; $it.Tag = $cv; $it.ToolTip = $cv.Cwd
+        $t1 = New-Object Windows.Controls.TextBlock; $t1.FontWeight = 'SemiBold'; $t1.TextTrimming = 'CharacterEllipsis'; $t1.MaxWidth = 400
+        if ($cv.Untitled) { $t1.Text = $cv.Title; $t1.FontStyle = 'Italic' } else { $t1.Text = $cv.Title }
+        $leaf = $(try { Split-Path -Path $cv.Cwd -Leaf } catch { $cv.Cwd })
+        $t2 = New-Object Windows.Controls.TextBlock; $t2.FontSize = 11; $t2.Foreground = Brush '#9890AE'
+        $t2.Text = $leaf + '  ·  ' + (T 'quota.ago' (Format-Ago $cv.At)) + $(if ($cv.OpenWhere) { '  ·  ' + (T 'resume.open' (T "status.where.$($cv.OpenWhere)")) } else { '' })
+        [void]$it.Children.Add($t1); [void]$it.Children.Add($t2)
+        [void]$lb.Items.Add($it)
+    }
+    if (-not $lb.Items.Count) {
+        $none = New-Object Windows.Controls.TextBlock; $none.Text = T 'search.none'; $none.Foreground = Brush '#9890AE'; $none.Margin = '4'
+        [void]$lb.Items.Add($none)
+    } else { $lb.SelectedIndex = 0 }
+}
+# Chercher parmi toutes les conversations recentes d'un compte (60 au plus) : Entree ou double-clic = reprendre
+function Show-ConversationSearch($acc) {
+    if (-not $acc) { return }
+    $Window.Cursor = [Windows.Input.Cursors]::Wait
+    $all = @(); try { $all = @(Get-AccountConversations $acc 60) } catch { Write-Log "Conversations : $_" } finally { $Window.Cursor = $null }
+    $openIds = @{}
+    try { foreach ($os in @(Get-CodeSessions (Get-CodeDir $acc))) { if ($os.SessionId) { $openIds[$os.SessionId] = $os.Where } } } catch {}
+    foreach ($cv in $all) { $cv | Add-Member OpenWhere ([string]$openIds[$cv.Id]) -Force }
+    $d = New-TerminalNameDialog $acc '' (T 'search.title' $acc.name) (T 'search.hint') (T 'resume.rename.ok')
+    $w = $d.Window; $w.Width = 460
+    $lb = New-Object Windows.Controls.ListBox; $lb.Height = 300; $lb.Margin = '0,10,0,0'
+    $lb.Background = Brush '#1A1622'; $lb.BorderBrush = Brush '#3F3754'; $lb.Foreground = Brush '#F2EEF8'
+    [Windows.Controls.ScrollViewer]::SetHorizontalScrollBarVisibility($lb, 'Disabled')
+    $sp = $d.Box.Parent; $sp.Children.Insert($sp.Children.IndexOf($d.Box) + 1, $lb)
+    $d.Box.Tag = @{ Lb = $lb; All = $all }
+    Update-ConvSearchList $lb $all ''
+    $d.Box.Add_TextChanged({ param($s) Update-ConvSearchList $s.Tag.Lb $s.Tag.All $s.Text })
+    # Fleches dans la case de recherche : on se deplace dans la liste
+    $d.Box.Add_PreviewKeyDown({ param($s, $e)
+        $lb = $s.Tag.Lb
+        if ($e.Key -eq 'Down' -and $lb.SelectedIndex -lt $lb.Items.Count - 1) { $lb.SelectedIndex++; $lb.ScrollIntoView($lb.SelectedItem); $e.Handled = $true }
+        elseif ($e.Key -eq 'Up' -and $lb.SelectedIndex -gt 0) { $lb.SelectedIndex--; $lb.ScrollIntoView($lb.SelectedItem); $e.Handled = $true }
+    })
+    $lb.Add_MouseDoubleClick({ param($s) if ($s.SelectedItem -is [Windows.Controls.StackPanel]) { ([Windows.Window]::GetWindow($s)).DialogResult = $true } })
+    if (-not $w.ShowDialog()) { return }
+    $sel = $lb.SelectedItem
+    if ($sel -is [Windows.Controls.StackPanel]) { Resume-Conversation $acc $sel.Tag }
 }
 
 function Confirm-Remove($acc) {
@@ -2732,24 +2839,35 @@ function Update-NavDots {
     Set-NavDot $ui.NavNotes ([bool]$script:NewsDot)
     Set-NavDot $ui.NavStyle (-not [bool](Get-Setting 'styleTabSeen' $false))
 }
-function Update-CodeSess {
-    try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
+# -FromBg (minuteur) : prend la lecture faite en fond si elle est prete ($false sinon) ; sinon lit tout de suite
+function Update-CodeSess([switch]$FromBg) {
+    $data = $null
+    if (-not $script:BgOff) {
+        if ($FromBg) { $data = Receive-BgRead; if (-not $data -and -not $script:BgOff) { return $false } }
+        else { [void](Receive-BgRead -Wait); Start-BgRead; $data = Receive-BgRead -Wait }
+    }
+    if ($data) { $script:CodeSess = $data.Sess; $script:Quota = $data.Quota }
+    else {
+        try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
+        $script:Quota = @{}
+        foreach ($a in @($script:State.accounts)) { try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" } }
+    }
     # Signature par compte (sessions + quota, "il y a 2 h" compris) : seules les cartes qui changent sont refaites
-    $script:Quota = @{}; $script:AccSig = @{}
+    $script:AccSig = @{}
     foreach ($a in @($script:State.accounts)) {
-        try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" }
         $sig = (@($script:CodeSess[$a.id] | Where-Object { $_ } | ForEach-Object { "$($_.Key):$($_.Status):$($_.Name)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',')
         $qq = $script:Quota[$a.id]
         if ($qq) { $sig += "|$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)/$($qq.FiveHourReset)/$($qq.FiveHourBack)/$($qq.WeekBack)/$($qq.FiveHourFull)" }
         $script:AccSig[$a.id] = $sig
     }
     $script:CodeSessSig = (@($script:State.accounts | ForEach-Object { "$($_.id)=$($script:AccSig[$_.id])" })) -join ';'
+    return $true
 }
 
 # -Partial (minuteur) : les donnees viennent d'etre lues ; seules les cartes dont la signature a change sont
 # refaites (avant : toutes les cartes refaites, petit a-coup a chaque changement et chaque minute)
 function Render-Accounts([switch]$Partial) {
-    if (-not $Partial) { Update-CodeSess }
+    if (-not $Partial) { [void](Update-CodeSess) }
     try { Update-TrayBanner } catch {}
     $accs = @($script:State.accounts)
     $base = "$($script:Lang)|$($script:State.desktopActive)|$($script:State.codeActive)|" + ($script:State.settings | ConvertTo-Json -Compress -Depth 4)
@@ -2768,6 +2886,7 @@ function Render-Accounts([switch]$Partial) {
         $script:CardCache[$a.id] = @{ Sig = $sig }
     }
     $script:CardBase = $base; $script:CardIds = (@($accs | ForEach-Object { $_.id })) -join ','
+    if ($null -ne $script:KbSel) { if ($script:KbSel -ge $accs.Count) { $script:KbSel = $null }; Show-KbSel }
     $cur = Get-Acc $script:State.desktopActive
     $ui.Subtitle.Text = $(if ($cur) { T 'subtitle.connected' $cur.name } else { T 'subtitle.default' })
     Update-NavDots
@@ -2784,6 +2903,7 @@ function Update-SettingsView {
     $ui.ToggleConfirm.IsChecked = [bool](Get-Setting 'confirmClose' $true)
     $ui.ToggleHistory.IsChecked = Test-HistoryAllShared
     $ui.ToggleUpdates.IsChecked = [bool](Get-Setting 'updateCheck' $true)
+    $ui.TogglePrewarm.IsChecked = [bool](Get-Setting 'prewarm' $true)
     Show-TermPrefs
     Update-NotifyToggles
     try { Show-Health } catch { Write-Log "Etat : $_" }
@@ -3193,6 +3313,29 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
+$ui.BtnExport.Add_Click({
+    $dlg = New-Object Microsoft.Win32.SaveFileDialog
+    $dlg.FileName = (T 'config.file') + ' ' + (Get-Date -Format 'yyyy-MM-dd') + '.zip'; $dlg.Filter = 'Claude Switch (*.zip)|*.zip'
+    $dlg.InitialDirectory = [Environment]::GetFolderPath('MyDocuments')
+    if (-not $dlg.ShowDialog($Window)) { return }
+    try { Export-Config $dlg.FileName; [Windows.MessageBox]::Show((T 'config.exported' $dlg.FileName), 'Claude Switch') | Out-Null }
+    catch { Write-Log "Sauvegarde de la configuration : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null }
+})
+$ui.BtnImport.Add_Click({
+    $dlg = New-Object Microsoft.Win32.OpenFileDialog; $dlg.Filter = 'Claude Switch (*.zip)|*.zip'
+    $dlg.InitialDirectory = [Environment]::GetFolderPath('MyDocuments')
+    if (-not $dlg.ShowDialog($Window)) { return }
+    try { $r = Import-Config $dlg.FileName }
+    catch { Write-Log "Restauration de la configuration : $_"; [Windows.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') | Out-Null; return }
+    $msg = T 'config.imported' $r.Updated
+    if ($r.Missing) { $msg += "`n`n" + (T 'config.missing' $r.Missing) }
+    [Windows.MessageBox]::Show($msg, 'Claude Switch') | Out-Null
+    # Theme, langue, fond : la fenetre se rouvre avec tout
+    $script:Relaunch = ' '; $Window.Close()
+})
+$ui.TogglePrewarm.Add_Click({
+    [void](Sync-State); [void](Get-Setting 'prewarm' $true); $script:State.settings.prewarm = [bool]$ui.TogglePrewarm.IsChecked; Save-State
+})
 $ui.BtnQuit.Add_Click({ Write-Log 'Quitter (fenetre)'; Stop-Tray; $Window.Close() })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
 $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecked); Render-Accounts })
@@ -3484,15 +3627,47 @@ $Window.Add_KeyDown({ param($s, $e)
     }
 })
 
+# Fleches haut/bas : choisir une carte (halo), Entree : basculer dessus
+$script:KbSel = $null
+function Show-KbSel {
+    $i = 0
+    foreach ($c in @($ui.AccountList.Children)) {
+        if ($null -ne $script:KbSel -and $i -eq $script:KbSel) {
+            $fx = New-Object Windows.Media.Effects.DropShadowEffect
+            $fx.Color = $(try { $Window.FindResource('Accent').Color } catch { [Windows.Media.Colors]::White }); $fx.ShadowDepth = 0; $fx.BlurRadius = 16; $fx.Opacity = 0.95
+            $c.Effect = $fx; $c.BringIntoView()
+        } elseif ($c.Effect -is [Windows.Media.Effects.DropShadowEffect]) { $c.Effect = $null }
+        $i++
+    }
+}
+$Window.Add_PreviewKeyDown({ param($s, $e)
+    if ($script:CapturingHotkey -or $ui.ViewAccounts.Visibility -ne 'Visible') { return }
+    if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
+    if ($e.OriginalSource -is [Windows.Controls.TextBox] -or [Windows.Input.Keyboard]::Modifiers -ne 'None') { return }
+    $n = $ui.AccountList.Children.Count
+    if (-not $n) { return }
+    if ($e.Key -eq 'Down' -or $e.Key -eq 'Up') {
+        $d = $(if ($e.Key -eq 'Down') { 1 } else { -1 })
+        $i = $(if ($null -eq $script:KbSel) { if ($d -gt 0) { 0 } else { $n - 1 } } else { $script:KbSel + $d })
+        $script:KbSel = [Math]::Max(0, [Math]::Min($n - 1, $i))
+        Show-KbSel; $e.Handled = $true
+    } elseif ($e.Key -eq 'Return' -and $null -ne $script:KbSel) {
+        $acc = @($script:State.accounts)[$script:KbSel]
+        if ($acc) { $e.Handled = $true; Start-SwitchUi $acc }
+    }
+})
+# La souris reprend la main : plus de carte choisie au clavier
+$ui.AccountList.Add_PreviewMouseDown({ if ($null -ne $script:KbSel) { $script:KbSel = $null; Show-KbSel } })
+
 # Rafraichit la fenetre si l'icone (ou un raccourci) a change l'etat pendant qu'elle est ouverte
 $stateTimer = New-Object Windows.Threading.DispatcherTimer
 $stateTimer.Interval = [TimeSpan]::FromSeconds(1)
 $stateTimer.Add_Tick({
-    if ($script:Switching -or $script:CapturingHotkey) { return }
+    if ($script:Standby -or $script:Switching -or $script:CapturingHotkey) { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
     if ($ui.ViewAccounts.Visibility -ne 'Visible') {
         $script:DotTick = ($script:DotTick + 1) % 10
-        if ($script:DotTick -eq 0) { try { Update-CodeSess; Update-NavDots } catch { Write-Log "Pastilles : $_" } }
+        if ($script:DotTick -eq 0) { try { [void](Update-CodeSess); Update-NavDots } catch { Write-Log "Pastilles : $_" } }
         return
     }
     if (Sync-State) { Render-Accounts; return }
@@ -3500,8 +3675,10 @@ $stateTimer.Add_Tick({
     $script:SessTick = -not $script:SessTick
     if (-not $script:SessTick) { return }
     $old = $script:CodeSessSig
-    Update-CodeSess
-    if ($script:CodeSessSig -ne $old) { Render-Accounts -Partial }
+    # Lecture faite en fond pendant les 2 dernieres secondes ; la suivante part tout de suite
+    $got = Update-CodeSess -FromBg
+    Start-BgRead
+    if ($got -and $script:CodeSessSig -ne $old) { Render-Accounts -Partial }
 })
 
 # --- Quoi de neuf : apres une mise a jour, on affiche une fois les nouveautes ---
@@ -3714,13 +3891,51 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
         $Window.Close()
     })
 }
+# Fenetre preparee en avance par l'icone : chargee hors de l'ecran, ni dans la barre des taches ni dans
+# Alt+Tab, jusqu'a ce qu'on la demande
+function Set-ToolWindow([bool]$on) {
+    try {
+        if (-not ('CS.WinEx' -as [type])) { Add-Type -Name WinEx -Namespace CS -MemberDefinition '[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);' }
+        $h = (New-Object Windows.Interop.WindowInteropHelper($Window)).Handle
+        $st = [CS.WinEx]::GetWindowLong($h, -20)
+        $st = $(if ($on) { $st -bor 0x80 } else { $st -band (-bnot 0x80) })
+        [void][CS.WinEx]::SetWindowLong($h, -20, $st)
+    } catch {}
+}
+$script:Standby = [bool]$Standby -and -not $env:CLAUDESWITCH_SNAPSHOT
+if ($script:Standby) {
+    $Window.WindowStartupLocation = 'Manual'; $Window.Left = -32000; $Window.Top = -32000
+    $Window.ShowInTaskbar = $false; $Window.ShowActivated = $false
+    $script:StandbyStamp = (Get-Item (Join-Path $AppDir 'ClaudeSwitch.ps1')).LastWriteTimeUtc
+    $Window.Add_SourceInitialized({ Set-ToolWindow $true })
+    Write-Log 'Fenetre preparee en avance'
+}
+function Show-StandbyWindow {
+    $script:Standby = $false
+    [void](Sync-State); Set-Lang
+    if (@($script:State.accounts).Count) { Set-View 'ViewAccounts'; Render-Accounts }
+    $wa = [Windows.SystemParameters]::WorkArea
+    $Window.Left = $wa.Left + [Math]::Max(0, ($wa.Width - $Window.ActualWidth) / 2)
+    $Window.Top = $wa.Top + [Math]::Max(0, ($wa.Height - $Window.ActualHeight) / 2)
+    Set-ToolWindow $false
+    $Window.ShowInTaskbar = $true
+}
 # Une autre ouverture de l'app demande la fenetre : on la ramene devant
 if ($script:WindowShowEv) {
     $showTimer = New-Object Windows.Threading.DispatcherTimer
-    $showTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $showTimer.Interval = [TimeSpan]::FromMilliseconds(100)
     $showTimer.Add_Tick({
         if ($script:WindowQuitEv -and $script:WindowQuitEv.WaitOne(0)) { $Window.Close(); return }
+        if ($script:Standby) {
+            # Plus d'icone, ou app mise a jour : cette fenetre preparee n'a plus lieu d'etre
+            $script:StandbyTick = ($script:StandbyTick + 1) % 8
+            if ($script:StandbyTick -eq 0 -and (-not (Test-TrayRunning) -or (Get-Item (Join-Path $AppDir 'ClaudeSwitch.ps1')).LastWriteTimeUtc -ne $script:StandbyStamp)) { $Window.Close(); return }
+        }
         if (-not $script:WindowShowEv.WaitOne(0)) { return }
+        if ($script:Standby) { try { Show-StandbyWindow } catch { Write-Log "Fenetre preparee : $_"; $Window.Left = 100; $Window.Top = 100; $Window.ShowInTaskbar = $true } }
+        $req = Get-WindowRequest
+        if ($req -eq 'style') { Set-View 'ViewStyle'; Render-Cosmetics }
+        elseif ($req -eq 'update') { $script:View = 'update'; Start-UpdateCheck }
         if ($Window.WindowState -eq 'Minimized') { $Window.WindowState = 'Normal' }
         $Window.Topmost = $true; [void]$Window.Activate(); $Window.Topmost = $false
     })

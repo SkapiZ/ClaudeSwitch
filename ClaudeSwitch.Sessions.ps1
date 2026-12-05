@@ -397,6 +397,28 @@ function New-ToastXml($alert) {
     $x += '</binding></visual><actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
     return $x
 }
+# Historique des alertes (fini, attend, quota) : les 30 dernieres, pour celles qu'on a ratees.
+# alertes.json, la plus recente d'abord. Affichees dans le panneau de l'icone.
+function Get-AlertFile { Join-Path $Root 'alertes.json' }
+function Get-AlertHistory {
+    $f = Get-AlertFile
+    if (-not (Test-Path $f)) { return @() }
+    try {
+        $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json   # PowerShell 5 : la liste arrive en un seul objet
+        return @(foreach ($x in @($j)) {
+            if (-not $x -or -not $x.text) { continue }
+            [pscustomobject]@{ At = [datetime]::Parse([string]$x.at, $null, [Globalization.DateTimeStyles]::RoundtripKind).ToLocalTime(); Text = [string]$x.text; Color = [string]$x.color; Pid = [int]$x.pid }
+        })
+    } catch { return @() }
+}
+function Add-AlertHistory([string]$text, [string]$color = '#8CEBD7', [int]$procId = 0) {
+    if (-not $text) { return }
+    try {
+        $old = @(Get-AlertHistory | Select-Object -First 29 | ForEach-Object { [ordered]@{ at = $_.At.ToUniversalTime().ToString('o'); text = $_.Text; color = $_.Color; pid = $_.Pid } })
+        $list = @([ordered]@{ at = (Get-Date).ToUniversalTime().ToString('o'); text = $text; color = $color; pid = $procId }) + $old
+        [IO.File]::WriteAllText((Get-AlertFile), (ConvertTo-Json -InputObject $list -Depth 3), (New-Object Text.UTF8Encoding($false)))
+    } catch { Write-Log "Historique des alertes : $_" }
+}
 function Send-ToastXml([string]$xml, [string]$group) {
     [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
     [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
@@ -757,7 +779,13 @@ namespace CsWin {
 "@
 for ($i = 0; $i -lt 80; $i++) {
     $h = [CsWin.Look]::Find($Title, $Title2)
-    if ($h -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 300; [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch); return }
+    if ($h -ne [IntPtr]::Zero) {
+        Start-Sleep -Milliseconds 300; [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch)
+        # Windows Terminal remet parfois sa propre icone quand Claude Code a fini de demarrer (surtout en
+        # reprise de conversation, plus longue a charger) : on la repose deux fois ensuite
+        foreach ($wait in 3000, 8000) { Start-Sleep -Milliseconds $wait; try { [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch) } catch {} }
+        return
+    }
     Start-Sleep -Milliseconds 250
 }
 '@
@@ -900,4 +928,132 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$
 function Add-TerminalDir($acc, [string]$dir) {
     $list = @($dir) + @(@($acc.termDirs) | Where-Object { $_ -and $_ -ne $dir }) | Select-Object -First 5
     $acc | Add-Member -NotePropertyName termDirs -NotePropertyValue @($list) -Force
+}
+
+# Lecture des sessions et du quota dans un second fil (runspace) : la fenetre ne se fige plus pendant
+# la lecture des fichiers toutes les 2 s. Toutes les lectures de la fenetre passent par lui (memes caches,
+# memes "termine il y a"). Au moindre souci : retour a la lecture directe.
+$script:BgRs = $null; $script:BgPs = $null; $script:BgAr = $null; $script:BgOff = [bool]$env:CLAUDESWITCH_SNAPSHOT
+$BgReadScript = @'
+param($st)
+$global:State = $st
+$s = Get-AllCodeSessions
+$q = @{}
+foreach ($a in @($st.accounts)) { try { $q[$a.id] = Get-AccountQuota $a } catch {} }
+[pscustomobject]@{ Sess = $s; Quota = $q }
+'@
+function Initialize-BgRead {
+    $iss = [Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    foreach ($f in @(Get-ChildItem function: | Where-Object { $_.CommandType -eq 'Function' })) {
+        $iss.Commands.Add((New-Object Management.Automation.Runspaces.SessionStateFunctionEntry($f.Name, $f.Definition)))
+    }
+    $skip = 'ui', 'Window', 'Xaml', 'State', 'SessCache', 'QuotaFiles', 'SessBusySeen', 'SessDoneAt', 'BgRs', 'BgPs', 'BgAr', 'args', 'input', 'MyInvocation', 'PSBoundParameters', 'PSScriptRoot', 'PSCommandPath', 'Matches', 'this', 'foreach', 'ErrorActionPreference'
+    foreach ($v in @(Get-Variable -Scope Script)) {
+        if ($v.Name -in $skip -or $v.Name -match '^(\W|_$)' -or $v.Value -is [Windows.Threading.DispatcherObject]) { continue }
+        if ($v.Options -band ([Management.Automation.ScopedItemOptions]::ReadOnly -bor [Management.Automation.ScopedItemOptions]::Constant -bor [Management.Automation.ScopedItemOptions]::AllScope)) { continue }
+        $iss.Variables.Add((New-Object Management.Automation.Runspaces.SessionStateVariableEntry($v.Name, $v.Value, '')))
+    }
+    $rs = [runspacefactory]::CreateRunspace($iss); $rs.Open()
+    $ps = [powershell]::Create(); $ps.Runspace = $rs
+    [void]$ps.AddScript('$global:SessCache = @{}; $global:QuotaFiles = @{}; $global:SessBusySeen = @{}; $global:SessDoneAt = @{}').Invoke()
+    $ps.Dispose()
+    $script:BgRs = $rs
+}
+function Start-BgRead {
+    if ($script:BgOff -or $script:BgAr) { return }
+    try {
+        if (-not $script:BgRs) { Initialize-BgRead }
+        $ps = [powershell]::Create(); $ps.Runspace = $script:BgRs
+        [void]$ps.AddScript($BgReadScript).AddArgument($script:State)
+        $script:BgPs = $ps; $script:BgAr = $ps.BeginInvoke()
+    } catch { Write-Log "Lecture en arriere-plan indisponible : $_"; $script:BgOff = $true; $script:BgAr = $null }
+}
+# Resultat de la lecture en cours : $null si pas encore pret (sauf -Wait)
+function Receive-BgRead([switch]$Wait) {
+    if (-not $script:BgAr) { return $null }
+    if (-not $Wait -and -not $script:BgAr.IsCompleted) { return $null }
+    $ps = $script:BgPs; $ar = $script:BgAr; $script:BgAr = $null; $script:BgPs = $null
+    try {
+        $r = @($ps.EndInvoke($ar))
+        if (-not $r.Count -or $null -eq $r[0].Sess) { throw "pas de resultat $(@($ps.Streams.Error)[0])" }
+        return $r[0]
+    } catch { Write-Log "Lecture en arriere-plan : $_ (retour a la lecture directe)"; $script:BgOff = $true; return $null }
+    finally { $ps.Dispose() }
+}
+
+# Ma configuration : un .zip avec les reglages, et pour chaque compte son nom, sa couleur et son image
+# (+ l'image de fond). Jamais les connexions. Restauration : comptes retrouves par leur e-mail.
+$ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'settingsMaster', 'styleTabSeen'
+function Export-Config([string]$zip) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    [void](Sync-State)
+    $set = [ordered]@{}
+    foreach ($p in $script:State.settings.PSObject.Properties) { if ($p.Name -notin $ConfigSkip) { $set[$p.Name] = $p.Value } }
+    $files = @{}
+    $accs = @(foreach ($a in @($script:State.accounts)) {
+        $o = [ordered]@{ email = [string]$a.email; name = [string]$a.name; color = [string]$a.color; avatar = '' }
+        if ($a.avatar -and (Test-Path -LiteralPath $a.avatar)) { $n = 'avatars/' + $a.id + [IO.Path]::GetExtension($a.avatar).ToLower(); $o.avatar = $n; $files[$n] = $a.avatar }
+        $o
+    })
+    $bg = @(Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue)[0]
+    if ($bg) { $files['fond' + $bg.Extension.ToLower()] = $bg.FullName }
+    $cfg = [ordered]@{ app = 'ClaudeSwitch'; format = 1; version = $AppVersion; settings = $set; accounts = @($accs) }
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+    $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
+    try {
+        $e = $z.CreateEntry('configuration.json'); $sw = New-Object IO.StreamWriter($e.Open(), (New-Object Text.UTF8Encoding($false)))
+        try { $sw.Write((ConvertTo-Json -InputObject $cfg -Depth 6)) } finally { $sw.Dispose() }
+        foreach ($k in $files.Keys) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $files[$k], $k) }
+    } finally { $z.Dispose() }
+    Write-Log "Configuration sauvegardee : $zip"
+}
+# Retour : @{ Updated = n; Missing = n } ; exception si ce n'est pas une sauvegarde de Claude Switch
+function Import-Config([string]$zip) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $je = $z.GetEntry('configuration.json')
+        if (-not $je) { throw (T 'config.bad') }
+        $sr = New-Object IO.StreamReader($je.Open(), [Text.Encoding]::UTF8); try { $cfg = $sr.ReadToEnd() | ConvertFrom-Json } finally { $sr.Dispose() }
+        if ($cfg.app -ne 'ClaudeSwitch') { throw (T 'config.bad') }
+        [void](Sync-State)
+        Copy-Item (Join-Path $Root 'state.json') (Join-Path $Root 'state.avant-restauration.json') -Force -ErrorAction SilentlyContinue
+        foreach ($p in $cfg.settings.PSObject.Properties) {
+            if ($p.Name -in $ConfigSkip) { continue }
+            [void](Get-Setting $p.Name $null); $script:State.settings.($p.Name) = $p.Value
+        }
+        $upd = 0; $miss = 0
+        New-Item -ItemType Directory -Force -Path $AvatarRoot | Out-Null
+        foreach ($ca in @($cfg.accounts)) {
+            $a = @($script:State.accounts | Where-Object { $_.email -and $ca.email -and $_.email -eq $ca.email })[0]
+            if (-not $a) { $miss++; continue }
+            if ($ca.name) { $a.name = [string]$ca.name }
+            if ($ca.color) { $a.color = [string]$ca.color }
+            if ($ca.avatar) {
+                $ae = $z.GetEntry([string]$ca.avatar)
+                if ($ae) {
+                    $dst = Join-Path $AvatarRoot ($a.id + '-restaure' + [IO.Path]::GetExtension([string]$ca.avatar))
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($ae, $dst, $true)
+                    $a | Add-Member avatar $dst -Force; $a | Add-Member avatarSrc $dst -Force; $a | Add-Member avatarCrop $null -Force
+                }
+            }
+            $upd++
+        }
+        $be = @($z.Entries | Where-Object { $_.FullName -like 'fond.*' })[0]
+        if ($be) {
+            Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($be, (Join-Path $Root $be.FullName), $true)
+        }
+        Save-State
+    } finally { $z.Dispose() }
+    Write-Log "Configuration restauree : $upd compte(s), $miss absent(s)"
+    return @{ Updated = $upd; Missing = $miss }
+}
+
+
+# Filtre de la recherche : chaque mot tape doit apparaitre dans le titre, le dossier ou le dernier message
+function Test-ConversationMatch($cv, [string]$query) {
+    $hay = "$($cv.Title) $($cv.Cwd)".ToLowerInvariant()
+    foreach ($w in @($query.ToLowerInvariant() -split '\s+' | Where-Object { $_ })) { if (-not $hay.Contains($w)) { return $false } }
+    return $true
 }

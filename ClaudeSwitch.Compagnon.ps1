@@ -1375,6 +1375,18 @@ function New-TrayPanel([bool]$switching = $false) {
             [void](Add-PanelRow $p $sp @{ Kind = 'session'; Id = [int]$x.S.Pid } '8,5')
         }
     }
+    # Dernieres alertes (24 h) : pour celles qu'on a ratees. Clic = la fenetre de la session si elle est encore la
+    $alerts = @(); try { $alerts = @(Get-AlertHistory | Where-Object { $_.At -gt (Get-Date).AddHours(-24) } | Select-Object -First 4) } catch {}
+    if ($alerts.Count) {
+        Add-PanelHeader $p (T 'tray.alerts')
+        foreach ($x in $alerts) {
+            $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.TextTrimming = 'CharacterEllipsis'; $tb.MaxWidth = 270; $tb.ToolTip = $x.Text
+            $r0 = New-Object Windows.Documents.Run($x.At.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) + '   '); $r0.Foreground = CBrush '#9C93AE'
+            $r1 = New-Object Windows.Documents.Run($x.Text); $r1.Foreground = CBrush $(if ($x.Color) { $x.Color } else { '#CFC6E0' })
+            $tb.Inlines.Add($r0); $tb.Inlines.Add($r1)
+            [void](Add-PanelRow $p $tb $(if ($x.Pid) { @{ Kind = 'session'; Id = [int]$x.Pid } } else { @{ Kind = 'none' } }) '8,4')
+        }
+    }
     $sep = New-Object Windows.Controls.Border; $sep.Height = 1; $sep.Background = CBrush '#332C42'; $sep.Margin = '6,8,6,4'; [void]$p.Children.Add($sep)
     $acts = @(
         @('open', [char]0xE8A7, (T 'tray.open')),

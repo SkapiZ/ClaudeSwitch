@@ -600,6 +600,26 @@
                     <TextBlock Text="@@set.updates.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="TogglePrewarm" Style="{StaticResource Switch}" Margin="0,10,0,0" ToolTip="@@set.prewarm.hint@@">
+                  <StackPanel>
+                    <TextBlock Text="@@set.prewarm@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.prewarm.hint.short@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
+                <Grid Margin="0,12,0,0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center" ToolTip="@@set.config.hint@@">
+                    <TextBlock Text="@@set.config@@" Foreground="#F2EEF8" FontSize="13"/>
+                    <TextBlock Text="@@set.config.hint.short@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button x:Name="BtnExport" Style="{StaticResource GhostBtn}" Padding="10,5" FontSize="12" Content="@@set.export@@"/>
+                    <Button x:Name="BtnImport" Style="{StaticResource GhostBtn}" Padding="10,5" FontSize="12" Margin="6,0,0,0" Content="@@set.import@@"/>
+                  </StackPanel>
+                </Grid>
               </StackPanel>
             </Border>
             <TextBlock Text="@@sec.health@@" Style="{StaticResource Section}"/>

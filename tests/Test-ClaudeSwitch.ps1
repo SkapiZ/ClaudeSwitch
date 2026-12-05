@@ -745,6 +745,33 @@ try {
     Check 'reprendre : renommer ajoute le nom, relu ensuite' ((Rename-Conversation $c8 '  Nouveau   nom "é" ') -and ((@(Get-AccountConversations $tsAcc) | Where-Object { $_.Id -eq $u8 }).Title -eq 'Nouveau nom "é"'))
     Check 'reprendre : renommer refuse un nom vide' (-not (Rename-Conversation $c8 '   '))
     Check 'reprendre : identifiant de conversation verifie' ((Throws { Start-AccountTerminal $tsAcc $cvW '' 'x; calc' }) -like '*inconnue*')
+    # Recherche dans Reprendre
+    $cvq = [pscustomobject]@{ Title = 'Refonte du Menu'; Cwd = 'C:\proj\site-web' }
+    Check 'recherche : chaque mot, titre ou dossier, sans casse' ((Test-ConversationMatch $cvq 'menu SITE') -and -not (Test-ConversationMatch $cvq 'menu zz') -and (Test-ConversationMatch $cvq '  '))
+    # Historique des alertes
+    Add-AlertHistory 'Alerte 1' '#8CEBD7' 4242; Add-AlertHistory 'Alerte 2'
+    $ah = @(Get-AlertHistory)
+    Check 'alertes : la plus recente d''abord, avec sa session' ($ah.Count -eq 2 -and $ah[0].Text -eq 'Alerte 2' -and $ah[1].Pid -eq 4242 -and $ah[0].At -gt (Get-Date).AddMinutes(-1))
+    foreach ($i in 1..35) { Add-AlertHistory "a$i" }
+    Check 'alertes : 30 au plus' (@(Get-AlertHistory).Count -eq 30)
+    Set-Content (Get-AlertFile) 'pas du json'
+    Check 'alertes : fichier abime -> liste vide' (@(Get-AlertHistory).Count -eq 0)
+    # Lecture en arriere-plan : memes comptes que la lecture directe
+    $script:BgOff = $false
+    Start-BgRead; $bgd = Receive-BgRead -Wait
+    Check 'lecture en fond : sessions et quota de chaque compte' ($bgd -and -not $script:BgOff -and @($bgd.Quota.Keys).Count -ge 0 -and ((@($bgd.Sess.Keys | Sort-Object) -join ',') -eq (@((Get-AllCodeSessions).Keys | Sort-Object) -join ',')))
+    # Ma configuration : sauvegarde puis restauration (par e-mail), fichier etranger refuse
+    $cfgAcc = @($script:State.accounts)[0]
+    if ($cfgAcc) {
+        $cfgZip = Join-Path $tmp 'conf.zip'
+        $cfgAcc | Add-Member email 'conf@test.example' -Force; $cfgAcc.color = '#AA1122'; Save-State
+        Export-Config $cfgZip
+        $cfgAcc = @($script:State.accounts)[0]; $cfgAcc.color = '#000000'; Save-State
+        $cfgR = Import-Config $cfgZip; [void](Sync-State)
+        Check 'configuration : couleur du compte restauree' ($cfgR.Updated -ge 1 -and @($script:State.accounts)[0].color -eq '#AA1122')
+    }
+    Set-Content (Join-Path $tmp 'faux.zip') 'x'
+    Check 'configuration : fichier etranger refuse' ([bool](Throws { Import-Config (Join-Path $tmp 'faux.zip') }))
     Check 'reprendre : compte sans conversation -> liste vide' (@(Get-AccountConversations ([pscustomobject]@{ id = 'nv'; codeDir = (Join-Path $tmp 'nulle-part') })).Count -eq 0)
     $ta = [pscustomobject]@{ id = 'z' }
     foreach ($dd in 'C:\1', 'C:\2', 'C:\3', 'C:\4', 'C:\5', 'C:\6', 'C:\3') { Add-TerminalDir $ta $dd }
