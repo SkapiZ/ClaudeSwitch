@@ -423,6 +423,13 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <StackPanel>
+            <!-- Barre de chargement : pendant que les cartes se remplissent a l'ouverture -->
+            <Grid x:Name="LoadBar" Height="3" Margin="4,0,4,10" ClipToBounds="True" Visibility="Collapsed">
+              <Border Background="#2E2840" CornerRadius="2"/>
+              <Border x:Name="LoadBarRun" Width="90" HorizontalAlignment="Left" CornerRadius="2" Background="{StaticResource Accent}">
+                <Border.RenderTransform><TranslateTransform x:Name="LoadBarX" X="-90"/></Border.RenderTransform>
+              </Border>
+            </Grid>
             <StackPanel x:Name="AccountList"/>
             <Button x:Name="BtnAdd" Cursor="Hand" Margin="0,2,0,0" Content="@@add.account@@">
               <Button.Template>

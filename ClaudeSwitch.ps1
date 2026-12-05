@@ -184,11 +184,28 @@ function Import-Langs {
     $files = @($LangFile) + @(Get-ChildItem $LangPacks -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object FullName)
     foreach ($f in $files) {
         try {
-            $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json
-            foreach ($p in $j.PSObject.Properties) {
-                if ($p.Name -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$') { continue }
-                if (-not $script:Langs.Contains($p.Name)) { $script:Langs[$p.Name] = @{} }
-                foreach ($q in $p.Value.PSObject.Properties) { $script:Langs[$p.Name][$q.Name] = [string]$q.Value }
+            $text = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
+            # Lecteur JSON de .NET : 5 fois plus rapide que ConvertFrom-Json sur ce gros fichier (~35 ms au lieu
+            # de ~180 ms, a chaque lancement de l'app, de l'icone ou d'une bascule)
+            $d = $null
+            try {
+                Add-Type -AssemblyName System.Web.Extensions
+                $js = New-Object Web.Script.Serialization.JavaScriptSerializer; $js.MaxJsonLength = 64MB
+                $d = $js.DeserializeObject($text)
+            } catch { $d = $null }
+            if ($d -is [Collections.IDictionary]) {
+                foreach ($lang in $d.Keys) {
+                    if ($lang -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$' -or $d[$lang] -isnot [Collections.IDictionary]) { continue }
+                    if (-not $script:Langs.Contains($lang)) { $script:Langs[$lang] = @{} }
+                    foreach ($e in $d[$lang].GetEnumerator()) { $script:Langs[$lang][[string]$e.Key] = [string]$e.Value }
+                }
+            } else {
+                $j = $text | ConvertFrom-Json
+                foreach ($p in $j.PSObject.Properties) {
+                    if ($p.Name -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$') { continue }
+                    if (-not $script:Langs.Contains($p.Name)) { $script:Langs[$p.Name] = @{} }
+                    foreach ($q in $p.Value.PSObject.Properties) { $script:Langs[$p.Name][$q.Name] = [string]$q.Value }
+                }
             }
         } catch { Write-Log "Fichier de langue illisible : $f : $_" }
     }
@@ -1083,6 +1100,8 @@ function Stop-AppWindow {
 }
 
 function Set-TrayEnabled([bool]$on) {
+    # Copie d'essai (dossier de donnees a part) : jamais le raccourci de demarrage ni l'icone de l'utilisateur
+    if ($env:CLAUDESWITCH_ROOT) { return }
     if ($on) {
         $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($TrayLink)
         $lnk.TargetPath       = $PsExe
@@ -2075,6 +2094,7 @@ function Set-View([string]$view) {
     $was = $el.Visibility -eq 'Visible'
     foreach ($v in $script:NavViews.Keys) { if ($v -ne $view) { $ui[$v].Visibility = 'Collapsed' } }
     $el.Visibility = 'Visible'
+    if ($view -eq 'ViewSettings' -and $script:SettingsDirty) { Update-SettingsView }
     # Premier lancement : le guide occupe toute la fenetre, sans onglets
     $ui.NavBar.Visibility = $(if ($view -eq 'ViewOnboard' -and $script:GuideFirstRun) { 'Collapsed' } else { 'Visible' })
     $script:NavIndex = $script:NavViews[$view]
@@ -2504,7 +2524,8 @@ function New-Card($acc) {
     $term.ToolTip = T 'card.terminal'; $term.Tag = $acc.id
     $term.Add_Click({ param($s, $e)
         $e.Handled = $true
-        $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag)
+        $Window.Cursor = [Windows.Input.Cursors]::Wait; $s.Cursor = [Windows.Input.Cursors]::Wait
+        try { $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag) } finally { $Window.Cursor = $null; $s.Cursor = [Windows.Input.Cursors]::Hand }
         $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
     })
     $btns = New-Object Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.VerticalAlignment = 'Center'
@@ -2713,27 +2734,49 @@ function Update-NavDots {
 }
 function Update-CodeSess {
     try { $script:CodeSess = Get-AllCodeSessions } catch { $script:CodeSess = @{}; Write-Log "Suivi des sessions Claude Code : $_" }
-    $script:CodeSessSig = (@($script:CodeSess.Keys | Sort-Object | ForEach-Object { "$_=" + (@($script:CodeSess[$_] | ForEach-Object { "$($_.Key):$($_.Status)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',') })) -join ';'
-    # Quota : les fichiers ne sont relus que s'ils ont change ; "il y a 2 h" compte aussi dans la signature
-    $script:Quota = @{}
+    # Signature par compte (sessions + quota, "il y a 2 h" compris) : seules les cartes qui changent sont refaites
+    $script:Quota = @{}; $script:AccSig = @{}
     foreach ($a in @($script:State.accounts)) {
         try { $script:Quota[$a.id] = Get-AccountQuota $a } catch { Write-Log "Quota de $($a.name) : $_" }
+        $sig = (@($script:CodeSess[$a.id] | Where-Object { $_ } | ForEach-Object { "$($_.Key):$($_.Status):$($_.Name)" + $(if ($_.Status -eq 'done' -and $_.Since) { ':' + (Format-Ago $_.Since) }) }) -join ',')
         $qq = $script:Quota[$a.id]
-        if ($qq) { $script:CodeSessSig += "|$($a.id):$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)/$($qq.FiveHourReset)/$($qq.FiveHourBack)/$($qq.WeekBack)" }
+        if ($qq) { $sig += "|$($qq.FiveHour)/$($qq.Week)/$(Format-Ago $qq.At)/$($qq.FiveHourReset)/$($qq.FiveHourBack)/$($qq.WeekBack)/$($qq.FiveHourFull)" }
+        $script:AccSig[$a.id] = $sig
     }
+    $script:CodeSessSig = (@($script:State.accounts | ForEach-Object { "$($_.id)=$($script:AccSig[$_.id])" })) -join ';'
 }
 
-function Render-Accounts {
-    Update-CodeSess
+# -Partial (minuteur) : les donnees viennent d'etre lues ; seules les cartes dont la signature a change sont
+# refaites (avant : toutes les cartes refaites, petit a-coup a chaque changement et chaque minute)
+function Render-Accounts([switch]$Partial) {
+    if (-not $Partial) { Update-CodeSess }
     try { Update-TrayBanner } catch {}
-    $ui.AccountList.Children.Clear()
+    $accs = @($script:State.accounts)
+    $base = "$($script:Lang)|$($script:State.desktopActive)|$($script:State.codeActive)|" + ($script:State.settings | ConvertTo-Json -Compress -Depth 4)
+    $full = -not $Partial -or -not $script:CardCache -or $script:CardBase -ne $base -or $ui.AccountList.Children.Count -ne $accs.Count -or
+        (@($accs | ForEach-Object { $_.id }) -join ',') -ne $script:CardIds
+    if ($full) { $ui.AccountList.Children.Clear(); $script:CardCache = @{} }
     $n = 0
-    foreach ($a in @($script:State.accounts)) {
+    foreach ($a in $accs) {
         $n++
+        $sig = ($a | ConvertTo-Json -Compress -Depth 4) + '#' + $script:AccSig[$a.id]
+        if (-not $full -and $script:CardCache[$a.id] -and $script:CardCache[$a.id].Sig -eq $sig) { continue }
         $c = New-Card $a
         if ($n -le 9) { $c.ToolTip = T 'card.key' $n }
-        [void]$ui.AccountList.Children.Add($c)
+        if ($full) { [void]$ui.AccountList.Children.Add($c) }
+        else { $ui.AccountList.Children.RemoveAt($n - 1); $ui.AccountList.Children.Insert($n - 1, $c) }
+        $script:CardCache[$a.id] = @{ Sig = $sig }
     }
+    $script:CardBase = $base; $script:CardIds = (@($accs | ForEach-Object { $_.id })) -join ','
+    $cur = Get-Acc $script:State.desktopActive
+    $ui.Subtitle.Text = $(if ($cur) { T 'subtitle.connected' $cur.name } else { T 'subtitle.default' })
+    Update-NavDots
+    # Page Reglages : remise a jour seulement si elle est affichee (sinon a son ouverture). Elle coutait
+    # ~0,2 s a chaque rafraichissement des cartes, meme cachee.
+    if ($ui.ViewSettings.Visibility -eq 'Visible') { Update-SettingsView } else { $script:SettingsDirty = $true }
+}
+function Update-SettingsView {
+    $script:SettingsDirty = $false
     $ui.ToggleCode.IsChecked = [bool]$script:State.settings.switchCode
     $ui.ToggleClose.IsChecked = [bool]$script:State.settings.closeAfter
     $ui.ToggleTray.IsChecked = Get-TraySetting
@@ -2747,9 +2790,6 @@ function Render-Accounts {
     Show-SharedMaster
     $ui.BtnLang.Content = New-LangLabel $script:Lang ''
     Show-Hotkey
-    $cur = Get-Acc $script:State.desktopActive
-    $ui.Subtitle.Text = $(if ($cur) { T 'subtitle.connected' $cur.name } else { T 'subtitle.default' })
-    Update-NavDots
 }
 
 # --- Bascule depuis l'UI ---
@@ -3461,7 +3501,7 @@ $stateTimer.Add_Tick({
     if (-not $script:SessTick) { return }
     $old = $script:CodeSessSig
     Update-CodeSess
-    if ($script:CodeSessSig -ne $old) { Render-Accounts }
+    if ($script:CodeSessSig -ne $old) { Render-Accounts -Partial }
 })
 
 # --- Quoi de neuf : apres une mise a jour, on affiche une fois les nouveautes ---
@@ -3550,13 +3590,40 @@ function Start-BackupCleanup {
     $t.Start()
 }
 
-if ($script:State.accounts.Count -eq 0) { Show-Guide $true } else { Set-View 'ViewAccounts'; Render-Accounts }
-Start-UpdateCheck
+# Barre de chargement (va-et-vient) pendant une attente sans autre signe
+function Show-LoadBar([bool]$on) {
+    if (-not $on) { $ui.LoadBarX.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $null); $ui.LoadBar.Visibility = 'Collapsed'; return }
+    $ui.LoadBar.Visibility = 'Visible'
+    $an = New-Object Windows.Media.Animation.DoubleAnimation(-90, 420, [TimeSpan]::FromMilliseconds(900))
+    $an.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+    $an.EasingFunction = New-Object Windows.Media.Animation.SineEase
+    $ui.LoadBarX.BeginAnimation([Windows.Media.TranslateTransform]::XProperty, $an)
+}
+# Cartes remplies juste apres le premier affichage (la fenetre apparait ~0,8 s plus tot), en fondu
+if ($null -eq $script:Quota) { $script:Quota = @{} }; if ($null -eq $script:CodeSess) { $script:CodeSess = @{} }; if ($null -eq $script:AccSig) { $script:AccSig = @{} }
+if ($script:State.accounts.Count -eq 0) { Show-Guide $true }
+else {
+    Set-View 'ViewAccounts'
+    if ($env:CLAUDESWITCH_SNAPSHOT) { Render-Accounts }
+    else {
+        $ui.AccountList.Opacity = 0
+        Show-LoadBar $true
+        $Window.Add_ContentRendered({
+            if ($script:FirstCards) { return }; $script:FirstCards = $true
+            [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, [Action]{
+                try { Render-Accounts } catch { Write-Log "Comptes : $_" }
+                Show-LoadBar $false
+                $fa = New-Object Windows.Media.Animation.DoubleAnimation(0, 1, [TimeSpan]::FromMilliseconds(160))
+                $fa.FillBehavior = 'Stop'; $ui.AccountList.Opacity = 1
+                $ui.AccountList.BeginAnimation([Windows.UIElement]::OpacityProperty, $fa)
+            })
+        })
+    }
+}
 # Fenetre laissee ouverte : on revérifie toutes les heures, le bandeau apparait tout seul
 $script:UpdHourly = New-Object Windows.Threading.DispatcherTimer; $script:UpdHourly.Interval = [TimeSpan]::FromHours(1)
 $script:UpdHourly.Add_Tick({ if (-not $script:Remote) { Start-UpdateCheck } })
 $script:UpdHourly.Start()
-Start-BackupCleanup
 $stateTimer.Start()
 # Icone active par defaut : raccourci de demarrage (re)cree, icone lancee si absente
 if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayEnabled $true } catch { Write-Log "Icone : $_" } }
@@ -3564,6 +3631,7 @@ if ((Get-TraySetting) -and $script:State.accounts.Count -gt 0) { try { Set-TrayE
 # Windows garde en cache l'icone d'un raccourci par chemin de fichier : quand l'icone change,
 # on la copie sous un nouveau nom (empreinte du fichier) et on y fait pointer nos raccourcis.
 function Update-ShortcutIcons {
+    if ($env:CLAUDESWITCH_ROOT) { return }
     $ico = Join-Path $AppDir 'ClaudeSwitch.ico'
     if (-not (Test-Path $ico)) { return }
     $iconDir = Join-Path $Root 'icons'
@@ -3583,7 +3651,15 @@ function Update-ShortcutIcons {
     Get-ChildItem $iconDir -Filter '*.ico' | Where-Object { $_.FullName -ne $stamped } | Remove-Item -Force -ErrorAction SilentlyContinue
     if ($changed) { try { Start-Process ie4uinit.exe -ArgumentList '-show' -WindowStyle Hidden } catch {} }
 }
-try { Update-ShortcutIcons } catch { Write-Log "Icones des raccourcis : $_" }
+# Apres l'affichage (la fenetre apparait ~0,3 s plus tot) : mises a jour, menage, icones, page Reglages
+$Window.Add_ContentRendered({
+    [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::ApplicationIdle, [Action]{
+        Start-UpdateCheck
+        Start-BackupCleanup
+        try { Update-ShortcutIcons } catch { Write-Log "Icones des raccourcis : $_" }
+        if ($script:SettingsDirty) { try { Update-SettingsView } catch { Write-Log "Reglages : $_" } }
+    })
+})
 
 # Outil de verification (outils\Snapshot.ps1) : chaque ecran est enregistre en PNG, hors de l'ecran
 if ($env:CLAUDESWITCH_SNAPSHOT) {
