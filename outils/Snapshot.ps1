@@ -74,6 +74,12 @@ foreach ($t in @('Bouton Reprendre sur la carte du compte', 'Corriger la notific
 $accs[0] | Add-Member termDirs @($convWork) -Force
 
 foreach ($l in $langs) {
+    # Fenetres d'installation et de desinstallation (rien n'est installe ni retire en mode capture)
+    $env:CLAUDESWITCH_LANG = $l; $env:CLAUDESWITCH_SNAPSHOT = $Out
+    try {
+        $p = Start-Process $psExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot '..\Install.ps1')`""
+        if (-not $p.WaitForExit(30000)) { $p.Kill(); Write-Warning "$l/installeur : pas de reponse" }
+    } finally { Remove-Item Env:\CLAUDESWITCH_LANG, Env:\CLAUDESWITCH_SNAPSHOT -ErrorAction SilentlyContinue }
     foreach ($scenario in 'premier', 'comptes') {
         $root = New-FakeRoot $(if ($scenario -eq 'comptes') { $accs } else { @() })
         $env:CLAUDESWITCH_ROOT = $root; $env:CLAUDESWITCH_LANG = $l; $env:CLAUDESWITCH_SNAPSHOT = $Out

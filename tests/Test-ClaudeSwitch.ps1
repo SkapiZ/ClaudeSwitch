@@ -1080,6 +1080,39 @@ try {
     $script:State.settings.settingsMaster = ''
     (Get-Acc $A.id).codeDir = $keepA; (Get-Acc $B.id).codeDir = $keepB
 
+    Write-Host 'Installation : dossier choisi, menage, desinstallation'
+    & {
+        . (Join-Path $PSScriptRoot '..\Install.ps1') -LoadOnly
+        Check 'dossier choisi : un sous-dossier ClaudeSwitch y est cree' ((Get-InstallTarget 'D:\Apps') -eq 'D:\Apps\ClaudeSwitch' -and (Get-InstallTarget 'D:\Apps\ClaudeSwitch\') -eq 'D:\Apps\ClaudeSwitch' -and (Get-InstallTarget '"D:\Apps\claudeswitch"') -eq 'D:\Apps\claudeswitch')
+        $dl = Join-Path $tmp 'Telechargements'
+        $outer = Join-Path $dl 'ClaudeSwitch-main'; $inner = Join-Path $outer 'ClaudeSwitch-main'
+        New-Item -ItemType Directory -Force -Path $inner | Out-Null
+        [IO.File]::WriteAllText((Join-Path $dl 'ClaudeSwitch-main.zip'), 'zip')
+        [IO.File]::WriteAllText((Join-Path $dl 'vacances.jpg'), 'photo')
+        $src = $inner
+        $dest = Join-Path $tmp 'Apps\ClaudeSwitch'
+        Check 'dossier d''installation accessible' ((Test-InstallTarget $dest) -eq '' -and (Test-Path $dest))
+        Check 'dossier refuse : donnees de l''app, relatif, dans le telechargement' ((Test-InstallTarget (Join-Path $dataDir 'x')) -eq 'inst.err.data' -and (Test-InstallTarget 'Apps\x') -eq 'inst.err.write' -and (Test-InstallTarget (Join-Path $inner 'ClaudeSwitch')) -eq 'inst.err.src')
+        $left = @(Get-DownloadLeftovers $inner $dest)
+        Check 'menage : dossier dezippe (et son double) + zip, rien d''autre' ($left.Count -eq 2 -and $left[0] -eq $outer -and $left[1] -eq (Join-Path $dl 'ClaudeSwitch-main.zip')) ($left -join ' | ')
+        Check 'menage : jamais Telechargements lui-meme' (@(Get-DownloadLeftovers $dl $dest).Count -eq 0)
+        Check 'menage : rien si on installe dans le dossier telecharge' (@(Get-DownloadLeftovers $inner $inner).Count -eq 0)
+        New-Item -ItemType Directory -Force -Path (Join-Path $inner '.git') | Out-Null
+        Check 'menage : jamais un dossier de developpement' (@(Get-DownloadLeftovers $inner $dest).Count -eq 0)
+        foreach ($f in 'ClaudeSwitch.ps1', 'Install.ps1', 'update.sig', 'mes-notes.txt') { [IO.File]::WriteAllText((Join-Path $dest $f), 'x') }
+        $files = @(Get-AppFiles $dest | ForEach-Object { Split-Path $_ -Leaf })
+        Check 'desinstallation : seulement les fichiers de l''app' ($files.Count -eq 3 -and $files -notcontains 'mes-notes.txt') ($files -join ', ')
+        Remove-Item (Join-Path $inner '.git') -Force
+        $vide = Join-Path $tmp 'Apps2\ClaudeSwitch'; New-Item -ItemType Directory -Force -Path $vide | Out-Null
+        [IO.File]::WriteAllText((Join-Path $vide 'ClaudeSwitch.ps1'), 'x')
+        Start-LaterCleanup (@(Get-AppFiles $dest) + @(Get-AppFiles $vide) + @(Join-Path $dl 'ClaudeSwitch-main.zip')) @($outer) @($dest, $vide)
+        for ($i = 0; $i -lt 40 -and ((Test-Path $outer) -or (Test-Path $vide)); $i++) { Start-Sleep -Milliseconds 250 }
+        Check 'menage fait apres la fin : dossier telecharge et zip retires, Telechargements garde' (-not (Test-Path $outer) -and -not (Test-Path (Join-Path $dl 'ClaudeSwitch-main.zip')) -and (Test-Path (Join-Path $dl 'vacances.jpg')))
+        Check 'desinstallation : fichiers a soi gardes, dossier vide retire' ((Test-Path (Join-Path $dest 'mes-notes.txt')) -and -not (Test-Path (Join-Path $dest 'Install.ps1')) -and -not (Test-Path $vide))
+    }
+    $instSrc = Get-Content (Join-Path $PSScriptRoot '..\Install.ps1') -Raw -Encoding UTF8
+    Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude' ($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
+
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
     Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))

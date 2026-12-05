@@ -1,23 +1,23 @@
 {
-    "version": "1.37.1",
+    "version": "1.38.0",
     "importance": "normal",
-    "notes": "• Réglages « À deux » plus simples : seulement les coucous, rien sur ce que fait Claude",
+    "notes": "• Installation : tu choisis le dossier où installer Claude Switch, et le dossier téléchargé (avec son zip) est supprimé ensuite\n• Désinstallation : une case « Tout supprimer » retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal\n• Claude Switch apparaît dans Paramètres › Applications de Windows, d'où on peut le désinstaller",
     "sha256": {
-        "ClaudeSwitch.ps1": "E7AFACF6A0992CAC34B9FEF5C22E1639D9D34D46608D1A5066D3DB42890E5CB5",
+        "ClaudeSwitch.ps1": "A279B8195F7C9CB831AD621F33FE69BCE629D9AC7F1A8588491F4F52DFDC86A3",
         "ClaudeSwitch.Updates.ps1": "4B37D185F72DE9F0CCF88610652211F45A1B57C3D01BBF176C65F9A301EB0765",
         "ClaudeSwitch.Sessions.ps1": "EC89356A8C732CFE255898BB7FB3885D343AACF389480E5559E2FA5E983EFC36",
         "ClaudeSwitch.Compagnon.ps1": "422C94B8BB7F153FD634D690B8D597F4B0D43450EC4AF5788E0BAB399F84C64B",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
         "ClaudeSwitch.Icone.ps1": "C3955EFEB4C11CCFAD430D37E2C051101D9845AF3535AB11A79F4368FF0364DC",
         "ClaudeSwitch.xaml": "1C3C7C349DB7480546A7A8B72C03F6468D3638B2F1C60799C66D467EA2F126A6",
-        "ClaudeSwitch.lang.json": "C5D616177F54FF32C380037E6B7E327679D0113D90D85BD2F759851A9444B1C1",
+        "ClaudeSwitch.lang.json": "1DC3C25FB36B75455049FCFE1C3E4FCDB69C7667DC8DB485134727C2FB6BD24B",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
-        "Install.ps1": "B0E5B5AB50A48177A1C908BE022C271D49585FD32AAA68A4D623716B326784DE",
+        "Install.ps1": "D5131FADA08D8D25548A89F65BBD8275D0B52531E09431E4C59C698C79829DED",
         "Rollback.ps1": "B6D7BAA6AA6DD3BE38115A016E4AD52CE0E433A17954964B20E21BB1B4E4F470",
         "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
         "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
-        "LISEZMOI.txt": "C657183F77E75FB225BA32C268A79904CCDBDA4DCF287A05BA2104E5933B11E3"
+        "LISEZMOI.txt": "704CEE57F292FC2D92E8F6C5011D333022EA734F5051FB317D3E8074AC179203"
     },
     "files": [
         "ClaudeSwitch.ps1",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Réglages « À deux » plus simples : seulement les coucous, rien sur ce que fait Claude",
-        "en": "• Simpler \"For two\" settings: just hellos, nothing about what Claude does",
-        "es": "• Ajustes «Para dos» más sencillos: solo saludos, nada sobre lo que hace Claude",
-        "de": "• Einfachere Einstellungen „Zu zweit“: nur Grüße, nichts darüber, was Claude macht",
-        "pt": "• Definições «A dois» mais simples: só olás, nada sobre o que o Claude faz",
-        "pt-BR": "• Configurações \"A dois\" mais simples: só ois, nada sobre o que o Claude faz",
-        "it": "• Impostazioni «In due» più semplici: solo saluti, niente su cosa fa Claude",
-        "nl": "• Eenvoudigere instellingen \"Met z'n tweeën\": alleen groetjes, niets over wat Claude doet"
+        "fr": "• Installation : tu choisis le dossier où installer Claude Switch, et le dossier téléchargé (avec son zip) est supprimé ensuite\n• Désinstallation : une case « Tout supprimer » retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal\n• Claude Switch apparaît dans Paramètres › Applications de Windows, d'où on peut le désinstaller",
+        "en": "• Install: choose the folder to install Claude Switch in, and the downloaded folder (with its zip) is deleted afterwards\n• Uninstall: a \"Delete everything\" box also removes saved accounts, backups, settings and the log\n• Claude Switch shows up in Windows Settings › Apps, where it can be uninstalled",
+        "es": "• Instalación: eliges la carpeta donde instalar Claude Switch, y después se borra la carpeta descargada (con su zip)\n• Desinstalación: una casilla «Borrar todo» quita también las cuentas guardadas, las copias de seguridad, los ajustes y el registro\n• Claude Switch aparece en Configuración › Aplicaciones de Windows, desde donde se puede desinstalar",
+        "de": "• Installation: Du wählst den Ordner für Claude Switch, und der heruntergeladene Ordner (samt Zip) wird danach gelöscht\n• Deinstallation: Ein Kästchen „Alles löschen“ entfernt auch gespeicherte Konten, Sicherungen, Einstellungen und das Protokoll\n• Claude Switch erscheint unter Windows-Einstellungen › Apps und lässt sich dort deinstallieren",
+        "pt": "• Instalação: escolhes a pasta onde instalar o Claude Switch, e a pasta transferida (com o zip) é apagada a seguir\n• Desinstalação: uma caixa «Apagar tudo» remove também as contas guardadas, as cópias de segurança, as definições e o registo\n• O Claude Switch aparece em Definições › Aplicações do Windows, onde pode ser desinstalado",
+        "pt-BR": "• Instalação: você escolhe a pasta onde instalar o Claude Switch, e a pasta baixada (com o zip) é excluída em seguida\n• Desinstalação: uma caixa \"Excluir tudo\" remove também as contas salvas, os backups, as configurações e o log\n• O Claude Switch aparece em Configurações › Aplicativos do Windows, de onde pode ser desinstalado",
+        "it": "• Installazione: scegli la cartella in cui installare Claude Switch, e la cartella scaricata (con lo zip) viene poi eliminata\n• Disinstallazione: una casella «Elimina tutto» rimuove anche gli account salvati, i backup, le impostazioni e il registro\n• Claude Switch compare in Impostazioni › App di Windows, da cui si può disinstallare",
+        "nl": "• Installatie: je kiest de map waarin Claude Switch komt, en de gedownloade map (met de zip) wordt daarna verwijderd\n• Verwijderen: een vakje \"Alles verwijderen\" wist ook opgeslagen accounts, back-ups, instellingen en het logboek\n• Claude Switch staat in Windows-instellingen › Apps, waar je het kunt verwijderen"
     },
     "history": [
+        {
+            "version": "1.38.0",
+            "date": "2026-12-05",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Installation : tu choisis le dossier où installer Claude Switch, et le dossier téléchargé (avec son zip) est supprimé ensuite\n[new] Désinstallation : une case « Tout supprimer » retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal\n[new] Claude Switch apparaît dans Paramètres › Applications de Windows, d'où on peut le désinstaller",
+                "en": "[new] Install: choose the folder to install Claude Switch in, and the downloaded folder (with its zip) is deleted afterwards\n[new] Uninstall: a \"Delete everything\" box also removes saved accounts, backups, settings and the log\n[new] Claude Switch shows up in Windows Settings › Apps, where it can be uninstalled",
+                "es": "[new] Instalación: eliges la carpeta donde instalar Claude Switch, y después se borra la carpeta descargada (con su zip)\n[new] Desinstalación: una casilla «Borrar todo» quita también las cuentas guardadas, las copias de seguridad, los ajustes y el registro\n[new] Claude Switch aparece en Configuración › Aplicaciones de Windows, desde donde se puede desinstalar",
+                "de": "[new] Installation: Du wählst den Ordner für Claude Switch, und der heruntergeladene Ordner (samt Zip) wird danach gelöscht\n[new] Deinstallation: Ein Kästchen „Alles löschen“ entfernt auch gespeicherte Konten, Sicherungen, Einstellungen und das Protokoll\n[new] Claude Switch erscheint unter Windows-Einstellungen › Apps und lässt sich dort deinstallieren",
+                "pt": "[new] Instalação: escolhes a pasta onde instalar o Claude Switch, e a pasta transferida (com o zip) é apagada a seguir\n[new] Desinstalação: uma caixa «Apagar tudo» remove também as contas guardadas, as cópias de segurança, as definições e o registo\n[new] O Claude Switch aparece em Definições › Aplicações do Windows, onde pode ser desinstalado",
+                "pt-BR": "[new] Instalação: você escolhe a pasta onde instalar o Claude Switch, e a pasta baixada (com o zip) é excluída em seguida\n[new] Desinstalação: uma caixa \"Excluir tudo\" remove também as contas salvas, os backups, as configurações e o log\n[new] O Claude Switch aparece em Configurações › Aplicativos do Windows, de onde pode ser desinstalado",
+                "it": "[new] Installazione: scegli la cartella in cui installare Claude Switch, e la cartella scaricata (con lo zip) viene poi eliminata\n[new] Disinstallazione: una casella «Elimina tutto» rimuove anche gli account salvati, i backup, le impostazioni e il registro\n[new] Claude Switch compare in Impostazioni › App di Windows, da cui si può disinstallare",
+                "nl": "[new] Installatie: je kiest de map waarin Claude Switch komt, en de gedownloade map (met de zip) wordt daarna verwijderd\n[new] Verwijderen: een vakje \"Alles verwijderen\" wist ook opgeslagen accounts, back-ups, instellingen en het logboek\n[new] Claude Switch staat in Windows-instellingen › Apps, waar je het kunt verwijderen"
+            }
+        },
         {
             "version": "1.37.1",
             "date": "2026-12-05",

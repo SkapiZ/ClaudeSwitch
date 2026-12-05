@@ -4,7 +4,8 @@ Plusieurs comptes Claude sur le même PC, sans jamais se déconnecter.
 INSTALLATION
 1. Dézippe le dossier.
 2. Double-clique sur « Installer.cmd ».
-   -> l'app s'installe dans %LOCALAPPDATA%\Programs\ClaudeSwitch (tu peux supprimer le zip ensuite)
+   -> choisis le dossier d'installation (par défaut %LOCALAPPDATA%\Programs\ClaudeSwitch) ;
+      le dossier téléchargé et le zip sont supprimés ensuite (case à décocher pour les garder)
    -> un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer.
 
 RACCOURCI CLAVIER (facultatif)
@@ -55,4 +56,5 @@ CONFIDENTIALITÉ
 - En cas de souci, les sessions vont dans %LOCALAPPDATA%\ClaudeSwitch\backups
   (gardées 30 jours, puis supprimées automatiquement).
 - Tes réglages ont une copie de secours (state.json.bak), reprise toute seule si besoin.
-- « Désinstaller.cmd » retire les raccourcis (tes sessions restent sur le disque).
+- Pour désinstaller : Paramètres Windows > Applications > Claude Switch, ou « Désinstaller.cmd ».
+  Coche « Tout supprimer » pour retirer aussi les comptes enregistrés, les sauvegardes et les réglages.

@@ -37,7 +37,13 @@ function Get-AppPart([string]$name) {
     if (-not (Test-Path -LiteralPath $f)) { throw "Fichier de l'app manquant : $name" }
     return $f
 }
+# Dossier d'installation : celui choisi a l'installation (retenu dans les applis de Windows), sinon celui par defaut
+$AppRegKey  = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClaudeSwitch'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\ClaudeSwitch'
+try {
+    $v = [string][Microsoft.Win32.Registry]::GetValue($AppRegKey, 'InstallLocation', $null)
+    if ($v -and (Test-Path -LiteralPath (Join-Path $v 'ClaudeSwitch.ps1'))) { $InstallDir = $v.TrimEnd('\') }
+} catch {}
 $Root       = $(if ($env:CLAUDESWITCH_ROOT) { $env:CLAUDESWITCH_ROOT } else { Join-Path $env:LOCALAPPDATA 'ClaudeSwitch' })
 $StateFile  = Join-Path $Root 'state.json'
 $DeskStash  = Join-Path $Root 'desktop'
@@ -1188,20 +1194,15 @@ if ($Tray) {
 # ---------------------------------------------------------------------
 #  Interface
 # ---------------------------------------------------------------------
-# L'app vit dans %LOCALAPPDATA%\Programs\ClaudeSwitch. Lancee depuis ailleurs (Telechargements,
-# dossier dezippe...), elle s'y copie, refait ses raccourcis et se relance depuis la-bas.
-# Un dossier de developpement (.git) n'est jamais deplace.
-if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git'))) {
+# L'app vit dans son dossier d'installation. Lancee depuis ailleurs (Telechargements, dossier dezippe...),
+# elle ouvre l'installation (choix du dossier, menage du dossier telecharge), qui la relance depuis la-bas.
+# Un dossier de developpement (.git) n'est jamais concerne.
+if ($AppDir -ne $InstallDir -and -not (Test-Path (Join-Path $AppDir '.git')) -and -not $env:CLAUDESWITCH_ROOT) {
     try {
-        $files = @((Get-Content (Join-Path $AppDir 'update.json') -Raw -Encoding UTF8 | ConvertFrom-Json).files)
-        New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-        foreach ($f in $files) { Copy-Item (Join-Path $AppDir $f) (Join-Path $InstallDir $f) -Force }
-        Get-ChildItem $InstallDir -File | Unblock-File -ErrorAction SilentlyContinue
-        Stop-Tray
-        Write-Log "App installee dans $InstallDir (depuis $AppDir)"
-        Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $InstallDir 'Install.ps1')`""
+        Write-Log "Lancee depuis $AppDir (installee dans $InstallDir) : installation proposee"
+        Start-Process -FilePath $PsExe -WindowStyle Hidden -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$(Join-Path $AppDir 'Install.ps1')`""
         exit
-    } catch { Write-Log "Installation dans $InstallDir impossible, l'app reste ici : $_" }
+    } catch { Write-Log "Installation impossible depuis $AppDir, l'app reste ici : $_" }
 }
 
 # Une seule fenetre a la fois : si elle est deja ouverte, on la ramene devant et on s'arrete.
@@ -1440,6 +1441,13 @@ try {
     $script:LocalNotes = Get-Notes $localManifest
 } catch {}
 $ui.BtnVersion.Content = "v$AppVersion"
+# Version affichee dans Parametres > Applications, a jour apres une mise a jour
+if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
+    try {
+        $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\ClaudeSwitch', $true)
+        if ($k) { if ([string]$k.GetValue('DisplayVersion') -ne $AppVersion) { $k.SetValue('DisplayVersion', $AppVersion) }; $k.Dispose() }
+    } catch {}
+}
 $script:Remote = $null
 $script:Http = $null
 try {

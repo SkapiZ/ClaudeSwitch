@@ -14,7 +14,7 @@ Un clic sur un compte : l'app Claude (et Claude Code) passent dessus.</p>
 3. Dans le dossier extrait, double-clique sur **Installer.cmd**.
    Si Windows affiche un avertissement, clique sur **Exécuter** (ou **Informations complémentaires → Exécuter quand même**).
 
-L'app s'installe dans `%LOCALAPPDATA%\Programs\ClaudeSwitch` : tu peux ensuite supprimer le zip et le dossier extrait.
+Une petite fenêtre te laisse choisir le dossier d'installation (par défaut `%LOCALAPPDATA%\Programs\ClaudeSwitch`) et supprime ensuite le dossier extrait et le zip.
 Un raccourci « Claude Switch » apparaît sur le Bureau et dans le menu Démarrer, et une icône près de l'horloge.
 
 ## Utilisation
@@ -51,7 +51,7 @@ Langues (avec leur drapeau) : français, anglais, espagnol, allemand, portugais 
 - Fonctionne avec l'app Claude pour Windows (Microsoft Store ou installeur classique). Windows 10/11, rien d'autre à installer.
 - Chaque compte garde sa connexion et ses conversations locales. Les réglages de Claude Code (settings.json, CLAUDE.md, commandes, agents, skills) sont communs à tous les comptes.
 - En cas de souci, les sessions mises de côté sont dans `%LOCALAPPDATA%\ClaudeSwitch\backups` (gardées 30 jours).
-- **Désinstaller.cmd** retire les raccourcis et l'icône.
+- Pour désinstaller : **Paramètres Windows › Applications › Claude Switch**, ou **Désinstaller.cmd**. La case **Tout supprimer** retire aussi les comptes enregistrés, les sauvegardes et les réglages.
 
 ### Publier une version (auteur)
 
@@ -67,7 +67,7 @@ Les clés sont dans `%USERPROFILE%\.claudeswitch-cles` (création : `-NewKeys`).
 
 Several Claude accounts on the same Windows PC, without ever signing out. Click an account: the Claude app (and Claude Code) switch to it.
 
-**Install:** [download the zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip), extract it, double-click **Installer.cmd**. A first-run guide lets you pick your language (English, French, Spanish, German, Portuguese from Portugal and Brazil, Italian, Dutch; a missing language can be added with a `.json` pack in `%LOCALAPPDATA%\ClaudeSwitch\langs`) and explains everything.
+**Install:** [download the zip](https://github.com/SkapiZ/ClaudeSwitch/archive/refs/heads/main.zip), extract it, double-click **Installer.cmd** and pick the install folder (the downloaded folder and zip are deleted afterwards). Uninstall from Windows Settings › Apps, with an optional **Delete everything**. A first-run guide lets you pick your language (English, French, Spanish, German, Portuguese from Portugal and Brazil, Italian, Dutch; a missing language can be added with a `.json` pack in `%LOCALAPPDATA%\ClaudeSwitch\langs`) and explains everything.
 
 **Privacy:** everything stays on your PC (`%LOCALAPPDATA%\ClaudeSwitch`). No telemetry, no server, no account. The only network call checks GitHub for a new version, and you can turn it off. Updates install only when you click **Update**. Claude Code history is per account by default; sharing it across accounts is optional. Avoid it if you mix personal and work accounts. Removed accounts go to a backup folder that is cleared after 30 days.
 

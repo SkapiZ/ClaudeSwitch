@@ -91,12 +91,13 @@ $sig = [Convert]::ToBase64String($rsa.SignData($bytes, 'SHA256'))
 $rsa.Dispose()
 
 # --- Verification avec les cles publiques de l'app, comme le fera l'app ---
-$code = [IO.File]::ReadAllText((Join-Path $repo 'ClaudeSwitch.ps1'))
+# Les cles sont dans un des fichiers de l'app ($UpdateKeys, dans ClaudeSwitch.Updates.ps1 aujourd'hui)
+$code = (Get-ChildItem $repo -Filter 'ClaudeSwitch*.ps1' | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
 $keys = @([regex]::Matches($code, '<RSAKeyValue>.*?</RSAKeyValue>') | ForEach-Object Value)
 $ok = $false
 foreach ($k in $keys) {
     $v = New-Object Security.Cryptography.RSACryptoServiceProvider
     try { $v.FromXmlString($k); if ($v.VerifyData($bytes, 'SHA256', [Convert]::FromBase64String($sig))) { $ok = $true } } finally { $v.Dispose() }
 }
-if (-not $ok) { throw "Signature faite, mais aucune cle publique de ClaudeSwitch.ps1 ne la reconnait : l'app la refuserait." }
+if (-not $ok) { throw "Signature faite, mais aucune cle publique de l'app ne la reconnait : l'app la refuserait." }
 Write-Host "v$($m.version) signee ($(@($lines).Count) fichiers) avec la cle $(if ($Secours) { 'de secours' } else { 'principale' })."
