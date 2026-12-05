@@ -509,6 +509,17 @@ $script:TrayReady = $true
 $timer.Start()
 $ni.Visible = $true
 Write-Log "Icone pres de l'horloge lancee"
-[Windows.Forms.Application]::Run()
+# Filet de securite : une erreur dans le compagnon, le menu ou une notification ne ferme plus l'icone.
+# Elle est notee au journal (avec sa ligne) et l'icone continue ; trop d'erreurs d'affilee : elle s'arrete.
+Register-CrashNet 'icone'
+$crashes = @()
+while ($true) {
+    try { [Windows.Forms.Application]::Run(); break }
+    catch {
+        Write-Log "ERREUR rattrapee (icone) : $(Format-CrashInfo $_.Exception)"
+        $now = Get-Date; $crashes = @(@($crashes) + $now | Where-Object { ($now - $_).TotalSeconds -lt 60 })
+        if ($crashes.Count -ge 5) { Write-Log "Icone arretee : 5 erreurs en une minute"; break }
+    }
+}
 $script:TrayMutex.ReleaseMutex()
 exit

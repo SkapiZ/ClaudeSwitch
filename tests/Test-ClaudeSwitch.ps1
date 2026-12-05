@@ -467,6 +467,24 @@ try {
     $cmp = $script:Comp
     Update-Companion
     Check 'compagnon : couleur du compte actif, pastille et humeur "reflechit" quand une session travaille' ($cmp.BaseColor -eq '#FF8CC8' -and $cmp.Shell.Stroke.Color -eq (Get-MixColor '#FF8CC8' '#1A1622' 0.5) -and $cmp.Dot.Visibility -eq 'Visible' -and $cmp.Mood -eq 'busy' -and $cmp.Spinner.Visibility -eq 'Visible')
+    # Glisser-deposer : aimant, bord vise, lacher (plantait l'icone de la 1.34 a la 1.40)
+    $keepPos = @($cmp.Window.Left, $cmp.Window.Top, $cmp.Dock, $cmp.DX, $cmp.DY)
+    $script:CompNoAnim = $false
+    $dragErr = Throws {
+        $wa = Get-CompScreen
+        Show-CompMagnet
+        $cmp.Window.Left = $wa.R - $cmp.BX - 20; $cmp.Window.Top = ($wa.T + $wa.B) / 2 - $cmp.BY
+        Update-CompMagnet
+        $cmp.Window.Left = $wa.L + 30 - $cmp.BX; $cmp.Window.Top = $wa.T + 30 - $cmp.BY
+        Update-CompMagnet
+        $script:dragPos = Set-CompSnap
+        Hide-CompMagnet -Snapped
+    }
+    $script:CompNoAnim = $true
+    if ($cmp.Mag) { $cmp.Mag.HideTimer.Stop(); $cmp.Mag.Window.Hide() }
+    $dragDock = $cmp.Dock
+    Set-CompDock $keepPos[2] $keepPos[3] $keepPos[4]; Set-CompSide 'right'; $cmp.Window.Left = $keepPos[0]; $cmp.Window.Top = $keepPos[1]
+    Check 'compagnon : glisser-deposer (aimant, coin, lacher) sans erreur' ($dragErr -eq '' -and $script:dragPos -match '^\d+,\d+$' -and $dragDock -eq 'top-left') "$dragErr / $dragDock"
     $lay = Get-CompFanLayout 6 -1e9 1e9
     $ys = @($lay.Points | ForEach-Object { [int]$_.Y }); $xs = @($lay.Points | ForEach-Object { $_.X })
     # Halo (tete 32 + halo 7 + flou 14) entierement dans la fenetre, quel que soit le bord et la taille

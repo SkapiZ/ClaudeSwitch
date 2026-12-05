@@ -91,6 +91,25 @@ $CleanupScript = {
 function Write-Log([string]$m) {
     try { Add-Content -Path $LogFile -Value ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {}
 }
+# Erreur imprevue (dans un clic, une animation...) : message et ligne du script ou elle est nee
+function Format-CrashInfo($ex) {
+    $where = ''
+    for ($e = $ex; $e; $e = $e.InnerException) {
+        if ($e -is [Management.Automation.IContainsErrorRecord] -and $e.ErrorRecord.InvocationInfo -and $e.ErrorRecord.InvocationInfo.ScriptName) {
+            $ii = $e.ErrorRecord.InvocationInfo; $where = " ($(Split-Path $ii.ScriptName -Leaf):$($ii.ScriptLineNumber))"
+        }
+        $ex = $e
+    }
+    return ($ex.Message -replace '\s+', ' ').Trim() + $where
+}
+# Filet de securite : une erreur imprevue est notee au journal au lieu de fermer l'app
+function Register-CrashNet([string]$who) {
+    $script:CrashWho = $who
+    [Windows.Threading.Dispatcher]::CurrentDispatcher.Add_UnhandledException({ param($s, $e)
+        $e.Handled = $true
+        Write-Log "ERREUR rattrapee ($script:CrashWho) : $(Format-CrashInfo $e.Exception)"
+    })
+}
 
 function New-State {
     [pscustomobject]@{
@@ -3954,6 +3973,7 @@ if ($script:WindowShowEv) {
     })
     $showTimer.Start()
 }
+Register-CrashNet 'fenetre'
 $Window.ShowDialog() | Out-Null
 if ($script:WindowMutex) { try { $script:WindowMutex.ReleaseMutex() } catch {} }
 # Theme change : la fenetre revient aussitot, avec ses nouvelles couleurs

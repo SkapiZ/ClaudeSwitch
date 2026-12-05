@@ -525,15 +525,13 @@ function Show-CompMagnet {
         $be2 = New-Object Windows.Media.Effects.BlurEffect; $be2.Radius = 7; $bar2.Effect = $be2
         $core2 = New-Object Windows.Shapes.Rectangle; $core2.RadiusX = 2; $core2.RadiusY = 2; $core2.Opacity = 0
         foreach ($el in $bar, $core, $bar2, $core2, $ring, $ghost) { [void]$cv.Children.Add($el) }
-        foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) {
-            $a = New-Object Windows.Media.Animation.DoubleAnimation(1, 1.55, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $a.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-            [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, 30)
-            $rs.Tag = $a
-        }
+        # Anneau qui grandit (le meme pour X et Y). Garde dans $c.Mag : un ScaleTransform n'a pas de Tag
+        $grow = New-Object Windows.Media.Animation.DoubleAnimation(1, 1.55, [Windows.Duration]::new([TimeSpan]::FromMilliseconds(900))); $grow.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
+        [Windows.Media.Animation.Timeline]::SetDesiredFrameRate($grow, 30)
         $w.Add_SourceInitialized({ param($s, $e)
             try { $h = (New-Object Windows.Interop.WindowInteropHelper($s)).Handle; [void][CsComp.Win]::SetWindowLong($h, -20, ([CsComp.Win]::GetWindowLong($h, -20) -bor 0x080000A0)) } catch {}
         })
-        $c.Mag = @{ Window = $w; Bar = $bar; Core = $core; Bar2 = $bar2; Core2 = $core2; Ghost = $ghost; Ring = $ring; Key = ''; HideTimer = (New-CompTimer 480 { $m = $script:Comp.Mag; $m.HideTimer.Stop(); $m.Window.Hide(); Stop-CompMagRing $m }) }
+        $c.Mag = @{ Window = $w; Bar = $bar; Core = $core; Bar2 = $bar2; Core2 = $core2; Ghost = $ghost; Ring = $ring; RingGrow = $grow; Key = ''; HideTimer = (New-CompTimer 480 { $m = $script:Comp.Mag; $m.HideTimer.Stop(); $m.Window.Hide(); Stop-CompMagRing $m }) }
         $c.Timers += $c.Mag.HideTimer
     }
     $m = $c.Mag; $m.HideTimer.Stop(); $m.Key = ''
@@ -594,7 +592,7 @@ function Update-CompMagnet {
         foreach ($i in 0..($segs.Count - 1)) { Start-CompAnim $pairs[$i][1] ([Windows.UIElement]::OpacityProperty) 1 160 }
         Start-CompAnim $m.Ghost ([Windows.UIElement]::OpacityProperty) 0.9 160
         $m.Ring.BeginAnimation([Windows.UIElement]::OpacityProperty, $m.RingAnim)
-        foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { $m.Ring.RenderTransform.BeginAnimation($p, $m.Ring.RenderTransform.Tag) }
+        foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { $m.Ring.RenderTransform.BeginAnimation($p, $m.RingGrow) }
         foreach ($p in [Windows.Media.ScaleTransform]::ScaleXProperty, [Windows.Media.ScaleTransform]::ScaleYProperty) { Start-CompAnim $m.Ghost.RenderTransform $p 1 260 0.6 -ease (New-CompEase 'back' 'EaseOut') }
     }
 }
