@@ -2986,14 +2986,51 @@ $ui.BusyClose.Add_Click({ $ui.Overlay.Visibility = 'Collapsed' })
 $ui.Overlay.Add_MouseLeftButtonUp({ if ($ui.BusyIcon.Visibility -eq 'Visible' -and $ui.BusySpinner.Visibility -ne 'Visible') { $ui.Overlay.Visibility = 'Collapsed' } })
 $ui.BtnLog.Add_Click({ if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
 $ui.BtnFolder.Add_Click({ Start-Process explorer.exe $Root })
-# Signaler un souci : rapport copie, pret a coller dans un message (sans connexions ni e-mails)
-$ui.BtnReport.Add_Click({
-    try {
-        if (-not $script:HealthLines) { Show-Health }
-        [Windows.Clipboard]::SetText((Get-ProblemReport @($script:HealthLines)))
-        Show-Toast (T 'report.copied') 4
-    } catch { Write-Log "Rapport : $_"; Show-Toast (T 'report.fail') 3 }
-})
+# Signaler un souci : on decrit le probleme, on voit le rapport joint, et un e-mail tout pret s'ouvre
+# vers l'adresse choisie (gardee dans les reglages, jamais dans le code). Le rapport est aussi copie et
+# garde en fichier.
+function New-ReportDialog([string]$report) {
+    $d = New-TerminalNameDialog $null '' (T 'report.title') (T 'report.desc.hint') (T 'report.send')
+    $w = $d.Window; $w.Width = 480
+    $desc = $d.Box; $desc.AcceptsReturn = $true; $desc.TextWrapping = 'Wrap'; $desc.Height = 96; $desc.VerticalScrollBarVisibility = 'Auto'; $desc.VerticalContentAlignment = 'Top'
+    $sp = $desc.Parent; $i = $sp.Children.IndexOf($desc) + 1
+    $mkLabel = { param($t) $l = New-Object Windows.Controls.TextBlock; $l.Text = $t; $l.Foreground = Brush '#9C93AE'; $l.FontSize = 11; $l.Margin = '0,12,0,4'; $l.TextWrapping = 'Wrap'; $l }
+    $sp.Children.Insert($i++, (& $mkLabel (T 'report.to')))
+    $to = New-Object Windows.Controls.TextBox; $to.Text = [string](Get-Setting 'reportTo' ''); $to.FontSize = 12.5; $to.Padding = '8,5'
+    $to.Background = Brush '#2C2539'; $to.Foreground = Brush '#F2EEF8'; $to.CaretBrush = Brush '#F2EEF8'; $to.BorderBrush = Brush '#4A4060'
+    $sp.Children.Insert($i++, $to)
+    $ex = New-Object Windows.Controls.Expander; $ex.Header = T 'report.show'; $ex.Foreground = Brush '#9C93AE'; $ex.Margin = '0,10,0,0'; $ex.FontSize = 11.5
+    $rb = New-Object Windows.Controls.TextBox; $rb.Text = $report; $rb.IsReadOnly = $true; $rb.FontFamily = 'Consolas'; $rb.FontSize = 10.5; $rb.Height = 170; $rb.Margin = '0,6,0,0'
+    $rb.VerticalScrollBarVisibility = 'Auto'; $rb.HorizontalScrollBarVisibility = 'Auto'; $rb.Background = Brush '#1A1622'; $rb.Foreground = Brush '#CFC6E0'; $rb.BorderBrush = Brush '#3F3754'
+    $ex.Content = $rb
+    $sp.Children.Insert($i++, $ex)
+    $sp.Children.Insert($i++, (& $mkLabel (T 'report.private')))
+    # Envoyer seulement avec une adresse valable
+    $ok = @($sp.Children[$sp.Children.Count - 1].Children)[1]
+    $to.Tag = $ok; $ok.IsEnabled = Test-ReportAddress $to.Text.Trim()
+    $to.Add_TextChanged({ param($s) $s.Tag.IsEnabled = Test-ReportAddress $s.Text.Trim() })
+    $w.Tag = $(if ($to.Text) { $desc } else { $to })
+    return [pscustomobject]@{ Window = $w; Desc = $desc; To = $to; Expander = $ex }
+}
+function Show-ReportDialog {
+    if (-not $script:HealthLines) { Show-Health }
+    $report = Get-ProblemReport @($script:HealthLines)
+    $d = New-ReportDialog $report; $desc = $d.Desc; $to = $d.To
+    if (-not $d.Window.ShowDialog()) { return }
+    $addr = $to.Text.Trim(); $text = $desc.Text.Trim()
+    [void](Get-Setting 'reportTo' ''); $script:State.settings.reportTo = $addr; Save-State
+    $full = $(if ($text) { $text + "`r`n`r`n---`r`n" } else { '' }) + $report
+    try { $file = Save-ProblemReport $full } catch { $file = $null; Write-Log "Rapport : $_" }
+    try { [Windows.Clipboard]::SetText($full) } catch {}
+    $m = Get-ReportMailUri $addr $text $report
+    try { Start-Process $m.Uri; Show-Toast $(if ($m.Full) { T 'report.opened' } else { T 'report.opened.paste' }) 6 }
+    catch {
+        Write-Log "Rapport : pas de messagerie ($_)"
+        Show-Toast (T 'report.nomail' $addr) 8
+        if ($file) { Start-Process explorer.exe "/select,`"$file`"" }
+    }
+}
+$ui.BtnReport.Add_Click({ try { Show-ReportDialog } catch { Write-Log "Rapport : $_"; Show-Toast (T 'report.fail') 3 } })
 $ui.BtnExport.Add_Click({
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.FileName = (T 'config.file') + ' ' + (Get-Date -Format 'yyyy-MM-dd') + '.zip'; $dlg.Filter = 'Claude Switch (*.zip)|*.zip'
@@ -3585,6 +3622,13 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $nb = New-Object Windows.Media.Imaging.RenderTargetBitmap(380, [int]$nc.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $nb.Render($nc)
                 $ne = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ne.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($nb))
                 $nf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-nom-terminal.png")); try { $ne.Save($nf) } finally { $nf.Close() }
+                # Signaler un souci (rapport deplie)
+                $rd = New-ReportDialog (Get-ProblemReport @('[ok] ' + (T 'health.noerrors'))); $rd.To.Text = 'moi@example.com'; $rd.Desc.Text = 'Le compagnon a disparu après la mise à jour.'; $rd.Expander.IsExpanded = $true
+                $rc = $rd.Window.Content; $rd.Window.Content = $null
+                $rc.Measure((New-Object Windows.Size(480, [double]::PositiveInfinity))); $rc.Arrange((New-Object Windows.Rect(0, 0, 480, $rc.DesiredSize.Height))); $rc.UpdateLayout()
+                $rbm = New-Object Windows.Media.Imaging.RenderTargetBitmap(480, [int]$rc.DesiredSize.Height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $rbm.Render($rc)
+                $re = New-Object Windows.Media.Imaging.PngBitmapEncoder; $re.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rbm))
+                $rf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-signaler.png")); try { $re.Save($rf) } finally { $rf.Close() }
                 # Menu du bouton terminal : nouvelle conversation / reprendre
                 $tm = New-TerminalMenu @($script:State.accounts)[0]; $its = @($tm.Items); $tm.Items.Clear()
                 $mb = $tm.Template.LoadContent(); $sp = $mb.Child; $sp.IsItemsHost = $false

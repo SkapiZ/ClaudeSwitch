@@ -199,6 +199,31 @@ function Get-ProblemReport([string[]]$health = @()) {
     if ($env:USERNAME) { $txt = [regex]::Replace($txt, '(?i)\b' + [regex]::Escape($env:USERNAME) + '\b', '<utilisateur>') }
     return $txt
 }
+# Adresse ou envoyer les rapports (reglage reportTo) : une adresse e-mail simple, rien d'autre
+function Test-ReportAddress([string]$a) { return ($a.Length -le 120 -and $a -match '^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$') }
+# Lien mailto: d'un rapport. Les liens trop longs ne passent pas partout (messagerie web, Outlook) :
+# au-dela de $max caracteres, le corps garde la description et le debut du rapport, et dit de coller
+# le rapport complet (deja copie).
+function Get-ReportMailUri([string]$to, [string]$desc, [string]$report, [int]$max = 1900) {
+    $subject = [Uri]::EscapeDataString("Claude Switch v$AppVersion : " + $(if ($desc) { Get-ShortText $desc 60 } else { T 'report.btn' }))
+    $head = $(if ($desc) { $desc.Trim() + "`r`n`r`n" } else { '' })
+    $mk = { param($body) "mailto:$($to)?subject=$subject&body=" + [Uri]::EscapeDataString($body) }
+    $uri = & $mk ($head + $report)
+    if ($uri.Length -le $max) { return [pscustomobject]@{ Uri = $uri; Full = $true } }
+    $note = "`r`n`r`n" + (T 'report.mail.paste') + "`r`n`r`n"
+    $lines = @($report -split "`r?`n"); $n = $lines.Count
+    do { $n = [int]($n * 0.7); $uri = & $mk ($head + $note + (($lines | Select-Object -First $n) -join "`r`n")) } while ($uri.Length -gt $max -and $n -gt 0)
+    if ($uri.Length -gt $max) { $uri = & $mk ((Get-ShortText $head 600) + $note) }
+    return [pscustomobject]@{ Uri = $uri; Full = $false }
+}
+# Rapport garde aussi en fichier (les 10 derniers), pour le joindre a la main si besoin
+function Save-ProblemReport([string]$text) {
+    $dir = Join-Path $Root 'rapports'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $f = Join-Path $dir ('rapport-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.txt')
+    [IO.File]::WriteAllText($f, $text, (New-Object Text.UTF8Encoding($false)))
+    Get-ChildItem $dir -Filter 'rapport-*.txt' | Sort-Object Name -Descending | Select-Object -Skip 10 | Remove-Item -Force -ErrorAction SilentlyContinue
+    return $f
+}
 function Read-SessionFile($f) {
     # Toujours relu (quelques petits fichiers) : la date d'un fichier ne change pas forcement entre
     # deux ecritures rapprochees
@@ -1254,7 +1279,7 @@ function Receive-BgRead([switch]$Wait) {
 
 # Ma configuration : un .zip avec les reglages, et pour chaque compte son nom, sa couleur et son image
 # (+ l'image de fond). Jamais les connexions. Restauration : comptes retrouves par leur e-mail.
-$ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'settingsMaster', 'styleTabSeen'
+$ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'settingsMaster', 'styleTabSeen', 'compHello', 'formatWarned'
 # Un fichier de configuration peut venir d'ailleurs : seuls ces reglages sont repris, et seulement
 # avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
 $ConfigAllowed = @{
@@ -1267,6 +1292,7 @@ $ConfigImageExt = '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'
 function Get-ConfigValue([string]$name, $v) {
     if ($ConfigAllowed.bool -contains $name) { if ($v -is [bool]) { return $v } else { return $null } }
     if ($ConfigAllowed.word -contains $name) { if ($v -is [string] -and $v -match '^[\w.#-]{0,40}$') { return $v } else { return $null } }
+    if ($name -eq 'reportTo') { if ($v -is [string] -and (Test-ReportAddress $v)) { return $v } else { return $null } }
     if ($ConfigAllowed.number -contains $name) { if (($v -is [int] -or $v -is [long] -or $v -is [double]) -and [double]$v -ge -1000 -and [double]$v -le 1000) { return $v } else { return $null } }
     if ($name -eq 'hotkey' -and $v -and ($v.mods -is [int] -or $v.mods -is [long]) -and ($v.vk -is [int] -or $v.vk -is [long]) -and [string]$v.label -match '^[\w +-]{1,30}$') {
         return [pscustomobject]@{ mods = [int]$v.mods; vk = [int]$v.vk; label = [string]$v.label }

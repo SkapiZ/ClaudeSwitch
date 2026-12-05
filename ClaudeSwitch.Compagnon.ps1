@@ -888,7 +888,7 @@ function New-Companion {
     $w.Add_MouseEnter({ $script:Comp.CloseTimer.Stop() })
     $w.Add_MouseLeave({ $cc = $script:Comp; if ($cc.FanOpen -or $cc.Menu.Visibility -eq 'Visible') { $cc.CloseTimer.Stop(); $cc.CloseTimer.Start() } })
     # Clignement, regard qui suit la souris, bulle qui disparait, humeur
-    $c.BlinkTimer = New-CompTimer 3000 { Invoke-CompBlink; if ((Get-Random -Maximum 3) -eq 0) { try { Invoke-CompGesture } catch {} }; $script:Comp.BlinkTimer.Interval = [TimeSpan]::FromMilliseconds((Get-Random -Minimum 2200 -Maximum 6500)) }
+    $c.BlinkTimer = New-CompTimer 3000 { Invoke-CompBlink; if ((Get-Random -Maximum 3) -eq 0) { try { Invoke-CompGesture } catch { Write-Log "Compagnon (geste) : $_" } }; $script:Comp.BlinkTimer.Interval = [TimeSpan]::FromMilliseconds((Get-Random -Minimum 2200 -Maximum 6500)) }
     $c.LookTimer = New-CompTimer 100 { if (-not $script:Comp.Hidden) { Update-CompLook } }
     $c.SayTimer = New-CompTimer 5000 { $script:Comp.SayTimer.Stop(); Hide-CompSay }
     $c.MoodTimer = New-CompTimer 1000 { Update-CompMood }
@@ -904,7 +904,8 @@ function New-Companion {
         } catch {}
     })
     # Fenetre fermee (compagnon masque, ou refait pour une autre allure) : ses minuteurs s'arretent
-    $c.Timers = @($c.BlinkTimer, $c.LookTimer, $c.MoodTimer, $c.SayTimer, $c.CloseTimer, $c.ClearTimer, $c.FxTimer, $c.CardTimer)
+    $c.YawnTimer = New-CompTimer 1500 { Stop-CompYawn }
+    $c.Timers = @($c.BlinkTimer, $c.LookTimer, $c.MoodTimer, $c.SayTimer, $c.CloseTimer, $c.ClearTimer, $c.FxTimer, $c.CardTimer, $c.YawnTimer)
     $c.Window.Add_Closed({ Stop-CompMove })
     return $c
 }
@@ -1013,7 +1014,7 @@ function Get-CompGaze([string]$mood, [double]$ms) {
         'waiting' { $c = $script:Comp; return @{ X = 2.6 * $c.DX; Y = 2.6 * $c.DY - 0.5 } }                     # guette vers l'ecran
         'sleep' { return @{ X = 0; Y = 1.5 } }
         'worried' { return @{ X = 0; Y = -1 } }
-        default { return @{ X = 0; Y = 0 } }
+        default { $c = $script:Comp; if ($c.Glance -and (Get-Date) -lt $c.Glance.Until) { return @{ X = $c.Glance.X; Y = $c.Glance.Y } }; return @{ X = 0; Y = 0 } }
     }
 }
 function Update-CompLook {
@@ -1029,28 +1030,88 @@ function Update-CompLook {
     if ($c.FanOpen -or $dist -lt 170) {
         $k = $(if ($dist -gt 1) { [Math]::Min(3.2, $dist / 50) / $dist } else { 0 })
         $tx = $dx * $k; $ty = $dy * $k
+        $lean = [Math]::Round($tx * 1.6, 1)
     } elseif ($c.Mood -eq 'busy') {
         # Il lit son ecran : une seule boucle douce (20 images/s) au lieu de relancer une animation
         # 10 fois par seconde (c'etait l'essentiel du processeur pris par le compagnon qui travaille)
         if ($c.LookLoop -ne 'busy' -or $c.LookDirty) {
-            $c.LookLoop = 'busy'; $c.LookDirty = $false; $c.LookTo = $null
+            $c.LookLoop = 'busy'; $c.LookDirty = $false; $c.LookTo = $null; Set-CompLean $c 0
             Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::XProperty) -0.8 2000 -3.6 -Loop -ease (New-CompEase 'sine' 'EaseInOut')
             Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::YProperty) 2.7 1000 1.7 -Loop -ease (New-CompEase 'sine' 'EaseInOut')
         }
         return
     } else {
         $g = Get-CompGaze $c.Mood ([Environment]::TickCount)
-        $tx = $g.X; $ty = $g.Y
+        $tx = $g.X; $ty = $g.Y; $lean = 0
     }
     $c.LookLoop = ''
+    Set-CompLean $c $lean
     if (-not $c.LookDirty -and $null -ne $c.LookTo -and [Math]::Abs($tx - $c.LookTo.X) + [Math]::Abs($ty - $c.LookTo.Y) -lt 0.15) { return }
     $c.LookTo = @{ X = $tx; Y = $ty }; $c.LookDirty = $false
     Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::XProperty) $tx 240 -ease (New-CompEase 'sine' 'EaseOut')
     Start-CompAnim $c.Look ([Windows.Media.TranslateTransform]::YProperty) $ty 240 -ease (New-CompEase 'sine' 'EaseOut')
 }
+function Set-CompLean($c, [double]$a) {
+    if ($c.Lean -eq $a) { return }
+    $c.Lean = $a; Start-CompAnim $c.Rot ([Windows.Media.RotateTransform]::AngleProperty) $a 350 -ease (New-CompEase 'sine' 'EaseOut')
+}
 function Wake-Comp {
     $c = $script:Comp; $c.LastEvent = Get-Date
-    if ($c.Sleeping) { $c.MoodUntil = [datetime]::MinValue; $c.Mood = ''; Update-CompMood }
+    if ($c.Sleeping) {
+        $c.MoodUntil = [datetime]::MinValue; $c.Mood = ''; Update-CompMood
+        # Reveil : il s'etire et baille
+        Invoke-CompIdleAct 'stretch'; Invoke-CompIdleAct 'yawn' 500
+    }
+}
+# Vie au repos : de temps en temps (toutes les 9 a 22 s, rien quand il est cache) il jette un coup d'oeil,
+# fredonne, baille (plus souvent tard le soir ou quand il s'ennuie), s'etire, ou fait le geste de son allure.
+# Que des animations courtes : rien ne tourne en continu.
+function Invoke-CompIdleAct([string]$act = '', [int]$delay = 0) {
+    $c = $script:Comp
+    if ($script:CompNoAnim -or $c.Hidden) { return }
+    if (-not $act) {
+        $h = (Get-Date).Hour; $bored = ((Get-Date) - $c.LastEvent).TotalMinutes
+        $acts = @('glance', 'glance', 'glance', 'hum', 'stretch', 'gesture', 'gesture')
+        if ($h -ge 22 -or $h -lt 6 -or $bored -ge 8) { $acts += 'yawn', 'yawn', 'yawn' } else { $acts += 'yawn' }
+        $act = $acts | Get-Random
+    }
+    switch ($act) {
+        'glance' {
+            $c.Glance = @{ X = @(-2.8, 2.8, -2.2, 2.2)[(Get-Random -Maximum 4)]; Y = @(-1.6, 0, 1.2)[(Get-Random -Maximum 3)]; Until = (Get-Date).AddMilliseconds((Get-Random -Minimum 900 -Maximum 1800)) }
+            $c.LookDirty = $true
+        }
+        'hum' { New-CompFx 2 ([string][char]0x266A) '#B79CFF'; Start-CompWiggle $c.Rot ([Windows.Media.RotateTransform]::AngleProperty) 5 3 380 }
+        'stretch' {
+            if ($delay) { $t = New-CompTimer $delay { $this.Stop(); Invoke-CompIdleAct 'stretch' }; $t.Start(); return }
+            Start-CompSquash 0.9 1.13 450 800 'sine'
+        }
+        'yawn' {
+            if ($c.Mood -notin 'idle', 'sleep', '') { return }
+            if ($delay) { $t = New-CompTimer $delay { $this.Stop(); Invoke-CompIdleAct 'yawn' }; $t.Start(); return }
+            $c.MouthBefore = $c.Mouth.Data
+            $c.Mouth.Data = [Windows.Media.Geometry]::Parse('M 27.6,41 A 4.4,5.2 0 1 1 36.4,41 A 4.4,5.2 0 1 1 27.6,41 Z'); $c.Mouth.Fill = $c.Mouth.Stroke
+            foreach ($b in $c.BlinkL, $c.BlinkR) { Start-CompAnim $b ([Windows.Media.ScaleTransform]::ScaleYProperty) 0.25 260 }
+            Start-CompSquash 0.96 1.06 500 700 'sine'
+            $c.YawnTimer.Stop(); $c.YawnTimer.Start()
+        }
+        'gesture' { Invoke-CompGesture }
+    }
+}
+function Stop-CompYawn {
+    $c = $script:Comp; $c.YawnTimer.Stop()
+    if ($c.MouthBefore) { $c.Mouth.Data = $c.MouthBefore; $c.MouthBefore = $null; $c.Mouth.Fill = $null }
+    $lvl = $(if ($c.EyeLevel) { [double]$c.EyeLevel } else { 1.0 })
+    foreach ($b in $c.BlinkL, $c.BlinkR) { Start-CompAnim $b ([Windows.Media.ScaleTransform]::ScaleYProperty) $lvl 300 }
+}
+# Bonjour du jour : la premiere fois qu'il se montre dans la journee, il salue selon l'heure
+function Invoke-CompHello {
+    $c = $script:Comp; $today = (Get-Date).ToString('yyyy-MM-dd')
+    if ($script:CompNoAnim -or $c.Mood -eq 'waiting' -or [string](Get-Setting 'compHello' '') -eq $today) { return }
+    $h = (Get-Date).Hour
+    $k = $(if ($h -ge 5 -and $h -lt 12) { 'morning' } elseif ($h -lt 18 -and $h -ge 12) { 'day' } elseif ($h -ge 18 -and $h -lt 23) { 'evening' } else { 'night' })
+    try { [void](Sync-State); [void](Get-Setting 'compHello' ''); $script:State.settings.compHello = $today; Save-State } catch {}
+    Show-CompSay (T "comp.hello.$k") '#B79CFF' 5
+    Start-CompWiggle $c.Rot ([Windows.Media.RotateTransform]::AngleProperty) 8 3 150
 }
 # Humeur de fond : reflechit (une session travaille), dort (rien depuis 15 min), ou normal.
 # Une humeur passagere (content, inquiet) passe avant, jusqu'a sa fin.
@@ -1068,6 +1129,12 @@ function Update-CompMood {
     if ($mood -eq 'idle' -and ((Get-Date) - $c.LastEvent).TotalMinutes -ge 15) { $mood = 'sleep' }
     Set-CompMood $mood
     if ($mood -eq 'sleep' -and $c.Tick % 3 -eq 0) { New-CompFx 1 'z' '#CFC6E0' }
+    if ($c.Glance -and (Get-Date) -ge $c.Glance.Until) { $c.Glance = $null; $c.LookDirty = $true }
+    if ($c.Tick -eq 4) { try { Invoke-CompHello } catch { Write-Log "Compagnon (bonjour) : $_" } }
+    if ($mood -eq 'idle' -and -not $c.Drag -and -not $c.FanOpen) {
+        if (-not $c.NextAct) { $c.NextAct = $c.Tick + (Get-Random -Minimum 9 -Maximum 23) }
+        if ($c.Tick -ge $c.NextAct) { $c.NextAct = $c.Tick + (Get-Random -Minimum 9 -Maximum 23); try { Invoke-CompIdleAct } catch { Write-Log "Compagnon (repos) : $_" } }
+    }
     # Il attend ta reponse : un petit bond de temps en temps pour se faire remarquer
     if ($mood -eq 'waiting' -and -not $c.Drag -and $c.Tick % 5 -eq 0) { Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -7 170 0 -repeat 1 -ease (New-CompEase 'cubic' 'EaseOut') }
 }
@@ -1075,6 +1142,7 @@ function Set-CompMood([string]$mood) {
     $c = $script:Comp
     if ($c.Mood -eq $mood) { return }
     $c.Mood = $mood; $c.LookDirty = $true
+    if ($c.MouthBefore) { $c.YawnTimer.Stop(); $c.MouthBefore = $null; $c.Mouth.Fill = $null }   # baillement coupe : la bouche de la nouvelle humeur
     Set-CompProps $c $mood
     $c.HappyEyes.Visibility = $(if ($mood -eq 'happy') { 'Visible' } else { 'Collapsed' })
     $c.DizzyEyes.Visibility = $(if ($mood -eq 'dizzy') { 'Visible' } else { 'Collapsed' })

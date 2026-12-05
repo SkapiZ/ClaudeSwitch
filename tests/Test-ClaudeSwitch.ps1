@@ -823,6 +823,14 @@ try {
     $rep = Get-ProblemReport @('[ok] tout va bien')
     Check 'rapport : version, etat et journal' ($rep -match [regex]::Escape("v$AppVersion") -and $rep -match 'tout va bien' -and $rep -match 'Essai avec')
     Check 'rapport : sans e-mail ni dossier personnel' ($rep -notmatch 'moi@exemple' -and -not $rep.Contains($env:USERPROFILE) -and $rep -notmatch '@example\.com')
+    Check 'rapport : adresse d''envoi verifiee' ((Test-ReportAddress 'a.b+c@exemple.fr') -and -not (Test-ReportAddress 'x@y') -and -not (Test-ReportAddress 'a@b.fr?bcc=z@w.fr') -and -not (Test-ReportAddress "a@b.fr`nx"))
+    $mu = Get-ReportMailUri 'moi@exemple.fr' "Le compagnon a disparu`r`napres la mise a jour" 'v1 ok'
+    Check 'rapport : e-mail complet quand il est court' ($mu.Full -and $mu.Uri.StartsWith('mailto:moi@exemple.fr?subject=') -and [Uri]::UnescapeDataString($mu.Uri) -match 'disparu' -and [Uri]::UnescapeDataString($mu.Uri) -match 'v1 ok')
+    $ml = Get-ReportMailUri 'moi@exemple.fr' 'Souci' (@(1..400 | ForEach-Object { "ligne $_ du journal avec du texte" }) -join "`r`n")
+    Check 'rapport : e-mail long raccourci, avec la consigne de coller' (-not $ml.Full -and $ml.Uri.Length -le 1900 -and [Uri]::UnescapeDataString($ml.Uri).Contains((T 'report.mail.paste')) -and [Uri]::UnescapeDataString($ml.Uri) -match 'ligne 1 du')
+    Check 'rapport : adresse restauree seulement si valable' ((Get-ConfigValue 'reportTo' 'moi@exemple.fr') -eq 'moi@exemple.fr' -and $null -eq (Get-ConfigValue 'reportTo' 'javascript:x') -and $null -eq (Get-ConfigValue 'reportTo' 3))
+    $rf = Save-ProblemReport 'essai'
+    Check 'rapport : garde en fichier' ((Test-Path $rf) -and (Get-Content $rf -Raw) -eq 'essai')
     # Forme des fichiers de Claude : un changement est remarque, puis oublie quand tout redevient normal
     $fcd = Join-Path $tmp 'format-code'; New-Item -ItemType Directory -Force -Path (Join-Path $fcd 'sessions') | Out-Null
     $script:FormatSeen = @{}
