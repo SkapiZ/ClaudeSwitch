@@ -1165,11 +1165,13 @@ if ($Next -or $Account) {
         $t = $accs[([array]::IndexOf($ids, $script:State.desktopActive) + 1) % $accs.Count]
     }
     try {
-        Invoke-Switch $t { param($m) }
+        Show-Loader (T 'load.switch' $t.name)
+        Invoke-Switch $t { param($m) Set-LoaderText $m }
+        Hide-Loader
         if ($script:SwitchWarning) { Show-Toast ((T 'sw.toast' $t.name) + "`n`n" + (T 'sw.attention' $script:SwitchWarning)) 10 }
         else { Show-Toast ((T 'sw.toast' $t.name) + $(if ($script:SwitchNote) { "`n$($script:SwitchNote)" } else { '' })) $(if ($script:SwitchNote) { 4 } else { 2 }) }
     }
-    catch { Write-Log "ERREUR : $_"; Show-Toast (T 'sw.fail' $_.Exception.Message) 8 }
+    catch { Hide-Loader; Write-Log "ERREUR : $_"; Show-Toast (T 'sw.fail' $_.Exception.Message) 8 }
     exit
 }
 
@@ -1185,6 +1187,7 @@ $TrayQuitName = 'Local\ClaudeSwitchTrayQuit' + $NameSfx
 $WindowQuitName = 'Local\ClaudeSwitchWindowQuit' + $NameSfx
 $WindowShowName = 'Local\ClaudeSwitchWindowShow' + $NameSfx
 $WindowVisibleName = 'Local\ClaudeSwitchWindowVisible' + $NameSfx   # existe tant qu'une fenetre est a l'ecran
+$WindowReadyName = 'Local\ClaudeSwitchWindowReady' + $NameSfx   # cree quand la fenetre est vraiment dessinee (fin du chargement)
 $AutoUpdFile = Join-Path $Root 'fenetre-maj.txt'   # l'icone demande a la fenetre preparee de se mettre a jour
 # Demande pour la fenetre deja ouverte (ou preparee en avance) : quel ecran montrer
 function Set-WindowRequest([string]$view) { try { [IO.File]::WriteAllText((Join-Path $Root 'fenetre-demande.txt'), $view) } catch {} }
@@ -1209,6 +1212,7 @@ function Open-AppWindow([string]$view = '') {
         if ($view) { Set-WindowRequest $view }
         [void]$ev.Set(); $ev.Dispose(); return
     }
+    Show-Loader (T 'load.app') 0 15 $WindowReadyName
     Start-AppProcess $(if ($view) { "-View $view" } else { '' })
 }
 $NotifTestName = 'Local\ClaudeSwitchNotifTest'
@@ -2239,16 +2243,6 @@ function New-Card($acc) {
         $qt.ToolTip = $tip
         [void]$extra.Children.Add($qt)
     }
-    # Semaine sur 7 jours (petite courbe) et temps de travail de Claude aujourd'hui
-    $spark = $(if ($q) { New-QuotaSpark $q.WeekCurve 84 14 } else { $null })
-    $wt = Get-WorkTime $acc.id
-    if ($spark -or $wt.TotalMinutes -ge 1) {
-        $ln = New-Object Windows.Controls.StackPanel; $ln.Orientation = 'Horizontal'; $ln.Margin = '0,4,0,0'
-        if ($spark) { $spark.ToolTip = T 'quota.curve'; $spark.VerticalAlignment = 'Center'; $spark.Margin = '0,0,8,0'; [void]$ln.Children.Add($spark) }
-        if ($wt.TotalMinutes -ge 1) { $wtt = New-Object Windows.Controls.TextBlock; $wtt.FontSize = 11; $wtt.VerticalAlignment = 'Center'; $wtt.Foreground = Brush '#9890AE'; $wtt.Text = T 'work.today' (Format-WorkTime $wt); [void]$ln.Children.Add($wtt) }
-        [void]$extra.Children.Add($ln)
-    }
-
     # Sessions Claude Code du compte : une ligne par session (etat, nom).
     # Clic sur une ligne = sa fenetre revient devant (pas de bascule de compte).
     $shown = @(Get-CardSessions $script:CodeSess[$acc.id])
@@ -2345,7 +2339,8 @@ function New-Card($acc) {
     $term.Add_Click({ param($s, $e)
         $e.Handled = $true
         $Window.Cursor = [Windows.Input.Cursors]::Wait; $s.Cursor = [Windows.Input.Cursors]::Wait
-        try { $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag) } finally { $Window.Cursor = $null; $s.Cursor = [Windows.Input.Cursors]::Hand }
+        Show-Loader (T 'load.conv') 150
+        try { $s.ContextMenu = New-TerminalMenu (Get-Acc $s.Tag) } finally { Hide-Loader; $Window.Cursor = $null; $s.Cursor = [Windows.Input.Cursors]::Hand }
         $s.ContextMenu.PlacementTarget = $s; $s.ContextMenu.IsOpen = $true
     })
     $btns = New-Object Windows.Controls.StackPanel; $btns.Orientation = 'Horizontal'; $btns.VerticalAlignment = 'Center'
@@ -2556,7 +2551,8 @@ function Update-ConvSearchList($lb, $all, [string]$q) {
 function Show-ConversationSearch($acc) {
     if (-not $acc) { return }
     $Window.Cursor = [Windows.Input.Cursors]::Wait
-    try { $d = New-ConversationSearchDialog $acc } finally { $Window.Cursor = $null }
+    Show-Loader (T 'load.conv') 150
+    try { $d = New-ConversationSearchDialog $acc } finally { Hide-Loader; $Window.Cursor = $null }
     if (-not $d.Window.ShowDialog()) { return }
     $sel = $d.List.SelectedItem
     if ($sel -is [Windows.Controls.StackPanel]) { Resume-Conversation $acc $sel.Tag }
@@ -3032,8 +3028,13 @@ function Show-Health {
     foreach ($z in Get-FormatIssues) { & $add (T 'health.format' (T "format.area.$z")) $false }
     foreach ($a in @($script:State.accounts)) {
         $q = $script:Quota[$a.id]
-        if ($q -and $q.At) { & $add (T 'health.quota' $a.name (T 'quota.ago' (Format-Ago $q.At))) (((Get-Date) - $q.At).TotalDays -lt 2) }
-        else { & $add (T 'health.noquota' $a.name) $false }
+        # Le quota ne se lit que quand le compte sert : vieux releve d'un compte au repos = normal
+        $rest = $a.id -ne $script:State.desktopActive
+        if ($q -and $q.At) {
+            $old = ((Get-Date) - $q.At).TotalDays -ge 2; $ago = T 'quota.ago' (Format-Ago $q.At)
+            & $add $(if ($old -and $rest) { T 'health.quota.rest' $a.name $ago } else { T 'health.quota' $a.name $ago }) ($rest -or -not $old)
+        }
+        else { & $add $(if ($rest) { T 'health.noquota.rest' $a.name } else { T 'health.noquota' $a.name }) $rest }
     }
     # Erreurs du journal : visibles ici plutot que de rester cachees dans le fichier
     $le = Get-LogErrors 7
@@ -3135,7 +3136,8 @@ function Show-ReportDialog {
     try { [void](Save-ProblemReport $full) } catch { Write-Log "Rapport : $_" }
     if ($d.Duo) {
         $Window.Cursor = [Windows.Input.Cursors]::Wait
-        try { $r = Send-DuoReport $text $report } finally { $Window.Cursor = $null }
+        Show-Loader (T 'load.send') 150
+        try { $r = Send-DuoReport $text $report } finally { Hide-Loader; $Window.Cursor = $null }
         if ($r -and $r.Ok) { Show-Toast (T 'report.sent') 4; return }
         Write-Log "Rapport : envoi refuse ($($r.Status) $($r.Error))"
         try { [Windows.Clipboard]::SetText($full) } catch {}
@@ -3169,7 +3171,8 @@ function Show-DuoView {
 }
 function Invoke-DuoTestUi {
     $Window.Cursor = [Windows.Input.Cursors]::Wait
-    try { $r = Test-DuoLink } finally { $Window.Cursor = $null }
+    Show-Loader (T 'load.duo') 150
+    try { $r = Test-DuoLink } finally { Hide-Loader; $Window.Cursor = $null }
     $ui.DuoStatus.Text = $r.Text; $ui.DuoStatus.Foreground = Brush $(if ($r.Ok) { '#8CEBD7' } else { '#FF7A8A' })
     return $r.Ok
 }
@@ -3698,6 +3701,7 @@ if (Test-Path $SkipFile) {
 
 # Nouvelle version qui vient d'etre installee : sa fenetre s'affiche, la mise a jour est confirmee
 $Window.Add_ContentRendered({
+    if (-not $script:Standby -and -not $script:WindowReadyEv) { try { $script:WindowReadyEv = New-Object Threading.EventWaitHandle($true, [Threading.EventResetMode]::ManualReset, $WindowReadyName) } catch {} }
     if (Test-Path $PendingFile) { Remove-Item $PendingFile -Force -ErrorAction SilentlyContinue; Write-Log "Version $AppVersion demarree correctement" }
 })
 
@@ -3906,17 +3910,15 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                     $sd.Box.Text = 'zzzz'
                     Write-Verif 'recherche : message si rien ne correspond' ($sd.List.Items.Count -eq 1 -and $sd.List.Items[0] -is [Windows.Controls.TextBlock])
                 } catch { Write-Verif "recherche : erreur $_" $false }
-                # Panneau de l'icone : dernieres alertes
+                # Panneau de l'icone
                 try {
-                    Add-AlertHistory ((T 'comp.done' 'site-web') + ' · Perso') '#8CEBD7'
-                    Add-AlertHistory (T 'comp.quotahigh' 'Travail' 92) '#FF7A8A'
-                    $script:CompSess = @{}
+                    $script:CompSess = $script:CodeSess
                     $tp = New-TrayPanel $false
                     $pc = $tp.Content; $tp.Content = $null; Save-Element $pc 340 'panneau-icone'
                     $txt = @(); $stack = New-Object Collections.Stack; $stack.Push($pc)
                     while ($stack.Count) { $o = $stack.Pop(); if ($o -is [Windows.Controls.TextBlock]) { $txt += $(if ($o.Inlines.Count) { (@($o.Inlines | ForEach-Object { if ($_ -is [Windows.Documents.Run]) { $_.Text } }) -join '') } else { $o.Text }) }; for ($ci = 0; $ci -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($o); $ci++) { $stack.Push([Windows.Media.VisualTreeHelper]::GetChild($o, $ci)) } }
                     $all = $txt -join '|'
-                    Write-Verif 'icone : section des dernieres alertes' ($all -like "*$(T 'tray.alerts')*" -and $all -like '*site-web*' -and $all -like '*Travail*')
+                    Write-Verif 'icone : comptes et bouton ouvrir' ($all -like "*$(T 'tray.open')*" -and $all -like '*Travail*')
                     $tp.Close()
                 } catch { Write-Verif "icone : erreur $_" $false }
                 # Reglages : nouveaux elements presents et traduits

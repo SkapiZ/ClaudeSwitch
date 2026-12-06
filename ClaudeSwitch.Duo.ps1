@@ -211,7 +211,6 @@ function Invoke-DuoEvent($e) {
     if ($e.From -and $e.Kind -ne 'text' -and $e.From -ne (Get-DuoPartner)) { [void](Sync-State); [void](Get-Setting 'duoPartner' ''); $script:State.settings.duoPartner = $e.From; Save-State }
     $name = $(if ($e.From) { $e.From } else { T 'duo.someone' })
     $text = $(if ($e.Kind -eq 'text') { T 'duo.in.text' $name $e.Text } else { T "duo.in.$($e.Kind)" $name })
-    Add-AlertHistory $text '#FF8CC8'
     if ($script:Comp -and -not (Test-CompDnd)) {
         Invoke-CompReact 'happy' $text '#FF8CC8' $(if ($e.Kind -eq 'text') { 10 } else { 7 })
         $g = $(switch ($e.Kind) { 'coffee' { [string][char]0x2615 } 'think' { [string][char]0x2601 } 'text' { [string][char]0x2709 } default { [string][char]0x2665 } })

@@ -134,22 +134,7 @@ function Get-AccountQuota($acc, [datetime]$now = (Get-Date)) {
         FiveHourReset = $(if ($fhOk -and $fh -gt 0) { $best.FhReset } else { $null }); FiveHourEstimated = [bool]($fhOk -and $best.FhEst)
         WeekReset = $(if ($sdOk) { $best.SdReset } else { $null })
         FiveHourBack = $fhBack; WeekBack = $sdBack
-        WeekCurve = $(if ($hist) { Get-WeekCurve $hist $now } else { @() })
     }
-}
-# Courbe du quota de la semaine sur 7 jours (releves de Claude Desktop) : au plus 42 points (un toutes
-# les 4 h, le plus haut de chaque tranche). @(@{ At ; Pct })
-function Get-WeekCurve($sorted, [datetime]$now = (Get-Date)) {
-    $from = $now.AddDays(-7); $buckets = @{}
-    foreach ($s in @($sorted)) {
-        if ($null -eq $s.u.sd) { continue }
-        $at = ConvertFrom-UnixMs $s.t
-        if (-not $at -or $at -lt $from -or $at -gt $now) { continue }
-        $b = [int][Math]::Floor(($at - $from).TotalHours / 4)
-        $v = [double]$s.u.sd
-        if (-not $buckets.ContainsKey($b) -or $buckets[$b].Pct -lt $v) { $buckets[$b] = [pscustomobject]@{ At = $at; Pct = $v } }
-    }
-    return @($buckets.Keys | Sort-Object | ForEach-Object { $buckets[$_] })
 }
 # "3 min", "2 h", "4 j"
 function Format-Ago([datetime]$at, [datetime]$now = (Get-Date)) {
@@ -469,32 +454,6 @@ function Get-AlertDetail($alert) {
     if ($alert.Kind -eq 'waiting') { if ($rp.Ask) { return $rp.Ask } else { return $rp.Last } }
     return $rp.Last
 }
-# Petite courbe du quota de la semaine sur 7 jours (0 a 100 %), avec la ligne des 90 %
-function New-QuotaSpark($curve, [double]$w = 84, [double]$h = 16, [string]$color = '#B79CFF') {
-    $pts = @($curve)
-    if ($pts.Count -lt 2) { return $null }
-    $cv = New-Object Windows.Controls.Canvas; $cv.Width = $w; $cv.Height = $h; $cv.ClipToBounds = $true
-    $mk = { param($hex) $b = New-Object Windows.Media.SolidColorBrush([Windows.Media.ColorConverter]::ConvertFromString($hex)); $b.Freeze(); $b }
-    $lim = New-Object Windows.Shapes.Line; $lim.X1 = 0; $lim.X2 = $w; $lim.Y1 = $h * 0.1 + 0.5; $lim.Y2 = $lim.Y1; $lim.Stroke = & $mk '#55FF7A8A'; $lim.StrokeThickness = 1; $lim.StrokeDashArray = New-Object Windows.Media.DoubleCollection(,[double[]]@(2, 2))
-    [void]$cv.Children.Add($lim)
-    $t0 = $pts[0].At; $span = [Math]::Max(1.0, ($pts[-1].At - $t0).TotalSeconds)
-    $pl = New-Object Windows.Shapes.Polyline; $pl.Stroke = & $mk $color; $pl.StrokeThickness = 1.6; $pl.StrokeLineJoin = 'Round'
-    $fill = New-Object Windows.Shapes.Polygon; $fill.Fill = & $mk ('#33' + $color.TrimStart('#'))
-    [void]$fill.Points.Add((New-Object Windows.Point(0, $h)))
-    foreach ($p in $pts) {
-        $x = ($p.At - $t0).TotalSeconds / $span * ($w - 2) + 1
-        $y = $h - 1 - [Math]::Max(0, [Math]::Min(100, $p.Pct)) / 100 * ($h - 2)
-        [void]$pl.Points.Add((New-Object Windows.Point($x, $y))); [void]$fill.Points.Add((New-Object Windows.Point($x, $y)))
-    }
-    [void]$fill.Points.Add((New-Object Windows.Point(($w - 1), $h)))
-    [void]$cv.Children.Add($fill); [void]$cv.Children.Add($pl)
-    return $cv
-}
-# "2 h 10", "35 min"
-function Format-WorkTime([TimeSpan]$t) {
-    if ($t.TotalMinutes -lt 60) { return T 'unit.min' ([int][Math]::Max(1, [Math]::Floor($t.TotalMinutes))) }
-    return T 'work.hm' ([int][Math]::Floor($t.TotalHours)) ($t.Minutes.ToString('00'))
-}
 function New-ToastXml($alert) {
     $e = { param($t) [Security.SecurityElement]::Escape([string]$t) }
     $go = "claudeswitch:focus/$([int]$alert.Session.Pid)"
@@ -506,51 +465,6 @@ function New-ToastXml($alert) {
     $x += '<text placement="attribution">' + (& $e $alert.Account.name) + '</text>'
     $x += '</binding></visual>' + $(if ($script:ToastSilent) { '<audio silent="true"/>' } else { '' }) + '<actions><action content="' + (& $e (T 'notif.open')) + '" activationType="protocol" arguments="' + (& $e $go) + '"/></actions></toast>'
     return $x
-}
-# Historique des alertes (fini, attend, quota) : les 30 dernieres, pour celles qu'on a ratees.
-# alertes.json, la plus recente d'abord. Affichees dans le panneau de l'icone.
-# Temps de travail de Claude (au moins une session en cours) par jour et par compte : $Root\temps.json
-#   { "2026-12-05": { "<id du compte>": secondes } } ; 14 jours gardes
-function Get-WorkFile { Join-Path $Root 'temps.json' }
-function Get-WorkData {
-    $d = Read-FileCached (Get-WorkFile) { param($txt) $txt | ConvertFrom-Json }
-    $h = @{}
-    if ($d) { foreach ($p in $d.PSObject.Properties) { $h[$p.Name] = @{}; foreach ($a in $p.Value.PSObject.Properties) { $h[$p.Name][$a.Name] = [double]$a.Value } } }
-    return $h
-}
-function Add-WorkTime([hashtable]$secondsByAcc, [datetime]$now = (Get-Date)) {
-    if (-not $secondsByAcc.Count) { return }
-    $h = Get-WorkData; $day = $now.ToString('yyyy-MM-dd')
-    if (-not $h.ContainsKey($day)) { $h[$day] = @{} }
-    foreach ($k in $secondsByAcc.Keys) { $h[$day][$k] = [double]$h[$day][$k] + [double]$secondsByAcc[$k] }
-    $keep = @($h.Keys | Sort-Object -Descending | Select-Object -First 14)
-    $o = [ordered]@{}; foreach ($k in ($keep | Sort-Object)) { $o[$k] = $h[$k] }
-    [IO.File]::WriteAllText((Get-WorkFile), (ConvertTo-Json $o -Depth 4), (New-Object Text.UTF8Encoding($false)))
-}
-function Get-WorkTime([string]$accId, [datetime]$day = (Get-Date)) {
-    $h = Get-WorkData; $k = $day.ToString('yyyy-MM-dd')
-    if ($h.ContainsKey($k) -and $h[$k].ContainsKey($accId)) { return [TimeSpan]::FromSeconds($h[$k][$accId]) }
-    return [TimeSpan]::Zero
-}
-function Get-AlertFile { Join-Path $Root 'alertes.json' }
-function Get-AlertHistory {
-    $f = Get-AlertFile
-    if (-not (Test-Path $f)) { return @() }
-    try {
-        $j = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json   # PowerShell 5 : la liste arrive en un seul objet
-        return @(foreach ($x in @($j)) {
-            if (-not $x -or -not $x.text) { continue }
-            [pscustomobject]@{ At = [datetime]::Parse([string]$x.at, $null, [Globalization.DateTimeStyles]::RoundtripKind).ToLocalTime(); Text = [string]$x.text; Color = [string]$x.color; Pid = [int]$x.pid }
-        })
-    } catch { return @() }
-}
-function Add-AlertHistory([string]$text, [string]$color = '#8CEBD7', [int]$procId = 0) {
-    if (-not $text) { return }
-    try {
-        $old = @(Get-AlertHistory | Select-Object -First 29 | ForEach-Object { [ordered]@{ at = $_.At.ToUniversalTime().ToString('o'); text = $_.Text; color = $_.Color; pid = $_.Pid } })
-        $list = @([ordered]@{ at = (Get-Date).ToUniversalTime().ToString('o'); text = $text; color = $color; pid = $procId }) + $old
-        [IO.File]::WriteAllText((Get-AlertFile), (ConvertTo-Json -InputObject $list -Depth 3), (New-Object Text.UTF8Encoding($false)))
-    } catch { Write-Log "Historique des alertes : $_" }
 }
 function Send-ToastXml([string]$xml, [string]$group) {
     [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
@@ -1218,6 +1132,9 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$
     $cli = Find-ClaudeCli
     if (-not $cli) { throw (T 'term.nocli') }
     if (-not (Test-Path -LiteralPath $dir)) { throw (T 'term.nodir' $dir) }
+    trap { Hide-Loader; break }
+    Show-Loader (T 'load.term' $acc.name) 0 12
+    $titles = @((('Claude Code - ' + $acc.name) -replace '[;"]', ' '), ('Claude Code · ' + $acc.name)); $known = @(Get-TitledWindows $titles)
     if ($acc.codeDir) { New-Item -ItemType Directory -Force -Path $acc.codeDir | Out-Null }
     $tdir = Join-Path $Root 'terminal'; New-Item -ItemType Directory -Force -Path $tdir | Out-Null
     $launcher = Join-Path $tdir "$($acc.id).ps1"
@@ -1245,6 +1162,8 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$
         $title = 'Claude Code · ' + $acc.name
         $relaunch = "`"$PsExe`" $psArgs"
     }
+    # La pastille s'en va quand la fenetre du terminal apparait
+    if ($script:Loader) { $script:Loader.Known = $known; $script:Loader.Titles = $titles }
     try { Start-TerminalLook $acc $title ('Claude Code · ' + $acc.name) $relaunch } catch { Write-Log "Icone du terminal : $_" }
     Write-Log "Terminal Claude Code : $($acc.name) dans $dir$(if ($resume) { " (reprise $resume)" })"
 }

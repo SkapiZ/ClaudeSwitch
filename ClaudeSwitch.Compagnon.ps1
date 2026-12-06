@@ -861,6 +861,7 @@ if (-not ('CsComp.Fs' -as [type])) {
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 public struct RECT { public int Left, Top, Right, Bottom; }
 '@
 }
@@ -1555,13 +1556,8 @@ function Show-CompCard($entry, [double]$x, [double]$y) {
             }
             if ($q.WeekBack) { [void](Add-CompText $info ((T 'quota.back' (T 'quota.week') $q.WeekBack.ToString('t', $ci))) 11.5 '#8CEBD7' -Bold -margin '0,3,0,0') }
             elseif ($null -ne $q.Week) { Add-CompQuotaLine $info (T 'quota.week') $q.Week $(if ($q.WeekReset) { $q.WeekReset.ToString('ddd HH:mm', $ci) } else { '' }) '0,3,0,0' }
-            # Semaine sur 7 jours : petite courbe
-            $sp = New-QuotaSpark $q.WeekCurve 120 18
-            if ($sp) { $sp.Margin = '0,5,0,0'; $sp.HorizontalAlignment = 'Left'; $sp.ToolTip = T 'quota.curve'; [void]$info.Children.Add($sp) }
             [void](Add-CompText $info (T 'quota.ago' (Format-Ago $q.At)) 10.5 '#9890AE' -margin '0,4,0,0')
         } else { [void](Add-CompText $info (T 'comp.noquota') 11 '#9890AE' -margin '0,6,0,0') }
-        $wt = Get-WorkTime $acc.id
-        if ($wt.TotalMinutes -ge 1) { [void](Add-CompText $info (T 'work.today' (Format-WorkTime $wt)) 10.5 '#B79CFF' -margin '0,3,0,0') }
         [void]$top.Children.Add($info)
         [void]$p.Children.Add($top)
         $ss = @(Get-CompAccSessions $acc.id | Select-Object -First 3)
@@ -1662,9 +1658,9 @@ function Update-CompThink($all) {
 
 # ---------------------------------------------------------------------
 #  Panneau de l'icone pres de l'horloge (clic gauche ou droit) : les comptes avec leur anneau de
-#  quota et l'etat de leurs sessions, les terminaux en cours, quelques actions. Se ferme des qu'on
+#  quota et leur session (clic = sa fenetre), quelques actions. Se ferme des qu'on
 #  clique ailleurs, avec Echap, ou peu apres que la souris est partie. Ses gestes passent par
-#  $script:PanelOnPick (@{ Kind = 'acc' | 'term' | 'session' | 'open' | 'bubble' | 'hide'; Id }).
+#  $script:PanelOnPick (@{ Kind = 'acc' | 'term' | 'session' | 'open' | 'bubble' | 'dnd' | 'quit'; Id }).
 # ---------------------------------------------------------------------
 $TrayPanelXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -1687,10 +1683,6 @@ function Add-PanelRow($panel, $content, $pick, [string]$padding = '8,6') {
     [void]$panel.Children.Add($b)
     return $b
 }
-function Add-PanelHeader($panel, [string]$text) {
-    $t = New-Object Windows.Controls.TextBlock; $t.Text = $text; $t.FontSize = 11; $t.FontWeight = 'SemiBold'; $t.Foreground = CBrush '#FF8CC8'; $t.Margin = '8,8,0,3'
-    [void]$panel.Children.Add($t)
-}
 # Quota en une ligne : "5 h 47 %  ·  semaine 19 %" (couleur selon le remplissage)
 function New-PanelQuota($q) {
     $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.TextTrimming = 'CharacterEllipsis'; $tb.Margin = '0,1,0,0'
@@ -1709,16 +1701,21 @@ function New-PanelQuota($q) {
 # Petit bouton terminal d'un compte : nouvelle conversation dans son dernier dossier (sans basculer)
 function Get-LastTermDir($acc) { return [string]@(@($acc.termDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })[0] }
 function New-PanelTermButton($acc) {
-    $b = New-Object Windows.Controls.Border; $b.Width = 26; $b.Height = 26; $b.CornerRadius = 8; $b.HorizontalAlignment = 'Right'; $b.VerticalAlignment = 'Center'
-    $b.Background = [Windows.Media.Brushes]::Transparent; $b.Cursor = 'Hand'; $b.Tag = @{ Kind = 'term'; Id = $acc.id }
-    $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char]0xE756; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 13; $gl.Foreground = CBrush '#9C93AE'
-    $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $b.Child = $gl
     $d = Get-LastTermDir $acc
-    $b.ToolTip = $(if ($d) { T 'tray.term' $d } else { T 'tray.term.pick' })
-    $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#3F3754'; $s.Child.Foreground = CBrush '#FF8CC8' })
-    $b.Add_MouseLeave({ param($s, $e) $s.Background = [Windows.Media.Brushes]::Transparent; $s.Child.Foreground = CBrush '#9C93AE' })
-    $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; if ($script:PanelOnPick) { & $script:PanelOnPick $s.Tag } })
+    $b = New-PanelIcon ([string][char]0xE756) $(if ($d) { T 'tray.term' $d } else { T 'tray.term.pick' }) @{ Kind = 'term'; Id = $acc.id }
     [Windows.Controls.Grid]::SetColumn($b, 2)
+    return $b
+}
+# Petit bouton icone du panneau ($on : allume, dans la couleur du theme)
+function New-PanelIcon([string]$glyph, [string]$tip, $pick, [bool]$on = $false) {
+    $b = New-Object Windows.Controls.Border; $b.Width = 28; $b.Height = 28; $b.CornerRadius = 8; $b.HorizontalAlignment = 'Right'; $b.VerticalAlignment = 'Center'
+    $b.Background = [Windows.Media.Brushes]::Transparent; $b.Cursor = 'Hand'; $b.Tag = $pick; $b.ToolTip = $tip
+    $gl = New-Object Windows.Controls.TextBlock; $gl.Text = $glyph; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 13
+    $gl.Foreground = CBrush $(if ($on) { '#FF8CC8' } else { '#9C93AE' }); $gl.Tag = $gl.Foreground
+    $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $b.Child = $gl
+    $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#3F3754'; $s.Child.Foreground = CBrush '#FF8CC8' })
+    $b.Add_MouseLeave({ param($s, $e) $s.Background = [Windows.Media.Brushes]::Transparent; $s.Child.Foreground = $s.Child.Tag })
+    $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; if ($script:PanelOnPick) { & $script:PanelOnPick $s.Tag } })
     return $b
 }
 function New-TrayPanel([bool]$switching = $false) {
@@ -1750,6 +1747,11 @@ function New-TrayPanel([bool]$switching = $false) {
             $r1 = New-Object Windows.Documents.Run((T "status.$($ss[0].Status)")); $r1.Foreground = CBrush $CompColors[$ss[0].Status]; $r1.FontWeight = 'SemiBold'
             $r2 = New-Object Windows.Documents.Run(" · $($ss[0].Name)" + $(if ($ss.Count -gt 1) { "  +$($ss.Count - 1)" } else { '' })); $r2.Foreground = CBrush '#CFC6E0'
             $tb.Inlines.Add($r1); $tb.Inlines.Add($r2); [void]$info.Children.Add($tb)
+            # Clic sur la session : sa fenetre devant (le reste de la ligne change de compte)
+            $tb.Tag = @{ Kind = 'session'; Id = [int]$ss[0].Pid }; $tb.ToolTip = T 'status.click'
+            $tb.Add_MouseEnter({ param($s, $e) $s.TextDecorations = [Windows.TextDecorations]::Underline })
+            $tb.Add_MouseLeave({ param($s, $e) $s.TextDecorations = $null })
+            $tb.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; if ($script:PanelOnPick) { & $script:PanelOnPick $s.Tag } })
         }
         [void]$g.Children.Add($info)
         [void]$g.Children.Add((New-PanelTermButton $a))
@@ -1759,45 +1761,123 @@ function New-TrayPanel([bool]$switching = $false) {
     if (-not @($script:State.accounts).Count) {
         $e0 = New-Object Windows.Controls.TextBlock; $e0.Text = T 'tray.noaccounts'; $e0.Foreground = CBrush '#9C93AE'; $e0.Margin = '8,4'; [void]$p.Children.Add($e0)
     }
-    # Terminaux en cours, en attente ou qui viennent de finir : clic = sa fenetre devant
-    $ts = @(foreach ($a in @($script:State.accounts)) { foreach ($s in @(Get-CardSessions @($script:CompSess[$a.id] | Where-Object { $_ -and -not $_.Desktop }))) { [pscustomobject]@{ Acc = $a; S = $s } } }) | Select-Object -First 6
-    if (@($ts).Count) {
-        Add-PanelHeader $p (T 'tray.sessions')
-        foreach ($x in @($ts)) {
-            $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
-            $bd = New-CompStateBadge $x.S.Status 15; $bd.Margin = '2,0,9,0'; [void]$sp.Children.Add($bd)
-            $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 12; $tb.VerticalAlignment = 'Center'; $tb.TextTrimming = 'CharacterEllipsis'; $tb.MaxWidth = 240
-            $r1 = New-Object Windows.Documents.Run([string]$x.S.Name); $r1.Foreground = CBrush '#F2EEF8'
-            $r2 = New-Object Windows.Documents.Run("  $((T "status.$($x.S.Status)")) · $($x.Acc.name)"); $r2.Foreground = CBrush '#9C93AE'; $r2.FontSize = 11
-            $tb.Inlines.Add($r1); $tb.Inlines.Add($r2); [void]$sp.Children.Add($tb)
-            [void](Add-PanelRow $p $sp @{ Kind = 'session'; Id = [int]$x.S.Pid } '8,5')
-        }
+    # Pied : ouvrir l'app, et le reste en petites icones (leur nom est dans l'info-bulle)
+    $sep = New-Object Windows.Controls.Border; $sep.Height = 1; $sep.Background = CBrush '#332C42'; $sep.Margin = '6,6,6,4'; [void]$p.Children.Add($sep)
+    $ft = New-Object Windows.Controls.DockPanel
+    $dnd = Test-CompDnd; $bub = [bool](Get-Setting 'bubble' $false)
+    foreach ($ac in @(
+            @('quit', [char]0xE7E8, (T 'app.quit'), $false),
+            @('dnd', [char]0xE708, $(if ($dnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' }), $dnd),
+            @('bubble', [char]0xE76E, $(if ($bub) { T 'tray.bubble.hide' } else { T 'tray.bubble.show' }), $bub))) {
+        $ib = New-PanelIcon ([string]$ac[1]) $ac[2] @{ Kind = $ac[0] } $ac[3]
+        [Windows.Controls.DockPanel]::SetDock($ib, 'Right'); [void]$ft.Children.Add($ib)
     }
-    # Dernieres alertes (24 h) : pour celles qu'on a ratees. Clic = la fenetre de la session si elle est encore la
-    $alerts = @(); try { $alerts = @(Get-AlertHistory | Where-Object { $_.At -gt (Get-Date).AddHours(-24) } | Select-Object -First 4) } catch {}
-    if ($alerts.Count) {
-        Add-PanelHeader $p (T 'tray.alerts')
-        foreach ($x in $alerts) {
-            $tb = New-Object Windows.Controls.TextBlock; $tb.FontSize = 11.5; $tb.TextTrimming = 'CharacterEllipsis'; $tb.MaxWidth = 270; $tb.ToolTip = $x.Text
-            $r0 = New-Object Windows.Documents.Run($x.At.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang)) + '   '); $r0.Foreground = CBrush '#9C93AE'
-            $r1 = New-Object Windows.Documents.Run($x.Text); $r1.Foreground = CBrush $(if ($x.Color) { $x.Color } else { '#CFC6E0' })
-            $tb.Inlines.Add($r0); $tb.Inlines.Add($r1)
-            [void](Add-PanelRow $p $tb $(if ($x.Pid) { @{ Kind = 'session'; Id = [int]$x.Pid } } else { @{ Kind = 'none' } }) '8,4')
-        }
-    }
-    $sep = New-Object Windows.Controls.Border; $sep.Height = 1; $sep.Background = CBrush '#332C42'; $sep.Margin = '6,8,6,4'; [void]$p.Children.Add($sep)
-    $acts = @(
-        @('open', [char]0xE8A7, (T 'tray.open')),
-        @('bubble', [char]0xE76E, $(if (Get-Setting 'bubble' $false) { T 'tray.bubble.hide' } else { T 'tray.bubble.show' })),
-        @('dnd', [char]0xE708, $(if (Test-CompDnd) { T 'comp.dnd.off' } else { T 'comp.dnd.on' })),
-        @('hide', [char]0xE711, (T 'tray.hide')),
-        @('quit', [char]0xE7E8, (T 'app.quit')))
-    foreach ($ac in $acts) {
-        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
-        $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string]$ac[1]; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 12; $gl.Width = 22; $gl.Margin = '2,1,6,0'; $gl.Foreground = CBrush '#FF8CC8'
-        $tx = New-Object Windows.Controls.TextBlock; $tx.Text = $ac[2]; $tx.FontSize = 12.5; $tx.Foreground = CBrush '#CFC6E0'
-        [void]$sp.Children.Add($gl); [void]$sp.Children.Add($tx)
-        [void](Add-PanelRow $p $sp @{ Kind = $ac[0] } '8,5')
-    }
+    $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'
+    $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char]0xE8A7; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 12; $gl.Width = 22; $gl.Margin = '2,1,6,0'; $gl.Foreground = CBrush '#FF8CC8'
+    $tx = New-Object Windows.Controls.TextBlock; $tx.Text = T 'tray.open'; $tx.FontSize = 12.5; $tx.Foreground = CBrush '#CFC6E0'; $tx.TextTrimming = 'CharacterEllipsis'
+    [void]$sp.Children.Add($gl); [void]$sp.Children.Add($tx)
+    [void](Add-PanelRow $ft $sp @{ Kind = 'open' } '8,5')
+    [void]$p.Children.Add($ft)
     return $w
+}
+
+# ---------------------------------------------------------------------
+#  Pastille de chargement : un rond qui tourne et ce qui se passe ("Fermeture de Claude..."), en bas de
+#  l'ecran (icone, compagnon) ou au milieu de la fenetre de l'app. Elle vit dans son propre fil : elle
+#  tourne meme quand le reste est occupe. Show-Loader / Set-LoaderText / Hide-Loader [texte de fin].
+# ---------------------------------------------------------------------
+$LoaderXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="{x:Null}" Topmost="True" ShowActivated="False" Focusable="False"
+        ShowInTaskbar="False" ResizeMode="NoResize" SizeToContent="WidthAndHeight" IsHitTestVisible="False" Opacity="0"
+        Left="-9999" Top="-9999" FontFamily="Segoe UI" Title="Claude Switch">
+  <Border Margin="16" Background="#FA16131D" BorderBrush="#FF8CC8" BorderThickness="1.5" CornerRadius="26" Padding="16,11,22,11">
+    <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.55" Color="#000000"/></Border.Effect>
+    <StackPanel Orientation="Horizontal">
+      <Grid Width="28" Height="28" Margin="0,0,13,0">
+        <Grid x:Name="Spin">
+          <Ellipse Stroke="#3F3754" StrokeThickness="4"/>
+          <Path Stroke="#FF8CC8" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 14,2 A 12,12 0 0 1 24.4,20" RenderTransformOrigin="0.5,0.5" Width="28" Height="28">
+            <Path.RenderTransform><RotateTransform/></Path.RenderTransform>
+            <Path.Triggers><EventTrigger RoutedEvent="FrameworkElement.Loaded"><BeginStoryboard><Storyboard RepeatBehavior="Forever">
+              <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="0" To="360" Duration="0:0:0.9"/>
+            </Storyboard></BeginStoryboard></EventTrigger></Path.Triggers>
+          </Path>
+        </Grid>
+        <TextBlock x:Name="Ok" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="#8CEBD7" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+      </Grid>
+      <TextBlock x:Name="Tx" FontSize="15" FontWeight="SemiBold" Foreground="#F2EEF8" VerticalAlignment="Center" MaxWidth="380" TextTrimming="CharacterEllipsis"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+$LoaderScript = @'
+param($s)
+try {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
+    $w = [Windows.Markup.XamlReader]::Parse($s.Xaml)
+    $tx = $w.FindName('Tx'); $disp = [Windows.Threading.Dispatcher]::CurrentDispatcher
+    $place = {
+        $pw = $w.ActualWidth; $ph = $w.ActualHeight
+        if ($s.Center) { $w.Left = $s.Center[0] - $pw / 2; $w.Top = $s.Center[1] - $ph / 2; return }
+        $sc = 1.0; try { $sc = [Windows.PresentationSource]::FromVisual($w).CompositionTarget.TransformToDevice.M11 } catch {}
+        $wa = [Windows.Forms.Screen]::FromPoint([Windows.Forms.Cursor]::Position).WorkingArea
+        $w.Left = ($wa.Left + $wa.Width / 2) / $sc - $pw / 2; $w.Top = $wa.Bottom / $sc - $ph - 14
+    }
+    $stop = { $s.Ended = $true; $tm.Stop(); $w.Close(); $disp.BeginInvokeShutdown('Background') }
+    $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(40)
+    $tm.Add_Tick({
+        try {
+            $now = [datetime]::UtcNow; $age = ($now - $s.Born).TotalMilliseconds; $s.Ticks++
+            if (-not $s.Close) {
+                # Fini tout seul : la fenetre de l'app est affichee, ou un nouveau terminal est apparu
+                if ($s.Event) { $ev = $null; if ([Threading.EventWaitHandle]::TryOpenExisting($s.Event, [ref]$ev)) { $ev.Dispose(); $s.Close = $true } }
+                if ($s.Titles) {
+                    foreach ($t in $s.Titles) { $h = [IntPtr]::Zero; while (($h = [CsComp.Fs]::FindWindowEx([IntPtr]::Zero, $h, [NullString]::Value, $t)) -ne [IntPtr]::Zero) { if ($s.Known -notcontains $h) { $s.Close = $true; break } } }
+                }
+                if ($age -gt $s.Max * 1000) { $s.Close = $true }
+            }
+            if ($s.Close -and -not $s.Done -and (-not $s.ShownAt -or ($now - $s.ShownAt).TotalMilliseconds -gt 450)) { & $stop; return }
+            if ($s.Close -and $s.Done) {
+                if (-not $s.DoneAt) { $s.DoneAt = $now; $s.Text = $s.Done; $w.FindName('Spin').Visibility = 'Collapsed'; $w.FindName('Ok').Visibility = 'Visible' }
+                elseif (($now - $s.DoneAt).TotalMilliseconds -gt 1900) { & $stop; return }
+            }
+            if ($tx.Text -ne $s.Text) { $tx.Text = $s.Text; if ($s.ShownAt) { $w.UpdateLayout(); & $place } }
+            if (-not $s.ShownAt -and ($age -ge $s.Delay -or $s.Done)) {
+                $w.Show(); $w.UpdateLayout(); & $place; $s.ShownAt = $now
+                $w.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Object Windows.Media.Animation.DoubleAnimation(0, 1, [Windows.Duration][TimeSpan]::FromMilliseconds(130))))
+            }
+        } catch { $s.Error = "$_"; & $stop }
+    })
+    $tm.Start()
+    [Windows.Threading.Dispatcher]::Run()
+} catch { $s.Error = "$_" } finally { $s.Ended = $true }
+'@
+$script:Loader = $null
+# $delay : rien n'apparait si c'est fini avant (pas de clignotement) ; $max : secondes avant de disparaitre seule
+function Show-Loader([string]$text, [int]$delay = 0, [int]$max = 180, [string]$event = '') {
+    if ($env:CLAUDESWITCH_SNAPSHOT) { return }
+    try {
+        $old = $script:Loader
+        if ($old) {
+            if ($old.Error) { Write-Log "Chargement : $($old.Error)" }
+            if ($old.Ended) { try { $old.Ps.Dispose(); $old.Rs.Dispose() } catch {} } else { $old.Done = ''; $old.Close = $true }
+        }
+        $center = $null
+        $win = Get-Variable -Name Window -ValueOnly -ErrorAction SilentlyContinue
+        if ($win -is [Windows.Window] -and $win.IsVisible -and $win.WindowState -eq 'Normal' -and -not $script:Standby) { $center = @(($win.Left + $win.ActualWidth / 2), ($win.Top + $win.ActualHeight / 2)) }
+        $s = [hashtable]::Synchronized(@{ Text = $text; Delay = $delay; Max = $max; Event = $event; Titles = $null; Known = @(); Center = $center; Born = [datetime]::UtcNow
+                Close = $false; Done = ''; DoneAt = $null; ShownAt = $null; Ended = $false; Error = ''; Ticks = 0; Xaml = (Convert-ThemeXaml $LoaderXaml (Get-CompTheme)) })
+        $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'; $rs.Open()
+        $ps = [powershell]::Create(); $ps.Runspace = $rs; [void]$ps.AddScript($LoaderScript).AddArgument($s)
+        $s.Rs = $rs; $s.Ps = $ps; $script:Loader = $s
+        [void]$ps.BeginInvoke()
+    } catch { Write-Log "Chargement : $_" }
+}
+function Set-LoaderText([string]$text) { if ($script:Loader -and -not $script:Loader.Ended) { $script:Loader.Text = $text } else { Show-Loader $text } }
+function Hide-Loader([string]$done = '') { $s = $script:Loader; if ($s) { $s.Done = $done; $s.Close = $true } }
+# Fenetres qui portent un de ces titres
+function Get-TitledWindows([string[]]$titles) {
+    foreach ($t in $titles) { $h = [IntPtr]::Zero; while (($h = [CsComp.Fs]::FindWindowEx([IntPtr]::Zero, $h, [NullString]::Value, $t)) -ne [IntPtr]::Zero) { $h } }
 }

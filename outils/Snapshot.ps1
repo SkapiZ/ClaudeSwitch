@@ -29,7 +29,6 @@ function New-FakeRoot([object[]]$accounts) {
         }
     }
     # Temps de travail de Claude aujourd'hui
-    if ($accounts) { [IO.File]::WriteAllText((Join-Path $root 'temps.json'), ('{"' + (Get-Date).ToString('yyyy-MM-dd') + '":{"' + $accounts[0].id + '":7800,"' + $accounts[1].id + '":2100}}'), $utf8) }
     return $root
 }
 

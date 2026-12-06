@@ -577,7 +577,15 @@ try {
     Show-CompSay 'x' '#8CEBD7' 6 'low'
     Check 'compagnon : une alerte parle plus gros, avec un bord de couleur' ($big -gt $cmp.SpeechText.FontSize -and $bord -gt 0 -and $cmp.Speech.BorderThickness.Left -eq 0)
     $pw = New-TrayPanel
-    Check 'panneau de l''icone : une ligne par compte + 3 actions' (@($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] }).Count -ge (@($script:State.accounts).Count + 3))
+    $pf = @($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.DockPanel] })
+    Check 'panneau de l''icone : une ligne par compte, puis ouvrir, compagnon, ne pas deranger, quitter' (@($pw.FindName('P').Children | Where-Object { $_.Tag.Kind -eq 'acc' }).Count -eq @($script:State.accounts).Count -and $pf.Count -eq 1 -and ((@($pf[0].Children | ForEach-Object { $_.Tag.Kind }) | Sort-Object) -join ',') -eq 'bubble,dnd,open,quit')
+    # Pastille de chargement : elle tourne dans son fil meme si celui-ci est bloque, puis s'en va
+    Show-Loader 'Essai' 0; $ld = $script:Loader; $end = (Get-Date).AddSeconds(15); while (-not $ld.ShownAt -and -not $ld.Ended -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+    $tk = $ld.Ticks; Start-Sleep -Milliseconds 700; $tk2 = $ld.Ticks
+    Hide-Loader; while (-not $ld.Ended -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+    Check 'chargement : pastille animee pendant que l''app est occupee, puis fermee' ($ld.ShownAt -and $tk2 -gt $tk + 4 -and $ld.Ended -and -not $ld.Error) "$($ld.Error) $tk $tk2"
+    Show-Loader 'Essai' 5000; $ld = $script:Loader; Hide-Loader; $end = (Get-Date).AddSeconds(15); while (-not $ld.Ended -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+    Check 'chargement : rien ne clignote si c''est fini tout de suite' ($ld.Ended -and -not $ld.ShownAt -and -not $ld.Error) $ld.Error
     $accRows = @($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] -and $_.Tag.Kind -eq 'acc' })
     Check 'panneau de l''icone : bouton terminal sur chaque compte' ($accRows.Count -gt 0 -and @($accRows | Where-Object { $r = $_; @($r.Child.Children | Where-Object { $_.Tag.Kind -eq 'term' -and $_.Tag.Id -eq $r.Tag.Id }).Count -eq 1 }).Count -eq $accRows.Count)
     $pw.Close()
@@ -913,18 +921,7 @@ public static class CsTestId {
     Check 'reponse de Claude : outil qu''il veut lancer' ($r3.Ask -like '*Bash*rm -rf build*')
     Check 'reponse de Claude : rien d''un tour precedent' ($null -eq (ConvertFrom-ReplyTail ((& $say 'vieux') + "`n" + $prompt)))
     Check 'reponse de Claude : texte long coupe' ((Get-ShortText ('a' * 300)).Length -eq 140)
-    # Courbe de la semaine, temps de travail, rapport
-    $now0 = Get-Date '2026-12-05 12:00'; $ms = { param($d) [long]($d.ToUniversalTime() - [datetime]'1970-01-01').TotalMilliseconds }
-    $hs = @(0..30 | ForEach-Object { [pscustomobject]@{ t = (& $ms $now0.AddHours(-$_ * 6)); u = [pscustomobject]@{ sd = 100 - $_ * 3 } } }) | Sort-Object t
-    $wc = @(Get-WeekCurve $hs $now0)
-    Check 'courbe : 7 jours au plus, dans l''ordre' ($wc.Count -ge 20 -and $wc.Count -le 42 -and $wc[-1].Pct -eq 100 -and $wc[0].At -lt $wc[-1].At)
-    Add-Type -AssemblyName PresentationFramework
-    Check 'courbe : dessinee' ($null -ne (New-QuotaSpark $wc) -and $null -eq (New-QuotaSpark @($wc[0])))
-    Add-WorkTime @{ w1 = 600 } $now0; Add-WorkTime @{ w1 = 4200; w2 = 30 } $now0
-    Check 'temps de travail : additionne par compte et par jour' ((Get-WorkTime 'w1' $now0).TotalSeconds -eq 4800 -and (Get-WorkTime 'w1' $now0.AddDays(-1)).TotalSeconds -eq 0)
-    Check 'temps de travail : texte' ((Format-WorkTime ([TimeSpan]::FromMinutes(80))) -eq (T 'work.hm' 1 '20') -and (Format-WorkTime ([TimeSpan]::FromMinutes(35))) -eq (T 'unit.min' 35))
-    foreach ($dd in 1..20) { Add-WorkTime @{ w1 = 1 } $now0.AddDays(-$dd) }
-    Check 'temps de travail : 14 jours gardes' (@((Get-Content (Get-WorkFile) -Raw | ConvertFrom-Json).PSObject.Properties).Count -eq 14)
+    # Rapport
     Write-Log "Essai avec moi@exemple.fr dans $env:USERPROFILE\Documents"
     $rep = Get-ProblemReport @('[ok] tout va bien')
     Check 'rapport : version, etat et journal' ($rep -match [regex]::Escape("v$AppVersion") -and $rep -match 'tout va bien' -and $rep -match 'Essai avec')
@@ -1026,14 +1023,6 @@ public static class CsTestId {
     # Recherche dans Reprendre
     $cvq = [pscustomobject]@{ Title = 'Refonte du Menu'; Cwd = 'C:\proj\site-web' }
     Check 'recherche : chaque mot, titre ou dossier, sans casse' ((Test-ConversationMatch $cvq 'menu SITE') -and -not (Test-ConversationMatch $cvq 'menu zz') -and (Test-ConversationMatch $cvq '  '))
-    # Historique des alertes
-    Add-AlertHistory 'Alerte 1' '#8CEBD7' 4242; Add-AlertHistory 'Alerte 2'
-    $ah = @(Get-AlertHistory)
-    Check 'alertes : la plus recente d''abord, avec sa session' ($ah.Count -eq 2 -and $ah[0].Text -eq 'Alerte 2' -and $ah[1].Pid -eq 4242 -and $ah[0].At -gt (Get-Date).AddMinutes(-1))
-    foreach ($i in 1..35) { Add-AlertHistory "a$i" }
-    Check 'alertes : 30 au plus' (@(Get-AlertHistory).Count -eq 30)
-    Set-Content (Get-AlertFile) 'pas du json'
-    Check 'alertes : fichier abime -> liste vide' (@(Get-AlertHistory).Count -eq 0)
     # Lecture en arriere-plan : memes comptes que la lecture directe
     $script:BgOff = $false
     Start-BgRead; $bgd = Receive-BgRead -Wait

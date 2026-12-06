@@ -146,11 +146,16 @@ function Invoke-TraySwitch([string]$id) {
         if (-not (Confirm-TrayClose $acc)) { return }
     }
     try {
-        Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m" }
+        Show-Loader (T 'load.switch' $acc.name)
+        Invoke-Switch $acc { param($m) $ni.Text = "Claude Switch : $m"; Set-LoaderText $m }
+        # Simple bascule reussie : la pastille le dit elle-meme ; une consigne a lire passe par une notification
+        $plain = $kind -eq 'switch' -and -not $script:SwitchNote -and -not $script:SwitchWarning
+        Hide-Loader $(if ($plain) { T 'sw.done' $acc.name } else { '' })
         if ($script:SwitchWarning) { $ni.ShowBalloonTip(8000, 'Claude Switch', (T 'sw.attention' $script:SwitchWarning), 'Warning') }
         # Le compagnon annonce deja le changement de compte (il tourne sur lui-meme) : pas de doublon
-        elseif (-not ($script:Comp -and (Test-CompCovers))) { $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info') }
+        elseif (-not $plain -and -not ($script:Comp -and (Test-CompCovers))) { $ni.ShowBalloonTip(3000, 'Claude Switch', ((Get-SwitchMessage $acc $kind) -replace "`n", ' '), 'Info') }
     } catch {
+        Hide-Loader
         Write-Log "ERREUR : $_"
         $ni.ShowBalloonTip(6000, 'Claude Switch', (T 'sw.fail' $_.Exception.Message), 'Error')
     } finally {
@@ -171,15 +176,15 @@ $script:Toasts = $false
 if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
     try { Register-Notifications; $script:Toasts = $true } catch { Write-Log "Notifications Windows : $_" }
 }
+# Fichiers d'anciennes versions (temps de travail, dernieres alertes), plus utilises
+foreach ($f in 'temps.json', 'alertes.json') { Remove-Item (Join-Path $Root $f) -Force -ErrorAction SilentlyContinue }
 $script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue; $script:TestSeen = @{}
-$script:WorkLast = $null; $script:WorkPend = @{}; $script:WorkSaved = Get-Date
 function Update-CodeWatch {
     $all = Get-AllCodeSessions
     try { Add-SessionPlans $all } catch { Write-Log "Avancement des sessions : $_" }
     $script:TraySess = $all
     try { Update-PlanTalk $all } catch { Write-Log "Avancement : $_" }
     try { Update-FormatWarn } catch {}
-    try { Update-WorkTime $all } catch { Write-Log "Temps de travail : $_" }
     $r = Get-SessionAlert $script:SessPrev $all $script:SessBusy
     $script:SessPrev = $r.Seen
     $script:SessBusy = $r.Busy
@@ -187,7 +192,6 @@ function Update-CodeWatch {
     if ($r.Alert) {
         $wait = $r.Alert.Kind -eq 'waiting'
         try { Add-ContextAlert $r.Alert.Kind } catch {}
-        Add-AlertHistory ((T $(if ($wait) { 'comp.waiting' } else { 'comp.done' }) (Get-AlertTitle $r.Alert)) + ' · ' + $r.Alert.Account.name) $(if ($wait) { '#FFB38A' } else { '#8CEBD7' }) ([int]$r.Alert.Session.Pid)
     }
     if ($r.Alert -and $script:Comp) {
         try {
@@ -211,19 +215,6 @@ function Update-CodeWatch {
     }
     $ni.ShowBalloonTip(6000, (Get-AlertTitle $r.Alert), ((Get-AlertStatus $r.Alert) + ' · ' + $r.Alert.Account.name), 'Info')
 }
-# Temps de travail de Claude : chaque passage ajoute le temps ecoule aux comptes qui ont une session en
-# cours (30 s au plus : un PC en veille ne compte pas). Ecrit sur le disque une fois par minute.
-function Update-WorkTime($all) {
-    $now = Get-Date
-    if ($script:WorkLast) {
-        $dt = [Math]::Min(30, ($now - $script:WorkLast).TotalSeconds)
-        foreach ($a in @($script:State.accounts)) {
-            if (@($all[$a.id] | Where-Object { $_ -and $_.Status -eq 'busy' }).Count) { $script:WorkPend[$a.id] = [double]$script:WorkPend[$a.id] + $dt }
-        }
-    }
-    $script:WorkLast = $now
-    if ($script:WorkPend.Count -and ($now - $script:WorkSaved).TotalSeconds -ge 60) { Add-WorkTime $script:WorkPend $now; $script:WorkPend = @{}; $script:WorkSaved = $now }
-}
 # Forme des fichiers de Claude changee depuis plus de 3 min : on previent une fois (par zone et par
 # version de Claude Switch), avec le detail dans le journal pour la corriger
 function Update-FormatWarn {
@@ -235,7 +226,6 @@ function Update-FormatWarn {
         [void](Sync-State); [void](Get-Setting 'formatWarned' ''); $script:State.settings.formatWarned = (@($warned + $key) | Select-Object -Last 12) -join ';'; Save-State
         $warned += $key
         $txt = T 'format.warn' (T "format.area.$z")
-        Add-AlertHistory $txt '#FFB38A'
         if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'worried' $txt '#FFB38A' 10 }
     }
 }
@@ -291,17 +281,12 @@ function Update-QuotaWatch {
             $hh = $qa.FiveHourFull.ToString('t', [Globalization.CultureInfo]::GetCultureInfo($script:Lang))
             $msg = $(if ($alt) { T 'comp.eta.switch' $accA.name $hh $alt.name } else { T 'comp.eta' $accA.name $hh })
             Write-Log "Quota : $($accA.name) plein vers $hh"
-            Add-AlertHistory $msg '#FFB38A'
             if ($script:Comp -and (Test-CompCovers)) { Invoke-CompReact 'worried' $msg '#FFB38A' 10 }
             elseif ((Get-Setting 'notifyQuota' $true) -and -not (Test-CompDnd)) { $script:NotifPid = 0; $ni.ShowBalloonTip(6000, $accA.name, $msg, 'Info') }
         }
     } catch { Write-Log "Prevision quota : $_" }
     $r = Get-QuotaAlerts $script:QuotaPrev $qs
     $script:QuotaPrev = $r.State
-    foreach ($al in @($r.Alerts)) {
-        if ($al.Kind -eq 'back') { Add-AlertHistory (T 'comp.quotaback' $al.Account.name) '#8CEBD7' }
-        else { Add-AlertHistory (T 'comp.quotahigh' $al.Account.name $al.Pct) '#FF7A8A' }
-    }
     if ($script:Comp) {
         foreach ($al in @($r.Alerts)) {
             try {
@@ -408,12 +393,6 @@ $script:PanelOnPick = { param($pick)
         'bubble' { [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble }
         'dnd' { Set-CompDnd (-not (Test-CompDnd)) }
         'quit' { Write-Log 'Quitter (icone)'; Stop-AppWindow; [void]$quitEv.Set() }
-        'hide' {
-            [void](Sync-State)
-            [void](Get-Setting 'tray' $true); $script:State.settings.tray = $false; Save-State
-            if (Test-Path $TrayLink) { Remove-Item $TrayLink -Force }
-            [void]$quitEv.Set()
-        }
     }
 }
 
@@ -492,7 +471,6 @@ $timer.Add_Tick({
         } catch { Write-Log "Test de notification : $_" }
     }
     if ($quitEv.WaitOne(0)) {
-        try { Add-WorkTime $script:WorkPend } catch {}
         $timer.Stop(); $hotkey.Clear(); $hotkey.DestroyHandle()
         Close-Companion
         $ni.Visible = $false; $ni.Dispose()
@@ -515,7 +493,6 @@ $timer.Add_Tick({
             [void](Sync-State); $script:State.settings.updateJustDone = ''; Save-State
             if ($jd -eq $AppVersion -or -not $AppVersion -or $AppVersion -eq '0.0.0') {
                 if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'happy' (T 'comp.updated' $jd) '#FF8CC8' 7 }
-                Add-AlertHistory (T 'comp.updated' $jd) '#FF8CC8'
             }
         }
     }

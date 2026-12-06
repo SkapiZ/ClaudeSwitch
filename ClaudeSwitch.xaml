@@ -981,8 +981,9 @@
         <Border Background="#E6100D15" CornerRadius="18"/>
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30">
           <Grid Width="56" Height="56" HorizontalAlignment="Center">
-            <Ellipse x:Name="BusySpinner" Width="48" Height="48" StrokeThickness="5" Stroke="#FF8CC8"
-                     StrokeDashArray="7 4" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
+            <Ellipse Width="52" Height="52" StrokeThickness="6" Stroke="#3F3754" Visibility="{Binding Visibility, ElementName=BusySpinner}"/>
+            <Ellipse x:Name="BusySpinner" Width="52" Height="52" StrokeThickness="6" Stroke="#FF8CC8"
+                     StrokeDashArray="7 40" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
               <Ellipse.RenderTransform>
                 <RotateTransform Angle="0"/>
               </Ellipse.RenderTransform>
@@ -998,7 +999,7 @@
             </Ellipse>
             <TextBlock x:Name="BusyIcon" FontFamily="Segoe MDL2 Assets" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
           </Grid>
-          <TextBlock x:Name="BusyText" Text="..." Foreground="{StaticResource Text}" FontSize="15" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0" MaxWidth="340"/>
+          <TextBlock x:Name="BusyText" Text="..." Foreground="{StaticResource Text}" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0" MaxWidth="340"/>
           <Button x:Name="BusyClose" Style="{StaticResource GhostBtn}" Content="OK" HorizontalAlignment="Center" Margin="0,18,0,0" Visibility="Collapsed"/>
         </StackPanel>
       </Grid>
