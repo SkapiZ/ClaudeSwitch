@@ -381,10 +381,28 @@ function Show-TrayPanel {
     $lt.Start()
     $script:TrayPanel = $w
 }
+# Bouton terminal du panneau : dernier dossier du compte, sinon on le demande
+function Open-TrayTerminal([string]$id) {
+    [void](Sync-State)
+    $acc = Get-Acc $id; if (-not $acc) { return }
+    try {
+        $dir = Get-LastTermDir $acc
+        if (-not $dir) {
+            $dlg = New-Object Windows.Forms.FolderBrowserDialog
+            $dlg.Description = T 'term.pick' $acc.name; $dlg.SelectedPath = Join-Path $env:USERPROFILE 'Downloads'
+            if ($dlg.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { return }
+            $dir = $dlg.SelectedPath
+            [void](Sync-State); $acc = Get-Acc $id; if (-not $acc) { return }
+        }
+        Start-AccountTerminal $acc $dir
+        Add-TerminalDir $acc $dir; Save-State
+    } catch { Write-Log "Terminal : $_"; [void][Windows.Forms.MessageBox]::Show("$($_.Exception.Message)", 'Claude Switch') }
+}
 $script:PanelOnPick = { param($pick)
     Close-TrayPanel
     switch ($pick.Kind) {
         'acc' { Invoke-TraySwitch $pick.Id }
+        'term' { Open-TrayTerminal $pick.Id }
         'session' { try { [void](Show-SessionWindow $pick.Id) } catch { Write-Log "Fenetre de la session : $_" } }
         'open' { Open-AppWindow }
         'bubble' { [void](Sync-State); $script:State.settings.bubble = -not [bool](Get-Setting 'bubble' $false); Save-State; Update-Bubble }

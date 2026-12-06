@@ -859,12 +859,13 @@ function Get-TerminalIcon($acc) {
 }
 # Fenetre du terminal : son propre bouton dans la barre des taches (au lieu d'etre empilee avec les
 # autres fenetres Windows Terminal), avec l'icone du compte. Un petit processus cache attend que la
-# fenetre apparaisse (son titre), puis lui donne un identifiant propre au compte et l'icone.
+# fenetre apparaisse (son titre), lui donne un identifiant propre au compte et l'icone, puis la garde.
 $TerminalLookScript = @'
 param([string]$Title, [string]$Title2, [string]$Ico, [string]$AppId, [string]$Name, [string]$Relaunch)
 Add-Type -TypeDefinition @"
 using System;
 using System.Text;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 namespace CsWin {
   [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PropKey { public Guid fmtid; public uint pid; }
@@ -879,48 +880,77 @@ namespace CsWin {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadImage(IntPtr i, string n, uint t, int cx, int cy, uint f);
-    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
     [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore s);
-    public static IntPtr Find(string a, string b) {
-      IntPtr found = IntPtr.Zero;
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr a, IntPtr b);
+    // Rend la memoire du demarrage : ce processus reste tant que le terminal est ouvert
+    public static void Trim() { SetProcessWorkingSetSize(System.Diagnostics.Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); }
+    static readonly List<IntPtr> wins = new List<IntPtr>();
+    static string loaded = ""; static IntPtr big, small;
+    // Un tour : fenetres du compte (gardees une fois trouvees, meme si leur titre change), icone reposee
+    // si elle n'est plus la notre. Rend le nombre de fenetres ouvertes.
+    public static int Step(string a, string b, string ico, string id, string name, string relaunch) {
+      wins.RemoveAll(h => !IsWindow(h));
+      var fresh = new List<IntPtr>();
       EnumWindows((h, l) => {
-        if (!IsWindowVisible(h)) return true;
+        if (wins.Contains(h) || !IsWindowVisible(h)) return true;
         var s = new StringBuilder(512); GetWindowText(h, s, 512); string t = s.ToString();
-        if (t == a || (b.Length > 0 && t == b)) { found = h; return false; }
+        if (t == a || (b.Length > 0 && t == b)) fresh.Add(h);
         return true; }, IntPtr.Zero);
-      return found;
+      IntPtr oldBig = IntPtr.Zero, oldSmall = IntPtr.Zero; bool changed = ico != loaded;
+      if (changed) {
+        IntPtr nb = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10);
+        IntPtr ns = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
+        if (nb != IntPtr.Zero && ns != IntPtr.Zero) { oldBig = big; oldSmall = small; big = nb; small = ns; loaded = ico; } else changed = false;
+      }
+      wins.AddRange(fresh);
+      foreach (IntPtr h in wins) {
+        if (changed || fresh.Contains(h)) { try { Props(h, ico, id, name, relaunch); } catch {} }
+        Icon(h, 1, big); Icon(h, 0, small);
+      }
+      if (oldBig != IntPtr.Zero) DestroyIcon(oldBig);
+      if (oldSmall != IntPtr.Zero) DestroyIcon(oldSmall);
+      return wins.Count;
+    }
+    static void Icon(IntPtr h, int kind, IntPtr want) {
+      IntPtr cur, r;
+      if (want == IntPtr.Zero || SendMessageTimeout(h, 0x7F, (IntPtr)kind, IntPtr.Zero, 2, 500, out cur) == IntPtr.Zero) return;
+      if (cur != want) SendMessageTimeout(h, 0x80, (IntPtr)kind, want, 2, 500, out r);
     }
     static void Set(IPropertyStore s, uint pid, string v) {
       var k = new PropKey(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = pid;
       var pv = new PropVariant(); pv.vt = 31; pv.p = Marshal.StringToCoTaskMemUni(v);
       s.SetValue(ref k, ref pv); Marshal.FreeCoTaskMem(pv.p);
     }
-    public static void Apply(IntPtr h, string ico, string id, string name, string relaunch) {
+    static void Props(IntPtr h, string ico, string id, string name, string relaunch) {
       Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); IPropertyStore s;
       if (SHGetPropertyStoreForWindow(h, ref iid, out s) == 0) {
         Set(s, 2, relaunch); Set(s, 3, ico); Set(s, 4, name); Set(s, 5, id);
         s.Commit(); Marshal.ReleaseComObject(s);
       }
-      IntPtr big = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(11), GetSystemMetrics(12), 0x10);
-      IntPtr small = LoadImage(IntPtr.Zero, ico, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
-      if (big != IntPtr.Zero) SendMessage(h, 0x80, (IntPtr)1, big);
-      if (small != IntPtr.Zero) SendMessage(h, 0x80, IntPtr.Zero, small);
     }
   }
 }
 "@
-for ($i = 0; $i -lt 80; $i++) {
-    $h = [CsWin.Look]::Find($Title, $Title2)
-    if ($h -ne [IntPtr]::Zero) {
-        Start-Sleep -Milliseconds 300; [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch)
-        # Windows Terminal remet parfois sa propre icone quand Claude Code a fini de demarrer (surtout en
-        # reprise de conversation, plus longue a charger) : on la repose deux fois ensuite
-        foreach ($wait in 3000, 8000) { Start-Sleep -Milliseconds $wait; try { [CsWin.Look]::Apply($h, $Ico, $AppId, $Name, $Relaunch) } catch {} }
-        return
-    }
-    Start-Sleep -Milliseconds 250
+# Un seul gardien par compte : il s'occupe de toutes ses fenetres, les nouvelles comprises
+$mx = New-Object Threading.Mutex($false, ("Local\$AppId." + $Title.GetHashCode()))
+try { if (-not $mx.WaitOne(3000)) { return } } catch [Threading.AbandonedMutexException] {}
+# Windows Terminal remet sa propre icone quand il veut (parfois bien apres l'ouverture), et une icone
+# posee disparait avec le processus qui l'a chargee : on reste la tant qu'une fenetre est ouverte.
+$start = Get-Date; $last = $start; $trim = $false
+$icoDir = Split-Path -Path $Ico; $icoMask = (Split-Path -Path $Ico -Leaf) -replace '-[0-9a-f]{8}\.ico$', '-*.ico'
+while (((Get-Date) - $last).TotalSeconds -lt 20) {
+    # Image ou couleur du compte changee : le fichier a un nouveau nom
+    if (-not [IO.File]::Exists($Ico)) { $f = @([IO.Directory]::GetFiles($icoDir, $icoMask))[0]; if ($f) { $Ico = $f } }
+    try { if ([CsWin.Look]::Step($Title, $Title2, $Ico, $AppId, $Name, $Relaunch)) { $last = Get-Date } } catch {}
+    $young = ((Get-Date) - $start).TotalSeconds -lt 20
+    if (-not $young -and -not $trim) { $trim = $true; [GC]::Collect(); [CsWin.Look]::Trim() }
+    Start-Sleep -Milliseconds $(if ($young) { 300 } else { 1500 })
 }
+$mx.ReleaseMutex()
 '@
 function Start-TerminalLook($acc, [string]$title, [string]$title2, [string]$relaunch) {
     $ico = Get-TerminalIcon $acc

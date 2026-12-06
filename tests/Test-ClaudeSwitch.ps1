@@ -578,6 +578,8 @@ try {
     Check 'compagnon : une alerte parle plus gros, avec un bord de couleur' ($big -gt $cmp.SpeechText.FontSize -and $bord -gt 0 -and $cmp.Speech.BorderThickness.Left -eq 0)
     $pw = New-TrayPanel
     Check 'panneau de l''icone : une ligne par compte + 3 actions' (@($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] }).Count -ge (@($script:State.accounts).Count + 3))
+    $accRows = @($pw.FindName('P').Children | Where-Object { $_ -is [Windows.Controls.Border] -and $_.Tag.Kind -eq 'acc' })
+    Check 'panneau de l''icone : bouton terminal sur chaque compte' ($accRows.Count -gt 0 -and @($accRows | Where-Object { $r = $_; @($r.Child.Children | Where-Object { $_.Tag.Kind -eq 'term' -and $_.Tag.Id -eq $r.Tag.Id }).Count -eq 1 }).Count -eq $accRows.Count)
     $pw.Close()
     $script:State.settings | Add-Member -Force companionGlow 'rainbow'; Set-CompColor $cmp '#8CEBD7'
     Check 'compagnon : halo arc-en-ciel' ($cmp.Glow.Visibility -eq 'Visible' -and $cmp.Glow.Fill -is [Windows.Media.SolidColorBrush])
@@ -779,6 +781,21 @@ try {
     $icoT = Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#FF8CC8'; avatar = '' })
     $icoB = [IO.File]::ReadAllBytes($icoT)
     Check 'terminal : icone du compte (.ico, plusieurs tailles)' ($icoB[2] -eq 1 -and [BitConverter]::ToUInt16($icoB, 4) -ge 6 -and $icoB.Length -gt 1000)
+    # Le gardien de la fenetre : pose l'icone, et la repose si le terminal remet la sienne
+    $lkF = Join-Path $tmp 'fenetre.ps1'; [IO.File]::WriteAllText($lkF, $TerminalLookScript, (New-Object Text.UTF8Encoding($true)))
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $lkT = 'Gardien ' + [guid]::NewGuid().ToString('N')
+    $lkW = New-Object Windows.Forms.Form; $lkW.Text = $lkT; $lkW.ShowInTaskbar = $false; $lkW.StartPosition = 'Manual'; $lkW.Location = New-Object Drawing.Point(-3000, -3000); $lkW.Show()
+    Add-Type -Namespace CsTest -Name Ico -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
+    $lkP = Start-Process $PsExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$lkF`" -Title `"$lkT`" -Title2 x -Ico `"$icoT`" -AppId ClaudeSwitch.Test -Name x -Relaunch x"
+    $lkOwn = [Drawing.SystemIcons]::Application.Handle
+    $lkWait = { param($not) $end = (Get-Date).AddSeconds(25); do { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30; $v = [CsTest.Ico]::SendMessage($lkW.Handle, 0x7F, [IntPtr]1, [IntPtr]::Zero) } while ($v -eq $not -and (Get-Date) -lt $end); $v }
+    [void][CsTest.Ico]::SendMessage($lkW.Handle, 0x80, [IntPtr]1, $lkOwn)
+    $lk1 = & $lkWait $lkOwn
+    [void][CsTest.Ico]::SendMessage($lkW.Handle, 0x80, [IntPtr]1, $lkOwn)
+    $lk2 = & $lkWait $lkOwn
+    Check 'terminal : icone du compte posee, et reposee si elle est remplacee' ($lk1 -ne $lkOwn -and $lk2 -eq $lk1) "$lkOwn $lk1 $lk2"
+    $lkW.Close(); if (-not $lkP.HasExited) { $lkP.Kill() }
     Check 'terminal : icone gardee tant que rien ne change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#FF8CC8'; avatar = '' })) -eq $icoT)
     Check 'terminal : nouvelle icone si la couleur change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#8CEBD7'; avatar = '' })) -ne $icoT -and -not (Test-Path $icoT))
     Check 'remise a zero : secondes, millisecondes ou date ISO' ((ConvertFrom-ResetTime 1738425600).Year -eq 2025 -and (ConvertFrom-ResetTime 1738425600000).Year -eq 2025 -and (ConvertFrom-ResetTime '2025-02-01T16:00:00Z').Year -eq 2025 -and $null -eq (ConvertFrom-ResetTime ''))

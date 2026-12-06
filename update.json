@@ -1,16 +1,16 @@
 {
-    "version": "1.41.4",
+    "version": "1.42.0",
     "importance": "normal",
-    "notes": "• Glisser le compagnon est fluide : plus de petits sauts. Il suit la souris à chaque image, et l'aimant n'occupe plus tout l'écran",
+    "notes": "• L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n• L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
     "sha256": {
         "ClaudeSwitch.ps1": "1F10CF83DBC405D99B8D17AFFDA0C2EA7DBEAF38D077AECCAE2435510CD203C8",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
-        "ClaudeSwitch.Sessions.ps1": "7ABAB6EBF004DB4B093A3E80FF3D37FA67892DD787947F7CEB518F784621C2BD",
-        "ClaudeSwitch.Compagnon.ps1": "DD0ED86FFC48233372DA79DF81861B7AD40742B56C9DA3CD473977AA1539A3C0",
+        "ClaudeSwitch.Sessions.ps1": "88EE2D67004469CF8AC847AEFDF41846DD7C4608BF4489F39010AA1E20933B5C",
+        "ClaudeSwitch.Compagnon.ps1": "AE45A43CE560295A7F2B15E783D6B872FD76A86F174D9C1FE3122BCE7480C62D",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
-        "ClaudeSwitch.Icone.ps1": "F2D59F51B26640D19181A176BE59D5F62003C2D4ECEA0055D271295528C0D574",
+        "ClaudeSwitch.Icone.ps1": "B087F6CA0A639C6052EDB21D1958B6B657CC79DC3CFB8283A7D7B3364593CFC6",
         "ClaudeSwitch.xaml": "15E8DC23C94076D2A088B1F2D96DED02BB06C013DA4C77A8F79A450AAB804D1B",
-        "ClaudeSwitch.lang.json": "DA014A33A0631E3BF37121693800A4DBAB04D59AFE18F4B748363AA12FDEC4DA",
+        "ClaudeSwitch.lang.json": "781F3FF290045CCA2E8EECACEEF3907C1473046C42E39CBF1114C9FEDC410BB8",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "DC2DAACA7561A4B083F462C36E007806862B60244224477B18E6A75703694E74",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Glisser le compagnon est fluide : plus de petits sauts. Il suit la souris à chaque image, et l'aimant n'occupe plus tout l'écran",
-        "en": "• Dragging the companion is smooth: no more little jumps. It follows the mouse on every frame, and the magnet no longer covers the whole screen",
-        "es": "• Arrastrar al compañero es fluido: se acabaron los saltitos. Sigue al ratón en cada imagen y el imán ya no ocupa toda la pantalla",
-        "de": "• Den Begleiter zu ziehen ist flüssig: keine kleinen Sprünge mehr. Er folgt der Maus in jedem Bild, und der Magnet belegt nicht mehr den ganzen Bildschirm",
-        "pt": "• Arrastar o companheiro é fluido: acabaram-se os pequenos saltos. Segue o rato em cada imagem e o íman já não ocupa o ecrã inteiro",
-        "pt-BR": "• Arrastar o companheiro ficou fluido: chega de pulinhos. Ele segue o mouse a cada quadro, e o ímã não ocupa mais a tela inteira",
-        "it": "• Trascinare il compagno è fluido: niente più piccoli salti. Segue il mouse a ogni fotogramma e la calamita non occupa più tutto lo schermo",
-        "nl": "• De metgezel slepen gaat vloeiend: geen kleine sprongetjes meer. Hij volgt de muis bij elk beeld en de magneet beslaat niet meer het hele scherm"
+        "fr": "• L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n• L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
+        "en": "• Quick access (icon near the clock) has a small terminal button on each account: new conversation in its last folder, without switching\n• The terminal icon keeps the account's picture as long as it is open, instead of going back to the Windows one",
+        "es": "• El acceso rápido (icono junto al reloj) tiene un pequeño botón de terminal en cada cuenta: conversación nueva en su última carpeta, sin cambiar de cuenta\n• El icono de la terminal conserva la imagen de la cuenta mientras está abierta, en lugar de volver al de Windows",
+        "de": "• Der Schnellzugriff (Symbol neben der Uhr) hat bei jedem Konto eine kleine Terminal-Schaltfläche: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n• Das Terminal-Symbol behält das Bild des Kontos, solange es offen ist, statt zum Windows-Symbol zurückzukehren",
+        "pt": "• O acesso rápido (ícone junto ao relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem mudar de conta\n• O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
+        "pt-BR": "• O acesso rápido (ícone perto do relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem trocar de conta\n• O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
+        "it": "• L'accesso rapido (icona vicino all'orologio) ha un piccolo pulsante terminale su ogni account: nuova conversazione nell'ultima cartella, senza cambiare account\n• L'icona del terminale mantiene l'immagine dell'account finché è aperto, invece di tornare a quella di Windows",
+        "nl": "• Snelle toegang (pictogram bij de klok) heeft bij elk account een kleine terminalknop: nieuw gesprek in de laatste map, zonder te wisselen\n• Het terminalpictogram houdt de afbeelding van het account zolang het open is, in plaats van terug te gaan naar dat van Windows"
     },
     "history": [
+        {
+            "version": "1.42.0",
+            "date": "2026-12-06",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n[fix] L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
+                "en": "[new] Quick access (icon near the clock) has a small terminal button on each account: new conversation in its last folder, without switching\n[fix] The terminal icon keeps the account's picture as long as it is open, instead of going back to the Windows one",
+                "es": "[new] El acceso rápido (icono junto al reloj) tiene un pequeño botón de terminal en cada cuenta: conversación nueva en su última carpeta, sin cambiar de cuenta\n[fix] El icono de la terminal conserva la imagen de la cuenta mientras está abierta, en lugar de volver al de Windows",
+                "de": "[new] Der Schnellzugriff (Symbol neben der Uhr) hat bei jedem Konto eine kleine Terminal-Schaltfläche: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n[fix] Das Terminal-Symbol behält das Bild des Kontos, solange es offen ist, statt zum Windows-Symbol zurückzukehren",
+                "pt": "[new] O acesso rápido (ícone junto ao relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem mudar de conta\n[fix] O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
+                "pt-BR": "[new] O acesso rápido (ícone perto do relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem trocar de conta\n[fix] O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
+                "it": "[new] L'accesso rapido (icona vicino all'orologio) ha un piccolo pulsante terminale su ogni account: nuova conversazione nell'ultima cartella, senza cambiare account\n[fix] L'icona del terminale mantiene l'immagine dell'account finché è aperto, invece di tornare a quella di Windows",
+                "nl": "[new] Snelle toegang (pictogram bij de klok) heeft bij elk account een kleine terminalknop: nieuw gesprek in de laatste map, zonder te wisselen\n[fix] Het terminalpictogram houdt de afbeelding van het account zolang het open is, in plaats van terug te gaan naar dat van Windows"
+            }
+        },
         {
             "version": "1.41.4",
             "date": "2026-12-05",

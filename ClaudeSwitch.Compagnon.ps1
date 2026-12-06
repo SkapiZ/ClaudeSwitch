@@ -1639,7 +1639,7 @@ function Update-CompThink($all) {
 #  Panneau de l'icone pres de l'horloge (clic gauche ou droit) : les comptes avec leur anneau de
 #  quota et l'etat de leurs sessions, les terminaux en cours, quelques actions. Se ferme des qu'on
 #  clique ailleurs, avec Echap, ou peu apres que la souris est partie. Ses gestes passent par
-#  $script:PanelOnPick (@{ Kind = 'acc' | 'session' | 'open' | 'bubble' | 'hide'; Id }).
+#  $script:PanelOnPick (@{ Kind = 'acc' | 'term' | 'session' | 'open' | 'bubble' | 'hide'; Id }).
 # ---------------------------------------------------------------------
 $TrayPanelXaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -1681,6 +1681,21 @@ function New-PanelQuota($q) {
     }
     return $tb
 }
+# Petit bouton terminal d'un compte : nouvelle conversation dans son dernier dossier (sans basculer)
+function Get-LastTermDir($acc) { return [string]@(@($acc.termDirs) | Where-Object { $_ -and (Test-Path -LiteralPath $_) })[0] }
+function New-PanelTermButton($acc) {
+    $b = New-Object Windows.Controls.Border; $b.Width = 26; $b.Height = 26; $b.CornerRadius = 8; $b.HorizontalAlignment = 'Right'; $b.VerticalAlignment = 'Center'
+    $b.Background = [Windows.Media.Brushes]::Transparent; $b.Cursor = 'Hand'; $b.Tag = @{ Kind = 'term'; Id = $acc.id }
+    $gl = New-Object Windows.Controls.TextBlock; $gl.Text = [string][char]0xE756; $gl.FontFamily = 'Segoe MDL2 Assets'; $gl.FontSize = 13; $gl.Foreground = CBrush '#9C93AE'
+    $gl.HorizontalAlignment = 'Center'; $gl.VerticalAlignment = 'Center'; $b.Child = $gl
+    $d = Get-LastTermDir $acc
+    $b.ToolTip = $(if ($d) { T 'tray.term' $d } else { T 'tray.term.pick' })
+    $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#3F3754'; $s.Child.Foreground = CBrush '#FF8CC8' })
+    $b.Add_MouseLeave({ param($s, $e) $s.Background = [Windows.Media.Brushes]::Transparent; $s.Child.Foreground = CBrush '#9C93AE' })
+    $b.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; if ($script:PanelOnPick) { & $script:PanelOnPick $s.Tag } })
+    [Windows.Controls.Grid]::SetColumn($b, 2)
+    return $b
+}
 function New-TrayPanel([bool]$switching = $false) {
     $w = [Windows.Markup.XamlReader]::Parse((Convert-ThemeXaml $TrayPanelXaml (Get-CompTheme)))
     $p = $w.FindName('P')
@@ -1689,7 +1704,7 @@ function New-TrayPanel([bool]$switching = $false) {
     foreach ($a in @($script:State.accounts)) {
         $active = $a.id -eq $script:State.desktopActive
         $g = New-Object Windows.Controls.Grid
-        foreach ($wd in 50, 0) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($wd) { [Windows.GridLength]::new($wd) } else { [Windows.GridLength]::new(1, 'Star') }); $g.ColumnDefinitions.Add($cd) }
+        foreach ($wd in 50, 0, 32) { $cd = New-Object Windows.Controls.ColumnDefinition; $cd.Width = $(if ($wd) { [Windows.GridLength]::new($wd) } else { [Windows.GridLength]::new(1, 'Star') }); $g.ColumnDefinitions.Add($cd) }
         $av = New-CompItem ([pscustomobject]@{ Kind = 'acc'; Acc = $a }) 42
         $av.Cursor = $null; $av.HorizontalAlignment = 'Left'; $av.VerticalAlignment = 'Center'
         [void]$g.Children.Add($av)
@@ -1712,6 +1727,7 @@ function New-TrayPanel([bool]$switching = $false) {
             $tb.Inlines.Add($r1); $tb.Inlines.Add($r2); [void]$info.Children.Add($tb)
         }
         [void]$g.Children.Add($info)
+        [void]$g.Children.Add((New-PanelTermButton $a))
         $row = Add-PanelRow $p $g @{ Kind = 'acc'; Id = $a.id }
         if ($switching) { $row.IsEnabled = $false; $row.Opacity = 0.5 }
     }
