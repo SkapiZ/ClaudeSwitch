@@ -625,6 +625,10 @@ try {
     Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.EyeLO.Visibility -eq 'Visible')
     Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)
     Close-CompFan
+    Set-CompMood 'busy'; $th0 = $cmp.Think.Visibility
+    Open-CompFan; $th1 = $cmp.Think.Visibility; Set-CompMood 'idle'; Set-CompMood 'busy'; $th2 = $cmp.Think.Visibility
+    Close-CompFan; $th3 = $cmp.Think.Visibility; Set-CompMood 'idle'
+    Check 'compagnon : nuage cache tant que les bulles des comptes sont ouvertes' ("$th0 $th1 $th2 $th3" -eq 'Visible Collapsed Collapsed Visible' -and $cmp.Think.Visibility -eq 'Collapsed') "$th0 $th1 $th2 $th3"
     Check 'compagnon : eventail referme' ($cmp.Fan.Children.Count -eq 0 -and $cmp.Card.Visibility -ne 'Visible')
     Invoke-CompReact 'happy' 'bravo'
     Check 'compagnon : reaction contente (yeux plisses) et bulle de texte' ($cmp.Mood -eq 'happy' -and $cmp.HappyEyes.Visibility -eq 'Visible' -and $cmp.SpeechText.Text -eq 'bravo' -and $cmp.Speech.Opacity -eq 1)

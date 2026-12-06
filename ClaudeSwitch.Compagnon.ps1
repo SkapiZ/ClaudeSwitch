@@ -801,7 +801,7 @@ function Set-CompThinkPos($c) {
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
 # sueur (inquiet), contour qui s'illumine en tournant (travaille)
 function Set-CompProps($c, [string]$mood) {
-    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; Glasses = $mood -eq 'busy'; Think = $mood -eq 'busy'; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
+    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; Glasses = $mood -eq 'busy'; Think = $mood -eq 'busy' -and -not $c.FanOpen; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
     # Sourcils : froncés (concentre), releves au milieu (inquiet), hauts (guette ta reponse)
     $brows = @{ busy = @('M 17,16.5 L 28,19.5', 'M 47,16.5 L 36,19.5'); worried = @('M 18,19.5 L 28,15.5', 'M 46,19.5 L 36,15.5'); waiting = @('M 18,17 Q 23,12.5 28,15.5', 'M 36,15.5 Q 41,12.5 46,17'); poke = @('M 18,16 L 28,18.5', 'M 46,16 L 36,18.5') }[$mood]
     if ($brows) { $c.BrowL.Data = [Windows.Media.Geometry]::Parse($brows[0]); $c.BrowR.Data = [Windows.Media.Geometry]::Parse($brows[1]); $c.BrowL.Visibility = 'Visible' } else { $c.BrowL.Visibility = 'Collapsed' }
@@ -1419,6 +1419,7 @@ function Open-CompFan {
     $c.FanOpen = $true; $c.CloseTimer.Stop(); $c.ClearTimer.Stop()
     $c.Fan.Children.Clear(); $c.Card.Visibility = 'Collapsed'
     Hide-CompSay
+    $c.Think.Visibility = 'Collapsed'   # le nuage cacherait la bulle d'un compte
     $entries = @(@($script:State.accounts) | ForEach-Object { [pscustomobject]@{ Kind = 'acc'; Acc = $_ } }) + @([pscustomobject]@{ Kind = 'app'; Acc = $null })
     $n = $entries.Count; $size = 52
     $waT = -1e9; $waB = 1e9; $waL = -1e9; $waR = 1e9
@@ -1472,6 +1473,7 @@ function Close-CompFan {
     if (-not $c.FanOpen) { return }
     $c.FanOpen = $false; $c.CloseTimer.Stop()
     $c.Card.Visibility = 'Collapsed'; $c.HitPad.Visibility = 'Collapsed'
+    if ($c.Mood -eq 'busy') { $c.Think.Visibility = 'Visible'; Start-CompAnim $c.Think ([Windows.UIElement]::OpacityProperty) 1 260 0 -delay 150 }
     if ($script:CompNoAnim) { $c.Fan.Children.Clear(); return }
     foreach ($it in @($c.Fan.Children)) {
         $it.IsHitTestVisible = $false
