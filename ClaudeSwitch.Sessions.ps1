@@ -928,7 +928,11 @@ namespace CsWin {
     static void Props(IntPtr h, string ico, string id, string name, string relaunch) {
       Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"); IPropertyStore s;
       if (SHGetPropertyStoreForWindow(h, ref iid, out s) == 0) {
-        Set(s, 2, relaunch); Set(s, 3, ico); Set(s, 4, name); Set(s, 5, id);
+        // Windows refuse une valeur de plus de 255 caracteres : une commande trop longue est laissee de
+        // cote, elle ne doit jamais empecher l'identifiant (c'est lui qui donne son bouton au compte)
+        if (relaunch.Length <= 255) { try { Set(s, 2, relaunch); Set(s, 4, name); } catch {} }
+        try { Set(s, 3, ico); } catch {}
+        Set(s, 5, id);
         s.Commit(); Marshal.ReleaseComObject(s);
       }
     }
@@ -1200,6 +1204,15 @@ function Rename-Conversation($cv, [string]$name) {
     Write-Log "Conversation $($cv.Id) renommee"
     return $true
 }
+# Commande "nouvelle fenetre" du bouton de la barre des taches : courte (255 caracteres au plus). Le profil
+# Windows Terminal du compte contient deja le lanceur, l'image et la couleur ; le lanceur va dans le dossier.
+function Get-TerminalRelaunch([string]$wt, [string]$prof, [string]$title, [string]$psArgs) {
+    # Raccourci stable de Windows plutot que le dossier de la version installee
+    $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe'
+    if ([IO.File]::Exists($alias)) { $wt = $alias }
+    if ($prof) { return "`"$wt`" -w new -p `"$prof`" --title `"$title`"" }
+    return "`"$wt`" -w new --title `"$title`" --suppressApplicationTitle powershell.exe $psArgs"
+}
 function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$resume = '') {
     if ($resume -and $resume -notmatch '^[0-9a-fA-F-]{36}$') { throw "Conversation inconnue : $resume" }
     $cli = Find-ClaudeCli
@@ -1221,12 +1234,12 @@ function Start-AccountTerminal($acc, [string]$dir, [string]$name = '', [string]$
     if ($wt) {
         # Windows Terminal : ";" separe ses commandes, on n'en laisse aucun
         $title = ('Claude Code - ' + $acc.name) -replace '[;"]', ' '
-        $prof = ''
+        $prof = ''; $p = ''
         try { $p = Update-TerminalProfiles $acc $launcher; if ($p) { $prof = "-p `"$p`" " } } catch { Write-Log "Profils Windows Terminal : $_" }
         $color = $(if ($acc.color -match '^#[0-9A-Fa-f]{6}$') { "--tabColor `"$($acc.color)`" " } else { '' })
         $wtArgs = "-w new $prof--title `"$title`" --suppressApplicationTitle $color-d `"$dir`" `"$PsExe`" $psArgs"
         Start-Process $wt.Source -ArgumentList $wtArgs
-        $relaunch = "`"$($wt.Source)`" $wtArgs"
+        $relaunch = Get-TerminalRelaunch $wt.Source $p $title $psArgs
     } else {
         Start-Process $PsExe -ArgumentList $psArgs -WorkingDirectory $dir
         $title = 'Claude Code · ' + $acc.name

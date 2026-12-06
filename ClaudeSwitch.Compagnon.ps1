@@ -1391,6 +1391,28 @@ function Get-CompFanLayout([int]$n, [double]$waTop, [double]$waBottom, [double]$
     if (($vert -and $pts[0].Y -gt $pts[-1].Y) -or (-not $vert -and $pts[0].X -gt $pts[-1].X)) { [array]::Reverse($pts) }
     return @{ R = $R; Points = $pts }
 }
+# Tout petit bouton terminal en bas a droite de la bulle d'un compte : nouvelle conversation dans son
+# dernier dossier, sans basculer
+function New-CompTermBadge($acc) {
+    $b = New-Object Windows.Controls.Border; $b.Width = 21; $b.Height = 21; $b.CornerRadius = 10.5; $b.BorderThickness = 1.5; $b.Cursor = 'Hand'
+    $b.Background = CBrush '#211C2B'; $b.BorderBrush = CBrush '#5E5672'
+    $b.HorizontalAlignment = 'Right'; $b.VerticalAlignment = 'Bottom'; $b.Margin = '0,0,-5,-5'
+    $b.Tag = [pscustomobject]@{ Kind = 'term'; Acc = $acc }
+    $ic = New-Object Windows.Shapes.Path; $ic.Data = [Windows.Media.Geometry]::Parse('M 0,0 L 3,3 L 0,6 M 4.5,6.5 H 8.5'); $ic.Stroke = CBrush '#F2EEF8'; $ic.StrokeThickness = 1.5
+    $ic.StrokeStartLineCap = 'Round'; $ic.StrokeEndLineCap = 'Round'; $ic.StrokeLineJoin = 'Round'; $ic.HorizontalAlignment = 'Center'; $ic.VerticalAlignment = 'Center'
+    $b.Child = $ic
+    $d = Get-LastTermDir $acc
+    $b.ToolTip = $(if ($d) { T 'tray.term' $d } else { T 'tray.term.pick' })
+    $b.Add_MouseEnter({ param($s, $e) $s.Background = CBrush '#FF8CC8'; $s.BorderBrush = CBrush '#FF8CC8'; $s.Child.Stroke = CBrush '#1A1622' })
+    $b.Add_MouseLeave({ param($s, $e) $s.Background = CBrush '#211C2B'; $s.BorderBrush = CBrush '#5E5672'; $s.Child.Stroke = CBrush '#F2EEF8' })
+    $b.Add_MouseLeftButtonUp({ param($s, $e)
+        $e.Handled = $true
+        $entry = $s.Tag
+        Close-CompFan
+        if ($script:CompOnPick) { & $script:CompOnPick $entry }
+    })
+    return $b
+}
 function Open-CompFan {
     $c = $script:Comp
     if ($c.FanOpen) { return }
@@ -1414,6 +1436,7 @@ function Open-CompFan {
         $x = $lay.Points[$i].X; $y = $lay.Points[$i].Y
         $it = New-CompItem $entries[$i] $size
         $it.Tag = [pscustomobject]@{ Entry = $entries[$i]; X = $x; Y = $y }
+        if ($entries[$i].Kind -eq 'acc') { [void]$it.Children.Add((New-CompTermBadge $entries[$i].Acc)) }
         [Windows.Controls.Canvas]::SetLeft($it, $x - $size / 2); [Windows.Controls.Canvas]::SetTop($it, $y - $size / 2)
         $grp = New-Object Windows.Media.TransformGroup
         $sc = New-Object Windows.Media.ScaleTransform; $mv = New-Object Windows.Media.TranslateTransform

@@ -504,7 +504,7 @@ try {
     $cur = [Windows.Forms.Cursor]::Position; $l0 = $cmp.Window.Left; $t0 = $cmp.Window.Top
     $cmp.Drag = @{ X = $cur.X - 40; Y = $cur.Y - 30; L = $l0; T = $t0; Moved = $true; PX = $cur.X; PY = $cur.Y; DirX = 0; DirY = 0; Flips = @(); Dizzy = $false }
     $stepErr = Throws { Step-CompDrag }
-    $followOk = [Math]::Abs($cmp.Window.Left - ($l0 + 40 / $cmp.Scale)) -lt 1.5 -and [Math]::Abs($cmp.Window.Top - ($t0 + 30 / $cmp.Scale)) -lt 1.5
+    $followOk = $null -ne $cmp.Drag.LX -and [Math]::Abs($cmp.Window.Left - ($l0 + ($cmp.Drag.LX - $cmp.Drag.X) / $cmp.Scale)) -lt 1.5 -and [Math]::Abs($cmp.Window.Top - ($t0 + ($cmp.Drag.LY - $cmp.Drag.Y) / $cmp.Scale)) -lt 1.5
     $cmp.Drag = $null
     Check 'compagnon : glisser, il suit le curseur (gauche et haut ensemble)' ($stepErr -eq '' -and $followOk) "$stepErr / $($cmp.Window.Left),$($cmp.Window.Top) depuis $l0,$t0"
     $script:CompNoAnim = $true
@@ -586,6 +586,12 @@ try {
     $script:State.settings.PSObject.Properties.Remove('companionGlow'); Set-CompColor $cmp '#8CEBD7'
     Open-CompFan
     Check 'compagnon : eventail = les comptes + l''app' ($cmp.Fan.Children.Count -eq 3 -and $cmp.FanOpen)
+    $tbs = @(foreach ($f0 in @($cmp.Fan.Children)) { , @($f0.Children | Where-Object { $_ -is [Windows.Controls.Border] -and $_.Tag.Kind -eq 'term' }) })
+    $oldPick = $script:CompOnPick; $script:picked = $null; $script:CompOnPick = { param($entry) $script:picked = $entry }
+    $up = New-Object Windows.Input.MouseButtonEventArgs([Windows.Input.Mouse]::PrimaryDevice, 0, 'Left'); $up.RoutedEvent = [Windows.UIElement]::MouseLeftButtonUpEvent
+    $tbs[0][0].RaiseEvent($up); $script:CompOnPick = $oldPick
+    Check 'compagnon : petit bouton terminal sur la bulle de chaque compte, clic = terminal et pas de bascule' ($tbs[0].Count -eq 1 -and $tbs[1].Count -eq 1 -and $tbs[2].Count -eq 0 -and $script:picked.Kind -eq 'term' -and $script:picked.Acc.id -eq @($script:State.accounts)[0].id)
+    Open-CompFan
     $it = $cmp.Fan.Children[1]; Show-CompCard $it.Tag.Entry $it.Tag.X $it.Tag.Y
     $allText = { param($el) @(if ($el -is [Windows.Controls.TextBlock]) { if ($el.Inlines.Count) { (@($el.Inlines | ForEach-Object { $_.Text }) -join '') } else { $el.Text } } elseif ($el -is [Windows.Controls.Panel]) { foreach ($ch in $el.Children) { & $allText $ch } } elseif ($el -is [Windows.Controls.Border] -and $el.Child) { & $allText $el.Child }) }
     $cardText = (@(foreach ($ch in $cmp.CardBody.Children) { & $allText $ch }) -join '|')
@@ -787,7 +793,7 @@ try {
     $lkT = 'Gardien ' + [guid]::NewGuid().ToString('N')
     $lkW = New-Object Windows.Forms.Form; $lkW.Text = $lkT; $lkW.ShowInTaskbar = $false; $lkW.StartPosition = 'Manual'; $lkW.Location = New-Object Drawing.Point(-3000, -3000); $lkW.Show()
     Add-Type -Namespace CsTest -Name Ico -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
-    $lkP = Start-Process $PsExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$lkF`" -Title `"$lkT`" -Title2 x -Ico `"$icoT`" -AppId ClaudeSwitch.Test -Name x -Relaunch x"
+    $lkP = Start-Process $PsExe -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$lkF`" -Title `"$lkT`" -Title2 x -Ico `"$icoT`" -AppId ClaudeSwitch.Test -Name x -Relaunch $('x' * 400)"
     $lkOwn = [Drawing.SystemIcons]::Application.Handle
     $lkWait = { param($not) $end = (Get-Date).AddSeconds(25); do { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30; $v = [CsTest.Ico]::SendMessage($lkW.Handle, 0x7F, [IntPtr]1, [IntPtr]::Zero) } while ($v -eq $not -and (Get-Date) -lt $end); $v }
     [void][CsTest.Ico]::SendMessage($lkW.Handle, 0x80, [IntPtr]1, $lkOwn)
@@ -795,6 +801,21 @@ try {
     [void][CsTest.Ico]::SendMessage($lkW.Handle, 0x80, [IntPtr]1, $lkOwn)
     $lk2 = & $lkWait $lkOwn
     Check 'terminal : icone du compte posee, et reposee si elle est remplacee' ($lk1 -ne $lkOwn -and $lk2 -eq $lk1) "$lkOwn $lk1 $lk2"
+    Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices;
+public static class CsTestId {
+  [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct K { public Guid f; public uint p; }
+  [StructLayout(LayoutKind.Explicit)] public struct V { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(16)] public IntPtr q; }
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+  public interface S { void GetCount(out uint c); void GetAt(uint i, out K k); void GetValue(ref K k, out V v); }
+  [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid i, [MarshalAs(UnmanagedType.Interface)] out S s);
+  public static string Get(IntPtr h) { Guid i = typeof(S).GUID; S s; if (SHGetPropertyStoreForWindow(h, ref i, out s) != 0) return "";
+    K k = new K(); k.f = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.p = 5; V v; s.GetValue(ref k, out v); return v.vt == 31 ? Marshal.PtrToStringUni(v.p) : ""; }
+}
+"@
+    Check 'terminal : son propre bouton dans la barre des taches, meme si la commande de relance est trop longue' ([CsTestId]::Get($lkW.Handle) -eq 'ClaudeSwitch.Test') ([CsTestId]::Get($lkW.Handle))
+    $rlT = Get-TerminalRelaunch 'C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.24.11911.0_x64__8wekyb3d8bbwe\wt.exe' 'Claude Switch - Un nom de compte' 'Claude Code - Un nom de compte' '-File x'
+    Check 'terminal : commande de relance assez courte pour Windows' ($rlT.Length -le 255 -and $rlT -like '*-p "Claude Switch - Un nom de compte"*') "$($rlT.Length) $rlT"
     $lkW.Close(); if (-not $lkP.HasExited) { $lkP.Kill() }
     Check 'terminal : icone gardee tant que rien ne change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#FF8CC8'; avatar = '' })) -eq $icoT)
     Check 'terminal : nouvelle icone si la couleur change' ((Get-TerminalIcon ([pscustomobject]@{ id = 'ic'; name = 'Icone'; color = '#8CEBD7'; avatar = '' })) -ne $icoT -and -not (Test-Path $icoT))

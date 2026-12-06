@@ -381,7 +381,7 @@ function Show-TrayPanel {
     $lt.Start()
     $script:TrayPanel = $w
 }
-# Bouton terminal du panneau : dernier dossier du compte, sinon on le demande
+# Bouton terminal du panneau et des bulles du compagnon : dernier dossier du compte, sinon on le demande
 function Open-TrayTerminal([string]$id) {
     [void](Sync-State)
     $acc = Get-Acc $id; if (-not $acc) { return }
@@ -419,7 +419,7 @@ $script:PanelOnPick = { param($pick)
 
 # Compagnon flottant (reglage "bubble") : voir New-Companion. Ses gestes passent par ici.
 $script:Comp = $null; $script:CompSess = @{}; $script:TrayReady = $false
-$script:CompOnPick = { param($entry) if ($entry.Kind -eq 'app') { Open-AppWindow } else { Invoke-TraySwitch $entry.Acc.id } }
+$script:CompOnPick = { param($entry) if ($entry.Kind -eq 'app') { Open-AppWindow } elseif ($entry.Kind -eq 'term') { Open-TrayTerminal $entry.Acc.id } else { Invoke-TraySwitch $entry.Acc.id } }
 $script:CompOnMenu = { param($what)
     switch ($what) {
         'open' { Open-AppWindow }

@@ -1,14 +1,14 @@
 {
-    "version": "1.42.0",
+    "version": "1.43.0",
     "importance": "normal",
-    "notes": "• L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n• L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
+    "notes": "• Petit bouton terminal sur la bulle de chaque compte (compagnon) et dans le panneau près de l'horloge : nouvelle conversation dans son dernier dossier, sans basculer\n• Barre des tâches : le terminal d'un compte a de nouveau son propre bouton avec l'image du compte, et la garde tant qu'il est ouvert",
     "sha256": {
         "ClaudeSwitch.ps1": "1F10CF83DBC405D99B8D17AFFDA0C2EA7DBEAF38D077AECCAE2435510CD203C8",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
-        "ClaudeSwitch.Sessions.ps1": "88EE2D67004469CF8AC847AEFDF41846DD7C4608BF4489F39010AA1E20933B5C",
-        "ClaudeSwitch.Compagnon.ps1": "AE45A43CE560295A7F2B15E783D6B872FD76A86F174D9C1FE3122BCE7480C62D",
+        "ClaudeSwitch.Sessions.ps1": "09BA9AB3202E0C04EDF0FD37E4D9B5BF5DF588FB9BD54B06DEA032EFE38B388E",
+        "ClaudeSwitch.Compagnon.ps1": "D06599954ED6E63A2C441F96BA6156B767341DFC9A1FE97763FDE6753AB77B5B",
         "ClaudeSwitch.Duo.ps1": "14F539419842930D1C4B028B2A2552D4E2672186ACEA3C88E1E63D6D1FBD8C6D",
-        "ClaudeSwitch.Icone.ps1": "B087F6CA0A639C6052EDB21D1958B6B657CC79DC3CFB8283A7D7B3364593CFC6",
+        "ClaudeSwitch.Icone.ps1": "4CB6E2556B1233036F7C8368E337B55CA14B18FA7C1865555B96D2B29D06217B",
         "ClaudeSwitch.xaml": "15E8DC23C94076D2A088B1F2D96DED02BB06C013DA4C77A8F79A450AAB804D1B",
         "ClaudeSwitch.lang.json": "781F3FF290045CCA2E8EECACEEF3907C1473046C42E39CBF1114C9FEDC410BB8",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
@@ -38,29 +38,29 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n• L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
-        "en": "• Quick access (icon near the clock) has a small terminal button on each account: new conversation in its last folder, without switching\n• The terminal icon keeps the account's picture as long as it is open, instead of going back to the Windows one",
-        "es": "• El acceso rápido (icono junto al reloj) tiene un pequeño botón de terminal en cada cuenta: conversación nueva en su última carpeta, sin cambiar de cuenta\n• El icono de la terminal conserva la imagen de la cuenta mientras está abierta, en lugar de volver al de Windows",
-        "de": "• Der Schnellzugriff (Symbol neben der Uhr) hat bei jedem Konto eine kleine Terminal-Schaltfläche: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n• Das Terminal-Symbol behält das Bild des Kontos, solange es offen ist, statt zum Windows-Symbol zurückzukehren",
-        "pt": "• O acesso rápido (ícone junto ao relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem mudar de conta\n• O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
-        "pt-BR": "• O acesso rápido (ícone perto do relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem trocar de conta\n• O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
-        "it": "• L'accesso rapido (icona vicino all'orologio) ha un piccolo pulsante terminale su ogni account: nuova conversazione nell'ultima cartella, senza cambiare account\n• L'icona del terminale mantiene l'immagine dell'account finché è aperto, invece di tornare a quella di Windows",
-        "nl": "• Snelle toegang (pictogram bij de klok) heeft bij elk account een kleine terminalknop: nieuw gesprek in de laatste map, zonder te wisselen\n• Het terminalpictogram houdt de afbeelding van het account zolang het open is, in plaats van terug te gaan naar dat van Windows"
+        "fr": "• Petit bouton terminal sur la bulle de chaque compte (compagnon) et dans le panneau près de l'horloge : nouvelle conversation dans son dernier dossier, sans basculer\n• Barre des tâches : le terminal d'un compte a de nouveau son propre bouton avec l'image du compte, et la garde tant qu'il est ouvert",
+        "en": "• Small terminal button on each account's bubble (companion) and in the panel near the clock: new conversation in its last folder, without switching\n• Taskbar: an account's terminal has its own button with the account's picture again, and keeps it as long as it is open",
+        "es": "• Pequeño botón de terminal en la burbuja de cada cuenta (compañero) y en el panel junto al reloj: conversación nueva en su última carpeta, sin cambiar de cuenta\n• Barra de tareas: la terminal de una cuenta vuelve a tener su propio botón con la imagen de la cuenta, y la conserva mientras está abierta",
+        "de": "• Kleine Terminal-Schaltfläche an der Blase jedes Kontos (Begleiter) und im Fenster neben der Uhr: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n• Taskleiste: Das Terminal eines Kontos hat wieder eine eigene Schaltfläche mit dem Bild des Kontos und behält es, solange es offen ist",
+        "pt": "• Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel junto ao relógio: nova conversa na última pasta, sem mudar de conta\n• Barra de tarefas: o terminal de uma conta volta a ter o seu próprio botão com a imagem da conta, e mantém-na enquanto está aberto",
+        "pt-BR": "• Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel perto do relógio: nova conversa na última pasta, sem trocar de conta\n• Barra de tarefas: o terminal de uma conta volta a ter seu próprio botão com a imagem da conta, e a mantém enquanto está aberto",
+        "it": "• Piccolo pulsante terminale sulla bolla di ogni account (compagno) e nel pannello vicino all'orologio: nuova conversazione nell'ultima cartella, senza cambiare account\n• Barra delle applicazioni: il terminale di un account ha di nuovo il suo pulsante con l'immagine dell'account, e la mantiene finché è aperto",
+        "nl": "• Kleine terminalknop op de bubbel van elk account (metgezel) en in het paneel bij de klok: nieuw gesprek in de laatste map, zonder te wisselen\n• Taakbalk: de terminal van een account heeft weer een eigen knop met de afbeelding van het account, en houdt die zolang hij open is"
     },
     "history": [
         {
-            "version": "1.42.0",
+            "version": "1.43.0",
             "date": "2026-12-06",
             "importance": "normal",
             "notes": {
-                "fr": "[new] L'accès rapide (icône près de l'horloge) a un petit bouton terminal sur chaque compte : nouvelle conversation dans son dernier dossier, sans basculer\n[fix] L'icône du terminal garde l'image du compte tant qu'il est ouvert, au lieu de revenir à celle de Windows",
-                "en": "[new] Quick access (icon near the clock) has a small terminal button on each account: new conversation in its last folder, without switching\n[fix] The terminal icon keeps the account's picture as long as it is open, instead of going back to the Windows one",
-                "es": "[new] El acceso rápido (icono junto al reloj) tiene un pequeño botón de terminal en cada cuenta: conversación nueva en su última carpeta, sin cambiar de cuenta\n[fix] El icono de la terminal conserva la imagen de la cuenta mientras está abierta, en lugar de volver al de Windows",
-                "de": "[new] Der Schnellzugriff (Symbol neben der Uhr) hat bei jedem Konto eine kleine Terminal-Schaltfläche: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n[fix] Das Terminal-Symbol behält das Bild des Kontos, solange es offen ist, statt zum Windows-Symbol zurückzukehren",
-                "pt": "[new] O acesso rápido (ícone junto ao relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem mudar de conta\n[fix] O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
-                "pt-BR": "[new] O acesso rápido (ícone perto do relógio) tem um pequeno botão de terminal em cada conta: nova conversa na última pasta, sem trocar de conta\n[fix] O ícone do terminal mantém a imagem da conta enquanto está aberto, em vez de voltar ao do Windows",
-                "it": "[new] L'accesso rapido (icona vicino all'orologio) ha un piccolo pulsante terminale su ogni account: nuova conversazione nell'ultima cartella, senza cambiare account\n[fix] L'icona del terminale mantiene l'immagine dell'account finché è aperto, invece di tornare a quella di Windows",
-                "nl": "[new] Snelle toegang (pictogram bij de klok) heeft bij elk account een kleine terminalknop: nieuw gesprek in de laatste map, zonder te wisselen\n[fix] Het terminalpictogram houdt de afbeelding van het account zolang het open is, in plaats van terug te gaan naar dat van Windows"
+                "fr": "[new] Petit bouton terminal sur la bulle de chaque compte (compagnon) et dans le panneau près de l'horloge : nouvelle conversation dans son dernier dossier, sans basculer\n[fix] Barre des tâches : le terminal d'un compte a de nouveau son propre bouton avec l'image du compte, et la garde tant qu'il est ouvert",
+                "en": "[new] Small terminal button on each account's bubble (companion) and in the panel near the clock: new conversation in its last folder, without switching\n[fix] Taskbar: an account's terminal has its own button with the account's picture again, and keeps it as long as it is open",
+                "es": "[new] Pequeño botón de terminal en la burbuja de cada cuenta (compañero) y en el panel junto al reloj: conversación nueva en su última carpeta, sin cambiar de cuenta\n[fix] Barra de tareas: la terminal de una cuenta vuelve a tener su propio botón con la imagen de la cuenta, y la conserva mientras está abierta",
+                "de": "[new] Kleine Terminal-Schaltfläche an der Blase jedes Kontos (Begleiter) und im Fenster neben der Uhr: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n[fix] Taskleiste: Das Terminal eines Kontos hat wieder eine eigene Schaltfläche mit dem Bild des Kontos und behält es, solange es offen ist",
+                "pt": "[new] Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel junto ao relógio: nova conversa na última pasta, sem mudar de conta\n[fix] Barra de tarefas: o terminal de uma conta volta a ter o seu próprio botão com a imagem da conta, e mantém-na enquanto está aberto",
+                "pt-BR": "[new] Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel perto do relógio: nova conversa na última pasta, sem trocar de conta\n[fix] Barra de tarefas: o terminal de uma conta volta a ter seu próprio botão com a imagem da conta, e a mantém enquanto está aberto",
+                "it": "[new] Piccolo pulsante terminale sulla bolla di ogni account (compagno) e nel pannello vicino all'orologio: nuova conversazione nell'ultima cartella, senza cambiare account\n[fix] Barra delle applicazioni: il terminale di un account ha di nuovo il suo pulsante con l'immagine dell'account, e la mantiene finché è aperto",
+                "nl": "[new] Kleine terminalknop op de bubbel van elk account (metgezel) en in het paneel bij de klok: nieuw gesprek in de laatste map, zonder te wisselen\n[fix] Taakbalk: de terminal van een account heeft weer een eigen knop met de afbeelding van het account, en houdt die zolang hij open is"
             }
         },
         {
