@@ -474,8 +474,9 @@ function Set-CompStyle($c, [string]$style) {
 # Visage au choix (onglet Cosmetique) : taille de la bouche, des yeux et des joues (100 = d'origine),
 # options de $CompOptions
 $CompFaceRange = @{ compMouth = @(70, 220); compEyes = @(70, 140); compCheeks = @(0, 200) }
-function Get-CompFaceK([string]$name) { $v = 100; try { $v = [double](Get-CompSetting $name 100) } catch {}; [Math]::Max($CompFaceRange[$name][0], [Math]::Min($CompFaceRange[$name][1], $v)) / 100.0 }
-function Get-CompFaceSig { @(foreach ($k in @('compMouth', 'compEyes', 'compCheeks') + @($CompOptions.Keys)) { Get-Setting $k '' }) -join '|' }
+# Reglage vide = taille d'origine ([double]'' vaut 0 : il aurait une bouche minuscule et plus de joues)
+function Get-CompFaceK([string]$name) { $v = 100; try { $r = Get-CompSetting $name 100; if ("$r" -ne '') { $v = [double]$r } } catch {}; [Math]::Max($CompFaceRange[$name][0], [Math]::Min($CompFaceRange[$name][1], $v)) / 100.0 }
+function Get-CompFaceSig { @(foreach ($k in 'compMouth', 'compEyes', 'compCheeks') { Get-CompFaceK $k }) + @(foreach ($k in $CompOptions.Keys) { Get-Setting $k '' }) -join '|' }
 # Forme des yeux. Endormi : un coeur ou une etoile ecrases ne ressemblent a rien, ce sont des yeux fermes.
 # Content : les etoiles et les coeurs restent, ils disent deja la joie.
 function Set-CompEyes($c, [string]$mood) {

@@ -1,12 +1,12 @@
 {
-    "version": "1.47.0",
+    "version": "1.48.0",
     "importance": "normal",
     "notes": "• Compagnon à personnaliser : bouche, yeux, joues, chapeaux, lunettes, tour de cou et couleur au choix\n• Des options propres à chacun : oreilles et taches du chien, moustaches et pelage du chat, antennes du robot, forme du fantôme et du pixel…\n• Chaque choix montre l'image de ce que ça donne\n• Six allures : bulle, chien, chat, robot, fantôme et pixel\n• L'icône de Claude Switch revient dans la barre des tâches, à la place de celle de PowerShell\n• Le museau du chien ne passe plus devant ses yeux",
     "sha256": {
         "ClaudeSwitch.ps1": "3475E1027AAF835C84A0BD82889D32B066FA2F98F74F8744389F2A7AD6C2F23D",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "EB21756B7653823B2F23C3E224BE52E61B0EFB4E8A288ED1C89569A8B0E3E465",
-        "ClaudeSwitch.Compagnon.ps1": "AE962727A78F9EE461C86A5038659AF2A5A89AFF3C7A4DE2EEE25F993A07C442",
+        "ClaudeSwitch.Compagnon.ps1": "9EC2BD6339A058A850B52D21A8F02FD51FEC62682D0BB74EC3B5B3E08BBB6AB4",
         "ClaudeSwitch.Duo.ps1": "FA5EA3CBFAAD223C110CCD73561D4D29AB3ADED87272A13B879F743DE6B533A6",
         "ClaudeSwitch.Icone.ps1": "F56834CC9BB5084052186D6FD1EF787497339B318AE1653B330929F69D4D5228",
         "ClaudeSwitch.xaml": "2A4101575ECBA20C4625C5372EA1E0C31D6B34EF98874D716B85A392214ABBE0",
@@ -49,7 +49,7 @@
     },
     "history": [
         {
-            "version": "1.47.0",
+            "version": "1.48.0",
             "date": "2026-12-07",
             "importance": "normal",
             "notes": {

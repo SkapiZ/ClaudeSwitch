@@ -636,6 +636,14 @@ try {
     $script:State.settings | Add-Member -Force compDogSpot 'eye'; Set-CompStyle $cmp 'chat'; $o1 = & $optOn; Set-CompStyle $cmp 'chien'; $o2 = & $optOn
     $script:State.settings.PSObject.Properties.Remove('compDogSpot')
     Check 'compagnon : option propre a une allure' ($o1 -eq '' -and $o2 -eq 'compDogSpot_eye')
+    # Jamais touche aux curseurs : taille d'origine, meme apres la surveillance des reglages ou avec un reglage vide
+    foreach ($k in 'compMouth', 'compEyes', 'compCheeks') { $script:State.settings.PSObject.Properties.Remove($k) }
+    [void](Get-CompFaceSig); $k1 = @('compMouth', 'compEyes', 'compCheeks' | ForEach-Object { Get-CompFaceK $_ }) -join ','
+    foreach ($k in 'compMouth', 'compEyes', 'compCheeks') { $script:State.settings | Add-Member -Force $k '' }
+    $k2 = @('compMouth', 'compEyes', 'compCheeks' | ForEach-Object { Get-CompFaceK $_ }) -join ','
+    $script:State.settings.compCheeks = 0; $k3 = Get-CompFaceK 'compCheeks'
+    foreach ($k in 'compMouth', 'compEyes', 'compCheeks') { $script:State.settings.PSObject.Properties.Remove($k) }
+    Check 'compagnon : visage d''origine tant qu''on n''a rien regle' ($k1 -eq '1,1,1' -and $k2 -eq '1,1,1' -and $k3 -eq 0) "$k1 / $k2 / $k3"
     # Les etats (travail, attente, sommeil...) ne defont pas le style choisi, et il revient ensuite
     $mood0 = $cmp.Mood
     $pick = [ordered]@{ compMouthKind = 'open'; compEyeKind = 'star'; compAcc = 'cap'; compGlass = 'sun'; compNeck = 'scarf'; compDogEars = 'up'; compEyes = 140; compMouth = 180 }
