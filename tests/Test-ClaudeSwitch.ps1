@@ -613,13 +613,29 @@ try {
     Set-CompStyle $cmp 'chien'
     Check 'compagnon : allure chien = oreilles tombantes + truffe' ($cmp.DogEarL.Visibility -eq 'Visible' -and $cmp.DogNose.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.DogEarL.Fill -is [Windows.Media.SolidColorBrush] -and $cmp.DogTongue.Visibility -eq 'Visible')
     # Visage au choix : tailles, forme de la bouche, accessoire ; valeurs folles ramenees aux limites
+    $optOn = { (@($cmp.Opts | Where-Object { $_.El.Visibility -eq 'Visible' } | ForEach-Object { "$($_.Key)_$($_.Value)" }) | Sort-Object) -join ',' }
     foreach ($kv in @(@('compMouth', 200), @('compEyes', 130), @('compCheeks', 0), @('compMouthKind', 'open'), @('compAcc', 'bow'))) { $script:State.settings | Add-Member -Force $kv[0] $kv[1] }
     Set-CompFace $cmp
-    Check 'compagnon : visage au choix (bouche, yeux, joues, forme, accessoire)' ($cmp.Mouth.RenderTransform.ScaleX -eq 2 -and $cmp.EyeL.LayoutTransform.ScaleX -eq 1.3 -and $cmp.BlushL.Visibility -eq 'Collapsed' -and $cmp.Mouth.Fill -and $cmp.DogTongue.Visibility -eq 'Collapsed' -and $cmp.AccBow.Visibility -eq 'Visible' -and $cmp.AccCrown.Visibility -eq 'Collapsed')
+    Check 'compagnon : visage au choix (bouche, yeux, joues, forme, accessoire)' ($cmp.Mouth.RenderTransform.ScaleX -eq 2 -and $cmp.EyeL.LayoutTransform.ScaleX -eq 1.3 -and $cmp.BlushL.Visibility -eq 'Collapsed' -and $cmp.Mouth.Fill -and $cmp.DogTongue.Visibility -eq 'Collapsed' -and (& $optOn) -eq 'compAcc_bow')
     $script:State.settings.compMouth = 9999; $script:State.settings.compMouthKind = 'zzz'; $script:State.settings.compAcc = 'zzz'
-    Check 'compagnon : visage, valeurs inconnues sans danger' ((Throws { Set-CompFace $cmp }) -eq '' -and $cmp.Mouth.RenderTransform.ScaleX -eq 2.2 -and $cmp.DogTongue.Visibility -eq 'Visible' -and $cmp.AccBow.Visibility -eq 'Collapsed')
+    Check 'compagnon : visage, valeurs inconnues sans danger' ((Throws { Set-CompFace $cmp }) -eq '' -and $cmp.Mouth.RenderTransform.ScaleX -eq 2.2 -and $cmp.DogTongue.Visibility -eq 'Visible' -and (& $optOn) -eq '')
     foreach ($k in 'compMouth', 'compEyes', 'compCheeks', 'compMouthKind', 'compAcc') { $script:State.settings.PSObject.Properties.Remove($k) }
     Set-CompFace $cmp
+    # Chaque option : ses valeurs ont un nom, un effet visible, et une image ; celles d'une allure ne touchent qu'elle
+    $badOpt = @(foreach ($k in $CompOptions.Keys) {
+            $o = $CompOptions[$k]; $st = $(if ($o.Style) { $o.Style } else { 'blob' }); $seen = @{}
+            foreach ($v in $o.Values) {
+                if ((T "opt.$k.$v") -eq "opt.$k.$v") { "$k.$v sans nom" }
+                $im = Get-CompTile $st '#FF8CC8' @{ $k = $v } $o.Crop
+                $px = New-Object byte[] ($im.PixelWidth * $im.PixelHeight * 4); $im.CopyPixels($px, $im.PixelWidth * 4, 0)
+                $hx = [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash($px)); if ($seen[$hx]) { "$k.$v identique a $($seen[$hx])" }; $seen[$hx] = $v
+            }
+        })
+    Check 'compagnon : chaque option a un nom et une image differente' ($badOpt.Count -eq 0) ($badOpt -join ', ')
+    Check 'compagnon : options reprises dans la configuration sauvegardee' ((@($CompOptions.Keys) -join ',') -eq ($CompOptionKeys -join ',') -and $null -eq $script:CompTry)
+    $script:State.settings | Add-Member -Force compDogSpot 'eye'; Set-CompStyle $cmp 'chat'; $o1 = & $optOn; Set-CompStyle $cmp 'chien'; $o2 = & $optOn
+    $script:State.settings.PSObject.Properties.Remove('compDogSpot')
+    Check 'compagnon : option propre a une allure' ($o1 -eq '' -and $o2 -eq 'compDogSpot_eye')
     Set-CompStyle $cmp 'lapin'; Check 'compagnon : allure retiree -> bulle' ($cmp.Style -eq 'blob'); Set-CompStyle $cmp 'chien'
     # Nom : dans le salut et en tete du menu ; vide = rien de change
     $script:State.settings | Add-Member -Force companionName '  Médor   le  chien '

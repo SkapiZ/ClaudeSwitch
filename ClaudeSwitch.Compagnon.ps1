@@ -66,12 +66,37 @@ $CompanionXaml = @'
         <Path x:Name="EarR" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 57,27 Q 58,5 53,-2 Q 42,3 34,10 Z" Visibility="Collapsed" RenderTransformOrigin="0.65,0.95"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
         <Path x:Name="EarInL" Fill="#FF9EC0" Opacity="0.85" Data="M 12,15 Q 12,7 14,4 Q 19,7 23,10 Z" Visibility="Collapsed"/>
         <Path x:Name="EarInR" Fill="#FF9EC0" Opacity="0.85" Data="M 52,15 Q 52,7 50,4 Q 45,7 41,10 Z" Visibility="Collapsed"/>
+        <!-- Options au choix, derriere la tete -->
+        <Canvas x:Name="O_compBlob_sprout" Visibility="Collapsed">
+          <Path Stroke="ForestGreen" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 32,6 Q 30.5,-1 32,-7"/>
+          <Path Fill="YellowGreen" Stroke="ForestGreen" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M 32,-6 C 27,-16 18,-15 16,-9 C 20,-3 27,-3 32,-6 Z M 32,-6 C 36,-17 46,-17 49,-11 C 45,-4 37,-3 32,-6 Z"/>
+        </Canvas>
+        <Path x:Name="O_compBlob_horns" Fill="Ivory" Stroke="Tan" StrokeThickness="2" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 11,15 C 3,9 2,-1 8,-9 C 9,-2 14,3 22,7 Z M 53,15 C 61,9 62,-1 56,-9 C 55,-2 50,3 42,7 Z"/>
+        <Path x:Name="O_compBlob_tuft" Tag="body" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 26,8 Q 19,-6 28,-5 Q 30,1 32,6 Q 32,-11 41,-5 Q 37,1 37,8 Z"/>
+        <Path x:Name="O_compDogEars_up" Tag="dark" StrokeThickness="2.4" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 6,24 Q 0,4 8,-7 Q 20,-3 28,9 Z M 58,24 Q 64,4 56,-7 Q 44,-3 36,9 Z"/>
+        <Canvas x:Name="O_compRobotTop_two" Visibility="Collapsed">
+          <Path Tag="line" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 22,5 L 16,-7 M 42,5 L 48,-7"/>
+          <Ellipse Tag="body" Width="9" Height="9" Canvas.Left="10.5" Canvas.Top="-14" StrokeThickness="2"/>
+          <Ellipse Tag="body" Width="9" Height="9" Canvas.Left="44.5" Canvas.Top="-14" StrokeThickness="2"/>
+        </Canvas>
+        <Canvas x:Name="O_compRobotFace_bolts" Visibility="Collapsed">
+          <Rectangle Tag="dark" Width="12" Height="17" Canvas.Left="-5" Canvas.Top="24" RadiusX="3.5" RadiusY="3.5" StrokeThickness="2"/>
+          <Rectangle Tag="dark" Width="12" Height="17" Canvas.Left="57" Canvas.Top="24" RadiusX="3.5" RadiusY="3.5" StrokeThickness="2"/>
+        </Canvas>
         <Line x:Name="Antenna" X1="32" Y1="4" X2="32" Y2="-9" StrokeThickness="2.5" StrokeStartLineCap="Round" Visibility="Collapsed"/>
         <Ellipse x:Name="AntBall" Width="10" Height="10" Canvas.Left="27" Canvas.Top="-16" StrokeThickness="2" Visibility="Collapsed"/>
       </Canvas>
       <!-- Tete, oreilles du chien et contour lumineux dans un Canvas : la grille rogne ce qui depasse de 64 px -->
       <Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
+      <!-- Options au choix, sur la tete et sous le visage -->
+      <Canvas IsHitTestVisible="False">
+        <Ellipse x:Name="O_compDogSpot_eye" Tag="patch" Width="21" Height="23" Canvas.Left="30.5" Canvas.Top="15.5" Visibility="Collapsed"/>
+        <Path x:Name="O_compDogSpot_freckles" Tag="patch" Visibility="Collapsed" Data="M 13,33 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z M 17,37 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z M 12,39 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z M 48,33 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z M 44,37 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z M 49,39 a 1.5,1.5 0 1 1 3,0 a 1.5,1.5 0 1 1 -3,0 Z"/>
+        <Path x:Name="O_compCatFur_stripes" Tag="line" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 32,7.5 L 32,15 M 24.5,9 L 26,14.5 M 39.5,9 L 38,14.5 M 6,27 L 11.5,28.5 M 5.5,34 L 10,34 M 58,27 L 52.5,28.5 M 58.5,34 L 54,34"/>
+        <Path x:Name="O_compCatFur_patch" Tag="patch" Visibility="Collapsed" Data="M 33,4.3 A 28.8,28.8 0 0 1 60,38 Q 51,40 44,37 Q 31,32 33,4.3 Z"/>
+        <Rectangle x:Name="O_compRobotFace_screen" Width="46" Height="36" Canvas.Left="9" Canvas.Top="14" RadiusX="9" RadiusY="9" Fill="White" Opacity="0.5" Visibility="Collapsed"/>
+      </Canvas>
       <!-- Chien : oreilles tombantes, devant la tete -->
       <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.95,0.15"
             Data="M 20,5 C 10,-1 -1,4 -3,15 C -5,25 -2,33 4,33 C 9,33 11,26 12,20 C 13,13 15,8 20,5 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
@@ -89,15 +114,21 @@ $CompanionXaml = @'
           <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
           <Ellipse x:Name="EyeLO" Fill="#1A1622"/>
           <Rectangle x:Name="EyeLS" Fill="#1A1622" Visibility="Collapsed"/>
-          <Ellipse Width="4.2" Height="4.2" Fill="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1.6,2,0,0"/>
-          <Ellipse Width="2" Height="2" Fill="#FFFFFF" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2.5"/>
+          <Path x:Name="EyeLP" Stroke="#1A1622" StrokeThickness="1" StrokeLineJoin="Round" Stretch="Uniform" Margin="-1.5,0" Visibility="Collapsed"/>
+          <Grid x:Name="EyeLH">
+            <Ellipse Width="4.2" Height="4.2" Fill="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1.6,2,0,0"/>
+            <Ellipse Width="2" Height="2" Fill="#FFFFFF" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2.5"/>
+          </Grid>
         </Grid>
         <Grid x:Name="EyeR" Width="10" Height="14" Canvas.Left="35" Canvas.Top="21" RenderTransformOrigin="0.5,0.5">
           <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
           <Ellipse x:Name="EyeRO" Fill="#1A1622"/>
           <Rectangle x:Name="EyeRS" Fill="#1A1622" Visibility="Collapsed"/>
-          <Ellipse Width="4.2" Height="4.2" Fill="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1.6,2,0,0"/>
-          <Ellipse Width="2" Height="2" Fill="#FFFFFF" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2.5"/>
+          <Path x:Name="EyeRP" Stroke="#1A1622" StrokeThickness="1" StrokeLineJoin="Round" Stretch="Uniform" Margin="-1.5,0" Visibility="Collapsed"/>
+          <Grid x:Name="EyeRH">
+            <Ellipse Width="4.2" Height="4.2" Fill="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1.6,2,0,0"/>
+            <Ellipse Width="2" Height="2" Fill="#FFFFFF" Opacity="0.85" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2.5"/>
+          </Grid>
         </Grid>
         <Path x:Name="HappyEyes" Stroke="#1A1622" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"
               Data="M 19,29 Q 24.5,21 30,29 M 34,29 Q 39.5,21 45,29"/>
@@ -120,20 +151,68 @@ $CompanionXaml = @'
         </Canvas>
         <Path x:Name="Mouth" Stroke="#1A1622" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 27,40 Q 32,44.5 37,40"/>
       </Canvas>
-      <!-- Petit accessoire au choix (onglet Cosmetique) ; couleurs nommees : le theme ne les change pas -->
+      <!-- Options au choix, devant le visage (onglet Cosmetique ; voir $CompOptions). Nom = O_reglage_valeur.
+           Couleurs nommees : le theme ne les change pas. Tag = couleur reprise du corps. -->
       <Canvas IsHitTestVisible="False">
-        <Canvas x:Name="AccBow" Canvas.Left="32" Canvas.Top="4" Visibility="Collapsed">
+        <Path x:Name="O_compCatWhisk_on" Tag="line" Visibility="Collapsed" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 13,38 L -3,34.5 M 13,41.5 L -3,43 M 51,38 L 67,34.5 M 51,41.5 L 67,43"/>
+        <Canvas x:Name="O_compNeck_tie" Canvas.Left="32" Canvas.Top="60" Visibility="Collapsed">
+          <Path Fill="RoyalBlue" Stroke="MidnightBlue" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M 0,0 L -12,-6 L -12,6 Z M 0,0 L 12,-6 L 12,6 Z"/>
+          <Ellipse Width="7" Height="7" Canvas.Left="-3.5" Canvas.Top="-3.5" Fill="RoyalBlue" Stroke="MidnightBlue" StrokeThickness="1.6"/>
+        </Canvas>
+        <Canvas x:Name="O_compNeck_scarf" Visibility="Collapsed">
+          <Path Fill="Tomato" Stroke="Firebrick" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M 15,59 L 11,72 L 21,73.5 L 25,61 Z"/>
+          <Path Fill="Tomato" Stroke="Firebrick" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M 7,49 Q 32,61 57,49 Q 60,53 57,57 Q 32,70 7,57 Q 4,53 7,49 Z"/>
+          <Path Stroke="MistyRose" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 20,55.5 L 19,60.5 M 32,57.5 L 32,62.5 M 44,55.5 L 45,60.5 M 14,68 L 21,69.2"/>
+        </Canvas>
+        <Canvas x:Name="O_compNeck_bell" Visibility="Collapsed">
+          <Path Stroke="Maroon" StrokeThickness="5.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 9,51 Q 32,65 55,51"/>
+          <Path Stroke="Crimson" StrokeThickness="3.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 9,51 Q 32,65 55,51"/>
+          <Ellipse Width="11" Height="11" Canvas.Left="26.5" Canvas.Top="56" Fill="Gold" Stroke="DarkGoldenrod" StrokeThickness="1.4"/>
+          <Path Stroke="DarkGoldenrod" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 28,61 L 36,61 M 32,62.5 L 32,65"/>
+        </Canvas>
+        <Canvas x:Name="O_compGlass_round" Visibility="Collapsed">
+          <Path Fill="#28FFFFFF" Stroke="Black" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 15.8,28 A 7.7,8.7 0 1 1 31.2,28 A 7.7,8.7 0 1 1 15.8,28 Z M 32.8,28 A 7.7,8.7 0 1 1 48.2,28 A 7.7,8.7 0 1 1 32.8,28 Z M 31.2,27 Q 32,25.5 32.8,27 M 15.8,27 L 8,25 M 48.2,27 L 56,25"/>
+        </Canvas>
+        <Canvas x:Name="O_compGlass_sun" Visibility="Collapsed">
+          <Path Fill="Black" Stroke="Black" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 14,21.5 H 31 V 27 C 31,36.5 15,36.5 14,27 Z M 33,21.5 H 50 V 27 C 49,36.5 33,36.5 33,27 Z M 31,23 H 33 M 14,23 L 6,22 M 50,23 L 58,22"/>
+          <Path Stroke="White" Opacity="0.75" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 18,29 L 22,24.5 M 21.5,30.5 L 26,25.5 M 37,29 L 41,24.5 M 40.5,30.5 L 45,25.5"/>
+        </Canvas>
+        <Canvas x:Name="O_compGlass_heart" Visibility="Collapsed">
+          <Path Fill="#90FF1493" Stroke="DeepPink" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 23,37 C 10.5,29 13,19.5 18.5,19.5 C 21,19.5 23,21.5 23,23.5 C 23,21.5 25,19.5 27.5,19.5 C 33,19.5 35.5,29 23,37 Z M 41,37 C 28.5,29 31,19.5 36.5,19.5 C 39,19.5 41,21.5 41,23.5 C 41,21.5 43,19.5 45.5,19.5 C 51,19.5 53.5,29 41,37 Z M 14,24 L 6,23 M 50,24 L 58,23"/>
+        </Canvas>
+        <Canvas x:Name="O_compAcc_bow" Canvas.Left="32" Canvas.Top="4" Visibility="Collapsed">
           <Path Fill="Crimson" Stroke="Maroon" StrokeThickness="1.6" StrokeLineJoin="Round" Data="M 0,0 C -4,-8 -14,-10 -14,-4 L -14,4 C -14,10 -4,8 0,0 Z M 0,0 C 4,-8 14,-10 14,-4 L 14,4 C 14,10 4,8 0,0 Z"/>
           <Ellipse Width="8" Height="9" Canvas.Left="-4" Canvas.Top="-4.5" Fill="Crimson" Stroke="Maroon" StrokeThickness="1.6"/>
-          <Path Stroke="LightPink" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M -11,-4 Q -9,-6 -7,-4.5 M 7,-4.5 Q 9,-6 11,-4"/>
+          <Path Stroke="LightPink" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M -11,-4 Q -9,-6 -7,-4.5 M 7,-4.5 Q 9,-6 11,-4"/>
         </Canvas>
-        <Canvas x:Name="AccFlower" Canvas.Left="14" Canvas.Top="10" Visibility="Collapsed">
+        <Canvas x:Name="O_compAcc_flower" Canvas.Left="14" Canvas.Top="10" Visibility="Collapsed">
           <Path Fill="White" Stroke="Gray" StrokeThickness="1.1" Data="M -4,-7 A 4,4 0 1 1 4,-7 A 4,4 0 1 1 -4,-7 Z M 2.7,-2.2 A 4,4 0 1 1 10.7,-2.2 A 4,4 0 1 1 2.7,-2.2 Z M 0.1,5.7 A 4,4 0 1 1 8.1,5.7 A 4,4 0 1 1 0.1,5.7 Z M -8.1,5.7 A 4,4 0 1 1 -0.1,5.7 A 4,4 0 1 1 -8.1,5.7 Z M -10.7,-2.2 A 4,4 0 1 1 -2.7,-2.2 A 4,4 0 1 1 -10.7,-2.2 Z"/>
           <Ellipse Width="9" Height="9" Canvas.Left="-4.5" Canvas.Top="-4.5" Fill="Gold" Stroke="DarkGoldenrod" StrokeThickness="1.1"/>
         </Canvas>
-        <Canvas x:Name="AccCrown" Visibility="Collapsed">
+        <Canvas x:Name="O_compAcc_crown" Visibility="Collapsed">
           <Path Fill="Gold" Stroke="DarkGoldenrod" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 20,7 L 17,-7 L 26,-1 L 32,-11 L 38,-1 L 47,-7 L 44,7 Q 32,3.5 20,7 Z"/>
           <Ellipse Width="4.6" Height="4.6" Canvas.Left="29.7" Canvas.Top="-2" Fill="Crimson"/>
+        </Canvas>
+        <Canvas x:Name="O_compAcc_party" Visibility="Collapsed">
+          <Path Fill="DeepSkyBlue" Stroke="SteelBlue" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 19,8 L 32,-17 L 45,8 Q 32,3 19,8 Z"/>
+          <Path Stroke="Gold" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 28,-7.5 L 35.5,-9 M 24,0.5 L 39.5,-2.5"/>
+          <Ellipse Width="9" Height="9" Canvas.Left="27.5" Canvas.Top="-22" Fill="HotPink" Stroke="MediumVioletRed" StrokeThickness="1.3"/>
+        </Canvas>
+        <Canvas x:Name="O_compAcc_santa" Visibility="Collapsed">
+          <Path Fill="Crimson" Stroke="Maroon" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 50,8 C 50,-9 37,-17 22,-13 C 10,-10 3,-1 2,8 C 8,4 11,1 15,0 L 14,8 Z"/>
+          <Rectangle Width="42" Height="9" Canvas.Left="11" Canvas.Top="4" RadiusX="4.5" RadiusY="4.5" Fill="White" Stroke="Silver" StrokeThickness="1.2"/>
+          <Ellipse Width="10" Height="10" Canvas.Left="-3.5" Canvas.Top="4.5" Fill="White" Stroke="Silver" StrokeThickness="1.2"/>
+        </Canvas>
+        <Canvas x:Name="O_compAcc_cap" Visibility="Collapsed">
+          <Path Fill="RoyalBlue" Stroke="MidnightBlue" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 10,14 C 10,-7 54,-7 54,14 Q 32,7 10,14 Z"/>
+          <Path Fill="CornflowerBlue" Stroke="MidnightBlue" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M 11,12.5 C 2,11 -7,14 -9,18.5 C 4,20.5 22,17 35,10 Q 22,9 11,12.5 Z"/>
+          <Ellipse Width="5" Height="3.4" Canvas.Left="29.5" Canvas.Top="-3.6" Fill="MidnightBlue"/>
+        </Canvas>
+        <Canvas x:Name="O_compAcc_phones" Visibility="Collapsed">
+          <Path Stroke="Indigo" StrokeThickness="5.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 2,28 C 1,-12 63,-12 62,28"/>
+          <Path Stroke="MediumPurple" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 2,28 C 1,-12 63,-12 62,28"/>
+          <Rectangle Width="10" Height="19" Canvas.Left="-4" Canvas.Top="23" RadiusX="4.5" RadiusY="4.5" Fill="MediumPurple" Stroke="Indigo" StrokeThickness="1.6"/>
+          <Rectangle Width="10" Height="19" Canvas.Left="58" Canvas.Top="23" RadiusX="4.5" RadiusY="4.5" Fill="MediumPurple" Stroke="Indigo" StrokeThickness="1.6"/>
         </Canvas>
       </Canvas>
       <!-- Accessoires : ordinateur (travaille), goutte de sueur (inquiet), ? (attend ta reponse) -->
@@ -173,7 +252,38 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'AccBow', 'AccFlower', 'AccCrown', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeRO', 'EyeRS', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+# Options du compagnon (onglet Cosmetique) : la premiere valeur est celle d'origine. Style : seulement pour
+# cette allure. Crop : partie du compagnon montree sur l'image du choix (x, y, cote ; repere 64 x 64).
+# Ajouter un choix = sa valeur ici, son dessin O_reglage_valeur dans le XAML, son nom "opt.reglage.valeur".
+$CompOptions = [ordered]@{
+    compMouthKind  = @{ Values = 'smile', 'cat', 'tongue', 'open', 'teeth', 'oh', 'flat'; Crop = 12, 16, 40 }
+    compEyeKind    = @{ Values = 'round', 'square', 'dot', 'sleepy', 'star', 'heart'; Crop = 12, 12, 40 }
+    compBlob       = @{ Style = 'blob'; Values = 'none', 'sprout', 'horns', 'tuft' }
+    compDogEars    = @{ Style = 'chien'; Values = 'floppy', 'up' }
+    compDogSpot    = @{ Style = 'chien'; Values = 'none', 'eye', 'freckles' }
+    compCatWhisk   = @{ Style = 'chat'; Values = 'none', 'on' }
+    compCatFur     = @{ Style = 'chat'; Values = 'none', 'stripes', 'patch' }
+    compRobotTop   = @{ Style = 'robot'; Values = 'one', 'two', 'none' }
+    compRobotFace  = @{ Style = 'robot'; Values = 'none', 'bolts', 'screen' }
+    compGhostBase  = @{ Style = 'fantome'; Values = 'waves', 'round', 'tail' }
+    compGhostBody  = @{ Style = 'fantome'; Values = 'plain', 'clear' }
+    compPixelShape = @{ Style = 'pixel'; Values = 'round', 'square', 'heart' }
+    compAcc        = @{ Values = 'none', 'bow', 'flower', 'crown', 'party', 'santa', 'cap', 'phones'; Crop = -11, -24, 86 }
+    compGlass      = @{ Values = 'none', 'round', 'sun', 'heart'; Crop = 4, 2, 56 }
+    compNeck       = @{ Values = 'none', 'tie', 'scarf', 'bell'; Crop = -8, -4, 80 }
+}
+# Essai d'un choix sans l'enregistrer (images de l'onglet) : reglage -> valeur
+$script:CompTry = $null
+function Get-CompSetting([string]$name, $default) { if ($script:CompTry -and $script:CompTry.ContainsKey($name)) { $script:CompTry[$name] } else { Get-Setting $name $default } }
+# Valeur d'une option pour cette allure. Bouche et yeux sans choix : ceux de l'allure.
+function Get-CompOpt([string]$key, [string]$style) {
+    $v = [string](Get-CompSetting $key ''); $o = $CompOptions[$key]
+    if ($v -in $o.Values) { return $v }
+    if ($key -eq 'compMouthKind' -and $style -eq 'chien') { return 'tongue' }
+    if ($key -eq 'compEyeKind' -and $style -eq 'pixel') { return 'square' }
+    return $o.Values[0]
+}
 function CBrush([string]$hex) { $b = [Windows.Media.BrushConverter]::new().ConvertFromString((Convert-ThemeHex $hex (Get-CompTheme))); $b.Freeze(); $b }
 function Get-PctColor([int]$pct) { if ($pct -ge 90) { '#FF7A8A' } elseif ($pct -ge 70) { '#FFB38A' } else { '#8CEBD7' } }
 function New-CompEase([string]$kind = 'sine', [string]$mode = 'EaseInOut') {
@@ -292,6 +402,8 @@ function New-CompItem($entry, [double]$size) {
 function Get-CompParts($w) {
     $c = @{ Window = $w }
     foreach ($n in $CompPartNames) { $c[$n] = $w.FindName($n) }
+    # Options au choix : @{ Key ; Value ; El } ; pas de dessin a part pour "aucun" ou pour une simple forme
+    $c.Opts = @(foreach ($k in $CompOptions.Keys) { foreach ($v in $CompOptions[$k].Values) { $el = $w.FindName("O_${k}_$v"); if ($el) { [pscustomobject]@{ Key = $k; Value = $v; El = $el } } } })
     $tg = $c.Body.RenderTransform.Children
     $c.Breath = $tg[0]; $c.Pop = $tg[1]; $c.Rot = $tg[2]; $c.Bob = $tg[3]; $c.Jump = $tg[4]; $c.Size = $tg[5]
     $c.SizeK = Get-CompSizeK; $c.Size.ScaleX = $c.SizeK; $c.Size.ScaleY = $c.SizeK
@@ -303,6 +415,10 @@ $CompShapes = @{
     blob    = 'M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z'
     robot   = 'M 20,3 H 44 A 18,18 0 0 1 62,21 V 44 A 17,17 0 0 1 45,61 H 19 A 17,17 0 0 1 2,44 V 21 A 18,18 0 0 1 20,3 Z'
     fantome = 'M 4,32 A 28,28 0 0 1 60,32 L 60,57 Q 55,51 50,57 Q 45,63 41,57 Q 37,51 32,57 Q 27,63 23,57 Q 19,51 14,57 Q 9,63 4,57 Z'
+    'fantome-round' = 'M 4,32 A 28,28 0 0 1 60,32 L 60,53 A 9.33,9 0 0 1 41.33,53 A 9.33,9 0 0 1 22.67,53 A 9.33,9 0 0 1 4,53 Z'
+    'fantome-tail'  = 'M 4,32 A 28,28 0 0 1 60,32 C 60,46 56,54 46,58 C 37,61.5 28,60 22,65 C 21,61 20,59.5 17,57.5 C 8,52 4,44 4,32 Z'
+    'pixel-square'  = 'M 8,4 H 56 V 8 H 60 V 56 H 56 V 60 H 8 V 56 H 4 V 8 H 8 Z'
+    'pixel-heart'   = 'M 12,4 H 26 V 9 H 38 V 4 H 52 V 9 H 58 V 14 H 63 V 34 H 58 V 40 H 53 V 46 H 47 V 52 H 41 V 57 H 36 V 62 H 28 V 57 H 23 V 52 H 17 V 46 H 11 V 40 H 6 V 34 H 1 V 14 H 6 V 9 H 12 Z'
     pixel   = 'M 16,4 H 48 V 8 H 54 V 12 H 58 V 18 H 62 V 46 H 58 V 52 H 54 V 56 H 48 V 60 H 16 V 56 H 10 V 52 H 6 V 46 H 2 V 18 H 6 V 12 H 10 V 8 H 16 Z'
 }
 # Perimetre d'une silhouette (en pixels du dessin 64x64)
@@ -338,26 +454,30 @@ function Start-CompSpinner($c) {
 function Set-CompStyle($c, [string]$style) {
     if ($style -notin $CompStyles) { $style = 'blob' }
     $c.Style = $style
-    $c.Shell.Data = [Windows.Media.Geometry]::Parse($(if ($CompShapes.ContainsKey($style)) { $CompShapes[$style] } else { $CompShapes.blob }))
+    $form = $(switch ($style) { 'fantome' { 'fantome-' + (Get-CompOpt 'compGhostBase' $style) } 'pixel' { 'pixel-' + (Get-CompOpt 'compPixelShape' $style) } default { $style } })
+    $c.Shell.Data = [Windows.Media.Geometry]::Parse($(if ($CompShapes.ContainsKey($form)) { $CompShapes[$form] } elseif ($CompShapes.ContainsKey($style)) { $CompShapes[$style] } else { $CompShapes.blob }))
+    $c.Shell.Opacity = $(if ($style -eq 'fantome' -and (Get-CompOpt 'compGhostBody' $style) -eq 'clear') { 0.55 } else { 1 })
     $c.Shell.StrokeLineJoin = $(if ($style -eq 'pixel') { 'Miter' } else { 'Round' })
     $c.Spinner.Data = $c.Shell.Data
     Set-CompSpinner $c
+    $ant = $style -eq 'robot' -and (Get-CompOpt 'compRobotTop' $style) -eq 'one'; $flop = $style -eq 'chien' -and (Get-CompOpt 'compDogEars' $style) -eq 'floppy'
     $vis = @{
         EarL = $style -eq 'chat'; EarR = $style -eq 'chat'; EarInL = $style -eq 'chat'; EarInR = $style -eq 'chat'
-        Antenna = $style -eq 'robot'; AntBall = $style -eq 'robot'
-        DogEarL = $style -eq 'chien'; DogEarR = $style -eq 'chien'; DogMuzzle = $style -eq 'chien'; DogNose = $style -eq 'chien'
-        EyeLO = $style -ne 'pixel'; EyeRO = $style -ne 'pixel'; EyeLS = $style -eq 'pixel'; EyeRS = $style -eq 'pixel'
+        Antenna = $ant; AntBall = $ant; DogEarL = $flop; DogEarR = $flop; DogMuzzle = $style -eq 'chien'; DogNose = $style -eq 'chien'
     }
     foreach ($k in $vis.Keys) { $c[$k].Visibility = $(if ($vis[$k]) { 'Visible' } else { 'Collapsed' }) }
     Set-CompFace $c
 }
 # Visage au choix (onglet Cosmetique) : taille de la bouche, des yeux et des joues (100 = d'origine),
-# forme de la bouche au repos, petit accessoire
+# options de $CompOptions
 $CompFaceRange = @{ compMouth = @(70, 220); compEyes = @(70, 140); compCheeks = @(0, 200) }
-$CompMouths = 'auto', 'smile', 'cat', 'tongue', 'open'
-$CompAccs = 'none', 'bow', 'flower', 'crown'
-function Get-CompFaceK([string]$name) { $v = 100; try { $v = [double](Get-Setting $name 100) } catch {}; [Math]::Max($CompFaceRange[$name][0], [Math]::Min($CompFaceRange[$name][1], $v)) / 100.0 }
-function Get-CompFaceSig { @('compMouth', 'compEyes', 'compCheeks' | ForEach-Object { Get-Setting $_ 100 }) + @((Get-Setting 'compMouthKind' 'auto'), (Get-Setting 'compAcc' 'none')) -join '|' }
+function Get-CompFaceK([string]$name) { $v = 100; try { $v = [double](Get-CompSetting $name 100) } catch {}; [Math]::Max($CompFaceRange[$name][0], [Math]::Min($CompFaceRange[$name][1], $v)) / 100.0 }
+function Get-CompFaceSig { @(foreach ($k in @('compMouth', 'compEyes', 'compCheeks') + @($CompOptions.Keys)) { Get-Setting $k '' }) -join '|' }
+# Il met ses lunettes de travail : les siennes s'effacent pendant ce temps
+function Set-CompGlass($c, [string]$mood) {
+    $now = Get-CompOpt 'compGlass' $c.Style
+    foreach ($o in $c.Opts) { if ($o.Key -eq 'compGlass') { $o.El.Visibility = $(if ($o.Value -eq $now -and $mood -ne 'busy') { 'Visible' } else { 'Collapsed' }) } }
+}
 function Set-CompFace($c) {
     $sc = { param($kx, $x, $y) New-Object Windows.Media.ScaleTransform($kx, $kx, $x, $y) }
     # Bouche : elle grandit vers le bas (sous la truffe) ; le trait s'epaissit moins vite qu'elle
@@ -371,12 +491,25 @@ function Set-CompFace($c) {
         $e[0].LayoutTransform = & $sc $k 0 0
         [Windows.Controls.Canvas]::SetLeft($e[0], $e[1] - 5 * $k); [Windows.Controls.Canvas]::SetTop($e[0], 28 - 7 * $k)
     }
-    foreach ($e in $c.HappyEyes, $c.DizzyEyes, $c.SquintEyes, $c.Glasses) { $e.RenderTransform = & $sc $k 32 28 }
+    foreach ($e in $c.HappyEyes, $c.DizzyEyes, $c.SquintEyes, $c.Glasses + @($c.Opts | Where-Object { $_.Key -eq 'compGlass' } | ForEach-Object { $_.El })) { $e.RenderTransform = & $sc $k 32 28 }
     foreach ($e in $c.BrowL, $c.BrowR) { $e.RenderTransform = New-Object Windows.Media.TranslateTransform(0, (-7 * ($k - 1))) }
     $k = Get-CompFaceK 'compCheeks'
     foreach ($e in $c.BlushL, $c.BlushR) { $e.RenderTransform = & $sc $k 4 2.5; $e.Visibility = $(if ($k -gt 0.05) { 'Visible' } else { 'Collapsed' }) }
-    $acc = [string](Get-Setting 'compAcc' 'none')
-    foreach ($a in @(@('AccBow', 'bow'), @('AccFlower', 'flower'), @('AccCrown', 'crown'))) { $c[$a[0]].Visibility = $(if ($acc -eq $a[1]) { 'Visible' } else { 'Collapsed' }) }
+    # Forme des yeux
+    $kind = Get-CompOpt 'compEyeKind' $c.Style
+    $shape = @{ sleepy = 'M 0,0 L 10,0 A 5,6.5 0 0 1 0,0 Z'; star = 'M 5,0 L 6.5,3.4 L 10,3.8 L 7.4,6.2 L 8.1,9.8 L 5,8 L 1.9,9.8 L 2.6,6.2 L 0,3.8 L 3.5,3.4 Z'; heart = 'M 5,9.5 C -2.5,4.5 0,0 2.6,0 C 4,0 5,1.2 5,2.2 C 5,1.2 6,0 7.4,0 C 10,0 12.5,4.5 5,9.5 Z' }[$kind]
+    foreach ($s in 'EyeL', 'EyeR') {
+        $c["${s}O"].Visibility = $(if ($kind -in 'round', 'dot') { 'Visible' } else { 'Collapsed' }); $c["${s}O"].Margin = $(if ($kind -eq 'dot') { '1.8,3.8' } else { '0' })
+        $c["${s}S"].Visibility = $(if ($kind -eq 'square') { 'Visible' } else { 'Collapsed' })
+        $c["${s}H"].Visibility = $(if ($kind -in 'round', 'square') { 'Visible' } else { 'Collapsed' })
+        $p = $c["${s}P"]; $p.Visibility = $(if ($shape) { 'Visible' } else { 'Collapsed' })
+        if ($shape) { $p.Data = [Windows.Media.Geometry]::Parse($shape); $p.Fill = $(switch ($kind) { 'star' { [Windows.Media.Brushes]::Gold } 'heart' { [Windows.Media.Brushes]::Crimson } default { $p.Stroke } }) }
+    }
+    foreach ($o in $c.Opts) {
+        $st = $CompOptions[$o.Key].Style
+        $o.El.Visibility = $(if ((-not $st -or $st -eq $c.Style) -and (Get-CompOpt $o.Key $c.Style) -eq $o.Value) { 'Visible' } else { 'Collapsed' })
+    }
+    Set-CompGlass $c ([string]$c.Mood)
     $c.MouthBefore = $null
     Set-CompMouth $c $(if ($c.Mood) { $c.Mood } else { 'idle' })
 }
@@ -395,9 +528,9 @@ function Start-CompRainbow($target, $prop, [scriptblock]$map) {
 # Couleur du compagnon (compte actif, theme ou arc-en-ciel) : corps pastel en degrade, contour plus
 # fonce, halo. Le reglage "Halo" l'allume ou l'eteint.
 function Set-CompColor($c, [string]$col) {
-    $mode = [string](Get-Setting 'companionGlow' 'acc')
-    $halo = [bool](Get-Setting 'companionHalo' $true) -and $mode -ne 'off'
-    $base = $(if ($mode -eq 'theme') { Convert-ThemeHex '#FF8CC8' (Get-CompTheme) } else { $col })
+    $mode = [string](Get-CompSetting 'companionGlow' 'acc')
+    $halo = [bool](Get-CompSetting 'companionHalo' $true) -and $mode -ne 'off'
+    $base = $(if ($mode -eq 'theme') { Convert-ThemeHex '#FF8CC8' (Get-CompTheme) } elseif ($mode -match '^#[0-9A-Fa-f]{6}$') { $mode } else { $col })
     $c.BaseColor = $base
     $light = { param($h) Get-MixColor $h '#FFFFFF' 0.5 }
     $mid = { param($h) Get-MixColor $h '#FFFFFF' 0.12 }
@@ -419,6 +552,14 @@ function Set-CompColor($c, [string]$col) {
     $ear = New-Object Windows.Media.SolidColorBrush((& $earMap $base))
     if ($mode -eq 'rainbow') { Start-CompRainbow $ear ([Windows.Media.SolidColorBrush]::ColorProperty) $earMap }
     foreach ($k in 'DogEarL', 'DogEarR') { $c[$k].Fill = $ear; $c[$k].Stroke = $stroke }
+    # Options qui reprennent la couleur du corps : body (degrade), dark (oreilles), patch (tache), line (trait)
+    $pMap = { param($h) Get-MixColor $h '#1A1622' 0.3 }
+    $patch = New-Object Windows.Media.SolidColorBrush((& $pMap $base)); if ($mode -eq 'rainbow') { Start-CompRainbow $patch ([Windows.Media.SolidColorBrush]::ColorProperty) $pMap }
+    foreach ($o in $c.Opts) {
+        foreach ($e in @($o.El) + $(if ($o.El -is [Windows.Controls.Canvas]) { @($o.El.Children) })) {
+            switch ([string]$e.Tag) { 'body' { $e.Fill = $fill; $e.Stroke = $stroke } 'dark' { $e.Fill = $ear; $e.Stroke = $stroke } 'patch' { $e.Fill = $patch } 'line' { $e.Stroke = $stroke } }
+        }
+    }
     $c.Glow.Fill = $glow
     $c.Glow.Visibility = $(if ($halo) { 'Visible' } else { 'Collapsed' })
 }
@@ -435,6 +576,32 @@ function New-CompPreview([string]$style, [string]$col, [bool]$animate = $true) {
     $script:LastPreview = $c                  # pour changer son visage en direct
     if ($animate) { Start-CompAnim $c.Bob ([Windows.Media.TranslateTransform]::YProperty) -2 1700 2 -Loop -ease (New-CompEase) }
     return $c.Body
+}
+# Image d'un choix : le compagnon avec cette option en plus de ses reglages ($try : reglage -> valeur).
+# Un seul compagnon cache sert a toutes les images (le refaire chaque fois prendrait bien plus longtemps).
+$script:TileComp = $null
+function Get-CompTile([string]$style, [string]$col, [hashtable]$try, $crop = $null) {
+    if (-not $script:TileComp) {
+        [void](New-CompPreview 'blob' $col $false); $script:TileComp = $script:LastPreview
+        $script:TileComp.Body.Margin = '0'
+        $script:TileHost = New-Object Windows.Controls.Canvas; $script:TileHost.Width = 120; $script:TileHost.Height = 120
+        [void]$script:TileHost.Children.Add($script:TileComp.Body)
+    }
+    if (-not $crop) { $crop = -10, -17, 84 }
+    $c = $script:TileComp; $na = $script:CompNoAnim; $script:CompNoAnim = $true
+    # Images nettes et comparables : taille d'origine du visage, sans halo
+    $script:CompTry = @{ companionHalo = $false; compMouth = 100; compEyes = 100; compCheeks = 100 }
+    foreach ($k in @($try.Keys)) { $script:CompTry[$k] = $try[$k] }
+    try {
+        Set-CompStyle $c $style; Set-CompColor $c $col
+        # Seule la partie montree est dessinee, en 126 x 126 (deux fois la taille affichee)
+        [Windows.Controls.Canvas]::SetLeft($c.Body, -$crop[0]); [Windows.Controls.Canvas]::SetTop($c.Body, -$crop[1])
+        $h = $script:TileHost; $h.Measure((New-Object Windows.Size(120, 120))); $h.Arrange((New-Object Windows.Rect(0, 0, 120, 120))); $h.UpdateLayout()
+        $dpi = 96 * 126 / $crop[2]
+        $rb = New-Object Windows.Media.Imaging.RenderTargetBitmap(126, 126, $dpi, $dpi, [Windows.Media.PixelFormats]::Pbgra32)
+        $rb.Render($h); $rb.Freeze()
+        return $rb
+    } finally { $script:CompTry = $null; $script:CompNoAnim = $na }
 }
 # --- Petits gestes : caresse, chatouille, boing, gestes au repos, coeurs ---
 # Caresse : la souris va et vient sur lui (plusieurs changements de sens en 2 s)
@@ -850,6 +1017,7 @@ function Set-CompProps($c, [string]$mood) {
         else { $el.Visibility = 'Collapsed' }
     }
     if ($mood -eq 'busy') { Set-CompThinkPos $c }
+    Set-CompGlass $c $mood
     Update-CompPropAnims $c $mood
 }
 # Animations en boucle des accessoires : lancees quand l'accessoire apparait, arretees quand il
@@ -1292,13 +1460,15 @@ function Set-CompMouth($c, [string]$mood) {
     $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; busy = 'M 29,41 Q 32,43 35,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
     $tongue = $false; $fill = $null
     if ($mood -in 'idle', 'happy', '') {
-        $kind = [string](Get-Setting 'compMouthKind' 'auto')
-        if ($kind -notin $CompMouths -or $kind -eq 'auto') { $kind = $(if ($dog) { 'tongue' } else { 'smile' }) }
+        $kind = Get-CompOpt 'compMouthKind' $c.Style
         $w = $(if ($mood -eq 'happy') { 'M 25.5,38.8 Q 28.5,44 32,40.6 Q 35.5,44 38.5,38.8' } else { 'M 27,40 Q 29.5,43.2 32,40.6 Q 34.5,43.2 37,40' })
         if ($dog) { $w = 'M 32,38.4 L 32,40.6 ' + $w }
         switch ($kind) {
             'cat' { $mouth = $w }
             'tongue' { $mouth = $w; $tongue = $true }
+            'teeth' { $mouth = 'M 26,40 Q 32,41.4 38,40 C 37.5,44.4 35,46 32,46 C 29,46 26.5,44.4 26,40 Z'; $fill = [Windows.Media.Brushes]::White }
+            'oh' { $mouth = 'M 29.4,42.4 A 2.6,3.1 0 1 1 34.6,42.4 A 2.6,3.1 0 1 1 29.4,42.4 Z'; $fill = $c.DogTongue.Fill }
+            'flat' { $mouth = 'M 28,41.5 L 36,41.5' }
             'open' { $mouth = 'M 27,40 Q 32,41.2 37,40 C 37,44.5 35,46.5 32,46.5 C 29,46.5 27,44.5 27,40 Z'; $fill = $c.DogTongue.Fill }
         }
     }

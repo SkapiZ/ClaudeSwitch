@@ -1371,10 +1371,15 @@ $ui = @{}
 # Fenetre opaque (une fenetre transparente fait recopier toute l'image a chaque animation : 15 % d'un
 # coeur au repos, des ralentissements sur un portable). Coins arrondis par Windows 11 ; carres sur Windows 10
 $script:RoundCorners = [Environment]::OSVersion.Version.Build -ge 22000
+# Identite propre dans la barre des taches (la meme que le raccourci du menu Demarrer et les notifications) :
+# sinon Windows range la fenetre avec PowerShell et montre son icone bleue a la place de la notre
+try {
+    Add-Type -Name Dwm -Namespace CS -MemberDefinition '[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s); [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);'
+    [void][CS.Dwm]::SetCurrentProcessExplicitAppUserModelID($ToastAppId)
+} catch { Write-Log "Identite de la fenetre : $_" }
 $Window.Add_SourceInitialized({
     if (-not $script:RoundCorners) { return }
     try {
-        if (-not ('CS.Dwm' -as [type])) { Add-Type -Name Dwm -Namespace CS -MemberDefinition '[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);' }
         $v = 2; [void][CS.Dwm]::DwmSetWindowAttribute((New-Object Windows.Interop.WindowInteropHelper($Window)).Handle, 33, [ref]$v, 4)
     } catch {}
 })
@@ -3333,6 +3338,41 @@ function New-CosmeticLabel([string]$text, [bool]$selected) {
     $t.Foreground = Brush $(if ($selected) { '#F2EEF8' } else { '#CFC6E0' }); if ($selected) { $t.FontWeight = 'SemiBold' }
     return $t
 }
+$CompPalette = '#FF8CC8', '#FF7A8A', '#FFB38A', '#F5E08A', '#9BE38C', '#8CEBD7', '#8CC8FF', '#B79CFF', '#F2EEF8', '#8E869E'
+$script:TileCache = @{}; $script:TileLast = @{}; $script:TileQueue = New-Object Collections.Queue; $script:TileBusy = $false; $script:TileSig = ''
+# Images des choix : dessinees une a une quand la fenetre n'a rien d'autre a faire (un clic repond tout de suite)
+function Invoke-TileStep {
+    if (-not $script:TileQueue.Count) { $script:TileBusy = $false; return }
+    $q = $script:TileQueue.Dequeue()
+    try {
+        if ($script:TileCache.Count -gt 300) { $script:TileCache.Clear() }
+        $q.Im.Source = $script:TileCache[$q.Sig] = $script:TileLast[$q.Id] = Get-CompTile $q.Style $q.Col $q.Try $q.Crop
+    } catch { Write-Log "Image du choix $($q.Id) : $_" }
+    [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, [Action]{ Invoke-TileStep })
+}
+function Start-TileQueue { if (-not $script:TileBusy -and $script:TileQueue.Count) { $script:TileBusy = $true; [void]$Window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background, [Action]{ Invoke-TileStep }) } }
+# Choix en image (allure ou option) : clic = applique et enregistre
+function New-CosmeticTile([string]$key, [string]$value, [string]$name, [bool]$selected, [string]$style, [string]$col, [hashtable]$try, $crop = $null) {
+    $b = New-Object Windows.Controls.Border; $b.Width = 63; $b.Height = 63; $b.Margin = '0,0,7,7'; $b.CornerRadius = 13; $b.Cursor = 'Hand'; $b.ToolTip = $name; $b.Tag = "$key|$value"
+    $b.Background = Brush $(if ($selected) { '#332C42' } else { '#211C2B' }); $b.BorderThickness = 2; $b.BorderBrush = Brush $(if ($selected) { '#FF8CC8' } else { '#211C2B' })
+    [Windows.Automation.AutomationProperties]::SetName($b, $name)
+    try {
+        $im = New-Object Windows.Controls.Image; $im.Stretch = 'Uniform'
+        # Deja dessinee avec ces reglages : tout de suite. Sinon la precedente en attendant, refaite juste apres.
+        $id = "$style|$key|$value"; $sig = "$id|$col|$script:TileSig"
+        if ($script:TileCache.ContainsKey($sig)) { $im.Source = $script:TileCache[$sig] }
+        else { $im.Source = $script:TileLast[$id]; $script:TileQueue.Enqueue(@{ Im = $im; Id = $id; Sig = $sig; Style = $style; Col = $col; Try = $try; Crop = $crop }) }
+        [Windows.Media.RenderOptions]::SetBitmapScalingMode($im, 'HighQuality')
+        if ($crop) { $im.Margin = '3'; $im.Clip = New-Object Windows.Media.RectangleGeometry((New-Object Windows.Rect(0, 0, 53, 53)), 9, 9) }
+        $b.Child = $im
+    } catch { Write-Log "Image du choix $key $value : $_" }
+    if (-not $selected) {
+        $b.Add_MouseEnter({ param($s, $e) $s.Background = Brush '#332C42' })
+        $b.Add_MouseLeave({ param($s, $e) $s.Background = Brush '#211C2B' })
+    }
+    $b.Add_MouseLeftButtonUp({ param($s, $e) $k, $v = ([string]$s.Tag).Split('|'); Set-CosmeticSetting $k $v ''; Render-Cosmetics })
+    return $b
+}
 function Render-Cosmetics {
     [void](Sync-State)
     if (-not (Get-Setting 'styleTabSeen' $false)) { $script:State.settings.styleTabSeen = $true; Save-State; Update-NavDots }
@@ -3342,23 +3382,28 @@ function Render-Cosmetics {
     $cur = [string](Get-Setting 'companionStyle' 'blob'); if ($cur -notin $CompStyles) { $cur = 'blob' }
     $acc = Get-Acc $script:State.desktopActive
     $col = $(if ($acc) { [string]$acc.color } else { Convert-ThemeHex '#FF8CC8' })
-    $ui.StyleList.Children.Clear(); $script:FacePreviews = @()
-    foreach ($s in $CompStyles) {
-        $b = New-CosmeticCard $s 132 ($s -eq $cur)
-        $sp = New-Object Windows.Controls.StackPanel
-        try { [void]$sp.Children.Add((New-CompPreview $s $col ($s -eq $cur))); $script:FacePreviews += $script:LastPreview } catch { Write-Log "Apercu du compagnon ($s) : $_" }
-        [void]$sp.Children.Add((New-CosmeticLabel (T "style.$s") ($s -eq $cur)))
-        $b.Child = $sp
-        $b.Add_MouseLeftButtonUp({ param($x, $e)
-            [void](Sync-State); [void](Get-Setting 'companionStyle' 'blob')
-            $script:State.settings.companionStyle = [string]$x.Tag; Save-State
-            Render-Cosmetics
-        })
-        [void]$ui.StyleList.Children.Add($b)
+    # Allures et options : l'image de ce que ca donne (le nom est dans l'info-bulle)
+    $ui.StyleList.Children.Clear(); $script:FacePreviews = @(); $script:TileQueue.Clear()
+    $script:TileSig = "$(Get-Setting 'companionGlow' 'acc')|$(Get-Setting 'theme' 'prune')|" + (@(foreach ($k in $CompOptions.Keys) { Get-Setting $k '' }) -join '|')
+    foreach ($s in $CompStyles) { [void]$ui.StyleList.Children.Add((New-CosmeticTile 'companionStyle' $s (T "style.$s") ($s -eq $cur) $s $col @{})) }
+    $ui.OptList.Children.Clear(); $special = $false
+    foreach ($k in $CompOptions.Keys) {
+        $o = $CompOptions[$k]
+        if ($o.Style -and $o.Style -ne $cur) { continue }
+        # Les options propres a l'allure sont reunies sous un seul titre
+        if (-not $o.Style -or -not $special) {
+            $h = New-Object Windows.Controls.TextBlock; $h.Style = $Window.FindResource('Section')
+            $h.Text = $(if ($o.Style) { T 'opt.special' (T "style.$cur") } else { T "opt.$k" }); [void]$ui.OptList.Children.Add($h)
+        }
+        if ($o.Style) { $special = $true }
+        $wp = New-Object Windows.Controls.WrapPanel; $now = Get-CompOpt $k $cur
+        foreach ($v in $o.Values) { [void]$wp.Children.Add((New-CosmeticTile $k $v (T "opt.$k.$v") ($v -eq $now) $cur $col @{ $k = $v } $o.Crop)) }
+        [void]$ui.OptList.Children.Add($wp)
     }
+    Start-TileQueue
     # Grand apercu a cote des reglages du visage
     try {
-        $big = New-CompPreview $cur $col $false; $big.Margin = '0,16,0,0'; $big.VerticalAlignment = 'Center'
+        $big = New-CompPreview $cur $col $true; $big.Margin = '0,16,0,0'; $big.VerticalAlignment = 'Center'
         $big.LayoutTransform = New-Object Windows.Media.ScaleTransform(1.45, 1.45)
         $ui.FacePreview.Child = $big; $script:FacePreviews += $script:LastPreview
     } catch { Write-Log "Apercu du visage : $_" }
@@ -3509,17 +3554,20 @@ function Render-CosmeticOptions {
     $script:ImgSliding = $true
     foreach ($p in @(@('FaceMouth', 'compMouth'), @('FaceEyes', 'compEyes'), @('FaceCheeks', 'compCheeks'))) { $ui[$p[0]].Value = 100 * (Get-CompFaceK $p[1]) }
     $script:ImgSliding = $false
-    foreach ($l in @(@($ui.MouthList, $CompMouths, 'compMouthKind', 'auto', 'style.mouth'), @($ui.AccList, $CompAccs, 'compAcc', 'none', 'style.acc'))) {
-        $l[0].Children.Clear(); $now = [string](Get-Setting $l[2] $l[3]); if ($now -notin $l[1]) { $now = $l[3] }
-        foreach ($o in $l[1]) {
-            [void]$l[0].Children.Add((New-CosmeticPill (T "$($l[4]).$o") "$($l[2])|$($l[3])|$o" ($o -eq $now) { param($s, $e) $k, $d, $v = ([string]$s.Tag).Split('|'); Set-CosmeticSetting $k $v $d; Render-CosmeticOptions; Update-FacePreviews }))
-        }
-    }
     # Couleur du compagnon + halo
     $ui.GlowList.Children.Clear()
     $cur = [string](Get-Setting 'companionGlow' 'acc'); if ($cur -eq 'off') { $cur = 'acc' }
-    foreach ($o in 'acc', 'theme', 'rainbow') {
-        [void]$ui.GlowList.Children.Add((New-CosmeticPill (T "style.glow.$o") $o ($o -eq $cur) { param($s, $e) Set-CosmeticSetting 'companionGlow' ([string]$s.Tag) 'acc'; Render-Cosmetics }))
+    $acc = Get-Acc $script:State.desktopActive
+    $rain = New-Object Windows.Media.LinearGradientBrush; $rain.EndPoint = '1,1'
+    for ($i = 0; $i -lt $CompRainbow.Count; $i++) { $rain.GradientStops.Add((New-Object Windows.Media.GradientStop([Windows.Media.ColorConverter]::ConvertFromString($CompRainbow[$i]), ($i / ($CompRainbow.Count - 1))))) }
+    # Du compte (petit bonhomme), du theme (palette), arc-en-ciel, puis les couleurs fixes
+    foreach ($o in @(@('acc', (AccBrush $(if ($acc) { [string]$acc.color } else { '#FF8CC8' })), [char]0xE77B), @('theme', (AccBrush (Convert-ThemeHex '#FF8CC8' (Get-CompTheme))), [char]0xE790), @('rainbow', $rain, '')) + @($CompPalette | ForEach-Object { , @($_, (AccBrush $_), '') })) {
+        $g = New-Object Windows.Controls.Grid; $g.Width = 34; $g.Height = 34; $g.Margin = '0,0,8,8'; $g.Cursor = 'Hand'; $g.Tag = $o[0]
+        $e = New-Object Windows.Shapes.Ellipse; $e.Fill = $o[1]; $e.Stroke = Brush $(if ($o[0] -eq $cur) { '#F2EEF8' } else { '#332C42' }); $e.StrokeThickness = $(if ($o[0] -eq $cur) { 3 } else { 1.5 }); [void]$g.Children.Add($e)
+        if ($o[2]) { $t = New-Object Windows.Controls.TextBlock; $t.Text = [string]$o[2]; $t.FontFamily = 'Segoe MDL2 Assets'; $t.FontSize = 13; $t.Foreground = AccBrush '#1A1622'; $t.HorizontalAlignment = 'Center'; $t.VerticalAlignment = 'Center'; [void]$g.Children.Add($t) }
+        if ($o[0] -notlike '#*') { $g.ToolTip = T "style.glow.$($o[0])" }
+        $g.Add_MouseLeftButtonUp({ param($s, $e) Set-CosmeticSetting 'companionGlow' ([string]$s.Tag) 'acc'; Render-Cosmetics })
+        [void]$ui.GlowList.Children.Add($g)
     }
     $halo = [bool](Get-Setting 'companionHalo' $true) -and [string](Get-Setting 'companionGlow' 'acc') -ne 'off'
     # Halo : sa propre ligne (allume / eteint)
@@ -3566,8 +3614,8 @@ function Render-CosmeticOptions {
 function Update-FacePreviews { foreach ($c in @($script:FacePreviews)) { try { Set-CompFace $c } catch { Write-Log "Visage : $_" } } }
 $ui.BtnFaceReset.Add_Click({
     [void](Sync-State)
-    foreach ($k in 'compMouth', 'compEyes', 'compCheeks', 'compMouthKind', 'compAcc') { $script:State.settings.PSObject.Properties.Remove($k) }
-    Save-State; Render-CosmeticOptions; Update-FacePreviews
+    foreach ($k in @('compMouth', 'compEyes', 'compCheeks') + @($CompOptions.Keys)) { $script:State.settings.PSObject.Properties.Remove($k) }
+    Save-State; Render-Cosmetics
 })
 # Reglages de l'image et du visage : appliques en direct, enregistres un instant apres
 $script:ImgSave = New-Object Windows.Threading.DispatcherTimer; $script:ImgSave.Interval = [TimeSpan]::FromMilliseconds(500)
@@ -3829,7 +3877,7 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
         function Save-Snap([string]$name) {
             # laisse finir les animations du XAML (interrupteurs) avant la capture
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            while ($sw.ElapsedMilliseconds -lt 300) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
+            while ($sw.ElapsedMilliseconds -lt 300 -or ($script:TileBusy -and $sw.ElapsedMilliseconds -lt 8000)) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 }
             $Window.UpdateLayout()
             $c = $Window.Content
             $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$c.ActualWidth, [int]$c.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
@@ -3847,7 +3895,7 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 $ui.ViewSettings.Children[1].UpdateLayout(); $ui.DuoStatus.BringIntoView(); $ui.ViewSettings.Children[1].UpdateLayout(); Save-Snap 'reglages-duo'; Set-View 'ViewAccounts'
                 Open-Dialog $null; Save-Snap 'ajout'; $ui.Dialog.Visibility = 'Collapsed'
                 Show-Notes; Save-Snap 'notes'; Set-View 'ViewAccounts'
-                Set-View 'ViewStyle'; Render-Cosmetics; Save-Snap 'style'; $ui.StyleScroll.ScrollToBottom(); $ui.StyleScroll.UpdateLayout(); Save-Snap 'style2'; $ui.StyleScroll.ScrollToTop(); Set-View 'ViewAccounts'
+                Set-View 'ViewStyle'; Render-Cosmetics; Save-Snap 'style'; $ui.StyleScroll.ScrollToVerticalOffset(330); $ui.StyleScroll.UpdateLayout(); Save-Snap 'style-options'; $ui.StyleScroll.ScrollToBottom(); $ui.StyleScroll.UpdateLayout(); Save-Snap 'style2'; $ui.StyleScroll.ScrollToTop(); Set-View 'ViewAccounts'
                 # Bandeau de mise a jour (exemple : la version actuelle vue depuis la precedente)
                 $kv = $AppVersion; $AppVersion = '1.16.0'
                 $ui.UpdateText.Text = T 'update.available.v' $localManifest.version; $ui.BtnUpdate.Content = T 'update.install'
@@ -3945,10 +3993,15 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 } catch { Write-Verif "icone : erreur $_" $false }
                 # Cosmetique : un curseur du visage change l'apercu en direct
                 try {
-                    Render-Cosmetics; $ui.FaceMouth.Value = 180
+                    $swc = [Diagnostics.Stopwatch]::StartNew(); Set-CosmeticSetting 'compAcc' 'crown' 'none'; Render-Cosmetics; $msc = $swc.ElapsedMilliseconds
+                    while ($script:TileBusy -and $swc.ElapsedMilliseconds -lt 8000) { [System.Windows.Forms.Application]::DoEvents() }
+                    $noImg = @(foreach ($p in @($ui.StyleList) + @($ui.OptList.Children | Where-Object { $_ -is [Windows.Controls.WrapPanel] })) { foreach ($b in $p.Children) { if (-not $b.Child.Source) { [string]$b.Tag } } })
+                    Write-Verif "cosmetique : toutes les images des choix (clic $msc ms, images $($swc.ElapsedMilliseconds) ms) $noImg" (-not $noImg.Count -and -not $script:TileBusy)
+                    $ui.FaceMouth.Value = 180
                     $fp = @($script:FacePreviews)
-                    Write-Verif 'cosmetique : bouche reglee en direct' ($fp.Count -eq $CompStyles.Count + 1 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1.8 -and [int](Get-Setting 'compMouth' 100) -eq 180)
+                    Write-Verif 'cosmetique : bouche reglee en direct' ($fp.Count -eq 1 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1.8 -and [int](Get-Setting 'compMouth' 100) -eq 180)
                     $ui.BtnFaceReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                    $fp = @($script:FacePreviews)
                     Write-Verif 'cosmetique : visage remis d''origine' ($ui.FaceMouth.Value -eq 100 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1)
                 } catch { Write-Verif "cosmetique : erreur $_" $false }
                 # Reglages : nouveaux elements presents et traduits

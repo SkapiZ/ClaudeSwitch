@@ -94,6 +94,14 @@ try {
         $vis = $null; $visOk = [Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowVisible-essai', [ref]$vis); if ($vis) { $vis.Dispose() }
         Check 'marquee "a l''ecran" une fois montree (pas de mise a jour silencieuse)' $visOk
         Check 'visible dans la barre des taches une fois montree' ((([CsTest.W]::GetWindowLong($h, -20)) -band 0x80) -eq 0)
+        # Son propre bouton (icone de Claude Switch), pas celui de PowerShell. Windows 11 seulement.
+        try {
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $ae = [Windows.Automation.AutomationElement]
+            $bar = $ae::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition($ae::ClassNameProperty, 'Shell_TrayWnd')))
+            $ids = @($bar.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [Windows.Automation.ControlType]::Button))) | ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ -like 'Appid:*' })
+        } catch { $ids = @() }
+        if ($ids.Count) { Check 'barre des taches : bouton au nom de Claude Switch' ($ids -contains 'Appid: ClaudeSwitch.App') }
         [void]$ev.Set(); Start-Sleep -Milliseconds 600
         Check 'deuxieme demande : reste ouverte' (-not $p.HasExited)
         $q = $null; [void][Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowQuit-essai', [ref]$q)

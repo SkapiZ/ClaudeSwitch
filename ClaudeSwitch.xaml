@@ -760,10 +760,7 @@
                 </StackPanel>
               </Grid>
             </Border>
-            <TextBlock Text="@@style.mouth@@" Style="{StaticResource Section}"/>
-            <WrapPanel x:Name="MouthList"/>
-            <TextBlock Text="@@style.acc@@" Style="{StaticResource Section}"/>
-            <WrapPanel x:Name="AccList"/>
+            <StackPanel x:Name="OptList"/>
             <TextBlock Text="@@style.name@@" Style="{StaticResource Section}"/>
             <TextBox x:Name="CompName" HorizontalAlignment="Left" Width="200" FontSize="12.5" Padding="8,5" Margin="6,0,0,4" MaxLength="20" Background="#2C2539" Foreground="#F2EEF8" CaretBrush="#F2EEF8" BorderBrush="#4A4060"/>
             <TextBlock Text="@@style.name.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,4"/>

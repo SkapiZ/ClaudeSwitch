@@ -1230,11 +1230,13 @@ function Receive-BgRead([switch]$Wait) {
 $ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'settingsMaster', 'styleTabSeen', 'compHello', 'formatWarned', 'compLate', 'duoKey', 'duoReports', 'duoChat', 'duoLast', 'duoId', 'duoPartner'
 # Un fichier de configuration peut venir d'ailleurs : seuls ces reglages sont repris, et seulement
 # avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
+$CompOptionKeys = 'compMouthKind', 'compEyeKind', 'compBlob', 'compDogEars', 'compDogSpot', 'compCatWhisk', 'compCatFur', 'compRobotTop', 'compRobotFace', 'compGhostBase', 'compGhostBody', 'compPixelShape', 'compAcc', 'compGlass', 'compNeck'   # voir $CompOptions
 $ConfigAllowed = @{
     bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter', 'compFullscreen', 'compSounds'
-    word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'compAcc', 'compMouthKind', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
+    word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
     number = 'compCheeks', 'compEyes', 'compMouth', 'imgVeil', 'imgX', 'imgY', 'imgZoom'
 }
+$ConfigAllowed.word += @($CompOptionKeys)
 $ConfigImageExt = '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'
 # Valeur d'un reglage restaure, ou $null si elle n'a pas la forme attendue
 function Get-ConfigValue([string]$name, $v) {
