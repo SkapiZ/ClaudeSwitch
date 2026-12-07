@@ -1032,6 +1032,11 @@ public static class CsTestId {
     $tp = $pv.C_compAcc.Children[0]; $tt = $tp.RenderTransform.TransformBounds($tp.Data.Bounds).Top
     Check 'creations : trop haute = reduite, pas coupee' ($tt -ge -24.5 -and $tt -lt -15) "$tt"
     $script:CompDraft = $null; $script:State.settings.compAcc = "c-$($cr.id)"; Set-CompFace $pv
+    $ph = ConvertFrom-CreationText '{"name":"Casque","slot":"head","shapes":[{"d":"M 2,28 C 1,-12 63,-12 62,28","fill":"none","stroke":"#111111","width":4},{"d":"M 2,28 C 1,-12 63,-12 62,28","fill":"none","stroke":"#00E5FF","width":2},{"d":"M 12,-10 Q 32,-20 52,-10","fill":"none","stroke":"#FFFFFF","width":1.2}]}'
+    $au = ConvertFrom-CreationText '{"name":"Aureole","slot":"head","shapes":[{"d":"M 20,-14 A 12,3 0 1 0 44,-14 A 12,3 0 1 0 20,-14 Z","fill":"none","stroke":"#FFD700","width":2},{"d":"M 12,8 L 52,8 L 32,2 Z","fill":"#FFFFFF","stroke":"none","width":1}]}'
+    Check 'creations : trait flottant retire, aureole gardee' ($ph.shapes.Count -eq 2 -and -not @($ph.shapes | Where-Object { $_.stroke -eq '#FFFFFF' }).Count -and $au.shapes.Count -eq 2) "$(@($ph.shapes).Count)"
+    $hc = $pv.C_compAcc.Clip; $pt = { param($x, $y) $hc.FillContains((New-Object Windows.Point($x, $y))) }
+    Check 'creations : ecouteurs entiers sur les cotes, visage libre' ((& $pt 1 23) -and (& $pt 1 42) -and (& $pt 63 42) -and (& $pt 32 -10) -and -not (& $pt 24 30) -and -not (& $pt 40 30) -and -not (& $pt 32 41))
     $zipC = Join-Path $tmp 'creations.zip'; Export-Config $zipC; Remove-Creation $cr.id; Set-CompFace $pv
     $gone = $pv.C_compAcc.Children.Count -eq 0 -and (Get-CompOpt 'compAcc' 'chien') -eq 'none'
     [void](Import-Config $zipC); Set-CompFace $pv
