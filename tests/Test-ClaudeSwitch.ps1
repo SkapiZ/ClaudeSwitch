@@ -697,6 +697,19 @@ try {
     Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)
     Close-CompFan
     Set-CompMood 'busy'; $th0 = $cmp.Think.Visibility
+    # Son nom au survol : visible, sans toucher une bulle de compte ; cache quand il parle ou sans nom
+    Close-CompFan; $script:State.settings | Add-Member -Force companionName 'Mochi'
+    $nb = @(foreach ($long in 'Mochi', 'Un nom vraiment long') { $script:State.settings.companionName = $long; foreach ($dir in @(1, 0), @(-1, 0), @(0, 1), @(0, -1), @(1, 1), @(-1, -1)) {
+            $o = $cmp.DX, $cmp.DY; $cmp.DX = $dir[0]; $cmp.DY = $dir[1]
+            try {
+                $lp = (Get-CompFanLayout 4 -1e9 1e9).Points; Show-CompNameTag $lp
+                $nx = [Windows.Controls.Canvas]::GetLeft($cmp.NameTag); $ny = [Windows.Controls.Canvas]::GetTop($cmp.NameTag); $nw = $cmp.NameTag.DesiredSize.Width; $nh = $cmp.NameTag.DesiredSize.Height
+                foreach ($p in $lp) { $ex = [Math]::Max(0.0, [Math]::Max($nx - $p.X, $p.X - $nx - $nw)); $ey = [Math]::Max(0.0, [Math]::Max($ny - $p.Y, $p.Y - $ny - $nh)); if ([Math]::Sqrt($ex * $ex + $ey * $ey) -lt 24) { "$long $dir" } }
+            } finally { $cmp.DX, $cmp.DY = $o }
+        } })
+    $script:State.settings.companionName = 'Mochi'; Hide-CompNameTag; Open-CompFan; $n1 = $cmp.NameTag.Opacity; $n1t = $cmp.NameText.Text; Show-CompSay 'coucou'; $n2 = $cmp.NameTag.Opacity; Hide-CompSay; Close-CompFan
+    $script:State.settings.companionName = ''; Open-CompFan; $n3 = $cmp.NameTag.Opacity; Close-CompFan
+    Check 'compagnon : son nom au survol, sans gener les bulles' ($n1 -eq 1 -and $n1t -eq 'Mochi' -and $n2 -eq 0 -and $n3 -eq 0 -and -not $nb.Count) "$n1/$n2/$n3 $nb"
     Open-CompFan; $th1 = $cmp.Think.Visibility; Set-CompMood 'idle'; Set-CompMood 'busy'; $th2 = $cmp.Think.Visibility
     Close-CompFan; $th3 = $cmp.Think.Visibility; Set-CompMood 'idle'
     Check 'compagnon : nuage cache tant que les bulles des comptes sont ouvertes' ("$th0 $th1 $th2 $th3" -eq 'Visible Collapsed Collapsed Visible' -and $cmp.Think.Visibility -eq 'Collapsed') "$th0 $th1 $th2 $th3"
@@ -1057,6 +1070,23 @@ public static class CsTestId {
         Check 'creations : Claude lance sans aucun outil' ($r1.Creation.id -eq $cr.id -and $fa -match '--tools ""' -and $fa -match '--strict-mcp-config' -and $fa -notmatch 'chapeau' -and $fi -match 'un chapeau & calc') "$fa / $fi"
         [IO.File]::WriteAllText((Join-Path $tmp 'faux-out.json'), '{"type":"result","is_error":true,"result":"Not logged in - Please run /login"}')
         Check 'creations : pas connecte = explique' ((& $run 'x').Error -eq 'create.err.login')
+        # Nouveau compte : jamais la couleur d'un autre (2 comptes, le premier retire)
+        $ka = $script:State.accounts; $script:State.accounts = @([pscustomobject]@{ id = 'x'; color = $Palette[1] }); $nc = Get-NextColor
+        $script:State.accounts = @($Palette | ForEach-Object { [pscustomobject]@{ id = 'x'; color = $_ } }); $nf = Get-NextColor; $script:State.accounts = $ka
+        Check 'nouveau compte : couleur pas deja prise' ($nc -eq $Palette[0] -and $nf -in $Palette) "$nc/$nf"
+        # Claude Code fourni avec l'app Claude : trouve quelle que soit l'installation, le plus recent
+        $bd = Join-Path $tmp 'app-claude'; foreach ($p in '2.1.9', '2.1.20\abc', '2.1.3\def', 'autre') { New-Item -ItemType Directory -Force (Join-Path $bd "claude-code\$p") | Out-Null; [IO.File]::WriteAllText((Join-Path $bd "claude-code\$p\claude.exe"), '') }
+        Check 'Claude Code de l''app Claude : trouve, version la plus recente' ((Find-BundledCli @('', $bd)) -like '*\2.1.20\abc\claude.exe' -and $null -eq (Find-BundledCli @((Join-Path $tmp 'absent'))))
+        # Connexion sans terminal : faux Claude Code qui "connecte" le compte
+        $ld = Join-Path $tmp 'login-code'; $la = [pscustomobject]@{ id = 'alllllll1'; name = "L'amie"; email = 'lea@ex.fr'; color = '#FF8CC8'; codeDir = $ld }
+        $lc = Join-Path $tmp 'faux-login.cmd'
+        $login = { param($body) [IO.File]::WriteAllText($lc, "@echo off`r`necho %* > `"$tmp\login-args.txt`"`r`n$body"); $j = Start-CodeLogin $la $lc; $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not ($r = Get-CodeLoginResult $j) -and $sw.ElapsedMilliseconds -lt 20000) { Start-Sleep -Milliseconds 100 }; $r }
+        $r0 = Test-CodeReady $la; $r1 = & $login ''
+        $mail = { param($m) "echo {} > `"%CLAUDE_CONFIG_DIR%\.credentials.json`"`r`necho {`"oauthAccount`":{`"emailAddress`":`"$m`"}} > `"%CLAUDE_CONFIG_DIR%\.claude.json`"`r`n" }
+        $r2 = & $login (& $mail 'lea@ex.fr'); $r3 = Test-CodeReady $la; Start-Sleep -Milliseconds 50; $r4 = & $login (& $mail 'autre@ex.fr')
+        Set-CodeLoggedOut $la; $r5 = Test-CodeReady $la
+        Check 'connexion a Claude Code : sans dossier a choisir, bon compte verifie' (-not $r0 -and $r1 -eq 'fail' -and $r2 -eq 'ok' -and $r3 -and $r4 -eq 'other' -and -not $r5 -and [IO.File]::ReadAllText((Join-Path $tmp 'login-args.txt')) -match '^auth login --email lea@ex\.fr') "$r0/$r1/$r2/$r3/$r4/$r5"
+        Remove-Item $QuotaAskFile -Force -ErrorAction SilentlyContinue
         # Quota demande a Claude Code (/usage)
         $un = [datetime]'2026-12-07 18:05'
         $ut = "You are currently using your subscription`n`nCurrent session: 35% used $([char]0xB7) resets Dec 7, 8:19pm (Europe/Paris)`nCurrent week (all models): 68% used $([char]0xB7) resets Dec 10, 2pm (Europe/Paris)`nCurrent week (Opus): 99% used"

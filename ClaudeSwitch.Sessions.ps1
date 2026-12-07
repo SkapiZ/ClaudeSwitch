@@ -597,16 +597,27 @@ function Sync-SharedSettings([switch]$Force) {
 # Ouvre Claude Code dans un terminal sur le dossier Claude Code d'un compte (CLAUDE_CONFIG_DIR propre a
 # ce terminal) : sans basculer Claude Desktop, et a cote d'autres terminaux sur d'autres comptes.
 # La connexion est gardee par Claude Code dans ce dossier : une seule fois par compte.
-function Find-ClaudeCli {
-    $c = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+# -Any : aussi celui range avec un compte au repos (usage court seulement : il generait une bascule)
+function Find-ClaudeCli([switch]$Any) {
+    # Pas l'app Claude elle-meme, qui s'appelle aussi claude.exe
+    $c = Get-Command claude -All -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\(WindowsApps|AnthropicClaude|claude-desktop|Programs\\Claude)\\' } | Select-Object -First 1
     if ($c) { return $c.Source }
-    $native = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
-    if (Test-Path $native) { return $native }
-    # Celui fourni avec Claude Desktop (le plus recent)
+    foreach ($f in (Join-Path $env:USERPROFILE '.local\bin\claude.exe'), (Join-Path $env:APPDATA 'npm\claude.cmd')) { if (Test-Path -LiteralPath $f) { return $f } }
+    # Celui fourni avec Claude Desktop, selon la facon dont l'app est installee
+    $dirs = @([string]$script:State.dataDir, (Join-Path $env:LOCALAPPDATA 'Claude-Data\*'), (Join-Path $env:APPDATA 'Claude'), (Join-Path $env:LOCALAPPDATA 'Packages\*Claude*\LocalCache\Roaming\Claude'))
+    $best = Find-BundledCli $dirs
+    if (-not $best -and $Any) { $best = Find-BundledCli @(Join-Path $DeskStash '*') }
+    return $best
+}
+# Claude Code le plus recent dans claude-code\<version>\ (ou un dossier plus bas)
+function Find-BundledCli([string[]]$dirs) {
     $best = $null; $bestV = $null
-    foreach ($f in @(Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Claude-Data\*\claude-code\*\*\claude.exe') -ErrorAction SilentlyContinue)) {
-        $v = $null; if (-not [version]::TryParse($f.Directory.Parent.Name, [ref]$v)) { continue }
-        if (-not $bestV -or $v -gt $bestV) { $best = $f.FullName; $bestV = $v }
+    foreach ($d in @($dirs | Where-Object { $_ })) {
+        foreach ($f in @(Get-ChildItem (Join-Path $d 'claude-code\*\claude.exe'), (Join-Path $d 'claude-code\*\*\claude.exe') -ErrorAction SilentlyContinue)) {
+            if ($f.FullName -notmatch '\\claude-code\\([\d.]+)\\') { continue }
+            $v = $null; if (-not [version]::TryParse($Matches[1], [ref]$v)) { continue }
+            if (-not $bestV -or $v -gt $bestV) { $best = $f.FullName; $bestV = $v }
+        }
     }
     return $best
 }
@@ -780,7 +791,7 @@ $parts -join ' · '
     [IO.File]::WriteAllText($file, (@{ statusLine = @{ type = 'command'; command = $cmd } } | ConvertTo-Json -Depth 3), (New-Object Text.UTF8Encoding($false)))
     return $file
 }
-function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs = @()) {
+function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs = @(), [switch]$Login) {
     $q = { param($t) "'" + ([string]$t -replace "'", "''") + "'" }
     $l = @("`$Host.UI.RawUI.WindowTitle = $(& $q ('Claude Code · ' + $acc.name))")
     # Variables laissees par une session Claude en cours (Claude Switch lance depuis Claude, ou Windows
@@ -793,9 +804,40 @@ function New-TerminalScript($acc, [string]$dir, [string]$cli, [string[]]$cliArgs
     $l += "Set-Location -LiteralPath $(& $q $dir)"
     $hint = $(if ($acc.email) { T 'term.hint.email' $acc.name $acc.email } else { T 'term.hint' $acc.name })
     $l += "Write-Host $(& $q $hint) -ForegroundColor DarkGray"
-    $l += "Write-Host $(& $q (T 'term.resume')) -ForegroundColor DarkGray"
+    if (-not $Login) { $l += "Write-Host $(& $q (T 'term.resume')) -ForegroundColor DarkGray" }
     $l += "& $(& $q $cli)" + (@($cliArgs | ForEach-Object { ' ' + (& $q $_) }) -join '')
+    if ($Login) { $l += 'if ($LASTEXITCODE) { [void](Read-Host) }' }   # echec : le message reste lisible
     return ($l -join "`r`n") + "`r`n"
+}
+# --- Connexion d'un compte a Claude Code, sans terminal a ouvrir ni dossier a choisir ---
+# L'app Claude garde sa propre connexion : qui n'utilise que l'onglet Code doit se connecter une fois ici.
+# C'est Claude Code lui-meme qui ouvre le navigateur et garde la connexion.
+function Get-CodeEmail($acc) {
+    $f = $(if ($acc -and $acc.codeDir) { Join-Path ([string]$acc.codeDir) '.claude.json' } else { Join-Path $env:USERPROFILE '.claude.json' })
+    try { if ([IO.File]::ReadAllText($f) -match '"oauthAccount"\s*:\s*\{[^{}]*?"emailAddress"\s*:\s*"([^"]+)"') { return $Matches[1] } } catch {}
+    return ''
+}
+function Get-CredMark($acc) { Get-FileMark (Join-Path (Get-CodeDir $acc) '.credentials.json') }
+# Connecte, d'apres la presence du fichier de connexion et la derniere reponse de Claude Code
+function Test-CodeReady($acc) { return ([bool](Get-CredMark $acc) -and (Test-QuotaLogin $acc)) }
+function Set-CodeLoggedOut($acc) { if ($acc) { $st = Get-QuotaAskState; $st.login[[string]$acc.id] = Get-CredMark $acc; Save-QuotaAskState $st } }
+function Start-CodeLogin($acc, [string]$cli) {
+    $tdir = Join-Path $Root 'terminal'; $work = Join-Path $CreationDir 'atelier'
+    foreach ($d in $tdir, $work, (Get-CodeDir $acc)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+    $a = @('auth', 'login'); if ([string]$acc.email -match '^[\w.+-]+@[\w.-]+$') { $a += '--email', [string]$acc.email }
+    $f = Join-Path $tdir "connexion-$($acc.id).ps1"
+    [IO.File]::WriteAllText($f, (New-TerminalScript $acc $work $cli $a -Login), (New-Object Text.UTF8Encoding($true)))
+    Write-Log "Connexion a Claude Code : $($acc.name)"
+    return @{ Acc = $acc; Mark = (Get-CredMark $acc); Proc = (Start-Process $PsExe -ArgumentList "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$f`"" -WorkingDirectory $work -PassThru) }
+}
+# $null tant que c'est en cours ; 'ok', 'other' (connecte avec une autre adresse) ou 'fail' (fenetre fermee)
+function Get-CodeLoginResult($job) {
+    if (-not $job.Proc.HasExited) { return $null }
+    $m = Get-CredMark $job.Acc
+    if (-not $m -or $m -eq $job.Mark) { return 'fail' }
+    $e = Get-CodeEmail $job.Acc
+    if ($e -and $job.Acc.email -and $e -ne [string]$job.Acc.email) { return 'other' }
+    return 'ok'
 }
 # Profils Windows Terminal (un par compte deja ouvert en terminal) : l'onglet prend l'image et la couleur
 # du compte, et le menu de Windows Terminal propose d'ouvrir ces terminaux directement.

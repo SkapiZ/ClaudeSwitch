@@ -72,7 +72,8 @@ try {
     Start-Sleep 3   # fin du chargement (cartes, verifications d'apres affichage)
     # Demande de mise a jour silencieuse de l'icone : prise en compte par la fenetre preparee
     [IO.File]::WriteAllText((Join-Path $root 'fenetre-maj.txt'), '99.0.0')
-    $sw.Restart(); while ((Test-Path (Join-Path $root 'fenetre-maj.txt')) -and $sw.ElapsedMilliseconds -lt 5000) { Start-Sleep -Milliseconds 100 }
+    # (Windows ralentit les minuteries d'une fenetre cachee : jusqu'a 6 ou 7 s, processeur au repos)
+    $sw.Restart(); while ((Test-Path (Join-Path $root 'fenetre-maj.txt')) -and $sw.ElapsedMilliseconds -lt 15000) { Start-Sleep -Milliseconds 100 }
     Start-Sleep -Milliseconds 300
     Check 'mise a jour silencieuse : demande prise par la fenetre preparee' (-not (Test-Path (Join-Path $root 'fenetre-maj.txt')) -and (Select-String -Path (Join-Path $root 'switch.log') -Pattern 'Mise a jour silencieuse demandee' -Quiet))
     # Memoire rendue a Windows apres 20 s ; la fenetre doit quand meme apparaitre en un instant ensuite
@@ -106,7 +107,7 @@ try {
         Check 'deuxieme demande : reste ouverte' (-not $p.HasExited)
         $q = $null; [void][Threading.EventWaitHandle]::TryOpenExisting('Local\ClaudeSwitchWindowQuit-essai', [ref]$q)
         if ($q) { [void]$q.Set() }
-        Check 'fermee par Quitter' ($p.WaitForExit(5000))
+        Check 'fermee par Quitter' ($p.WaitForExit(10000))
         # Le test lache le signal "montrer" de cette fenetre : sinon il lui survit et la suivante en herite
         $ev.Dispose(); $ev = $null
         if ($q) { $q.Dispose(); $q = $null }

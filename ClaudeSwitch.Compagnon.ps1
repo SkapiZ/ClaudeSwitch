@@ -34,6 +34,9 @@ $CompanionXaml = @'
       <Border.Effect><DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.5" Color="#000000"/></Border.Effect>
       <StackPanel x:Name="CardBody"/>
     </Border>
+    <Border x:Name="NameTag" MaxWidth="160" Background="#F5211C2B" BorderBrush="#3F3754" BorderThickness="1" CornerRadius="9" Padding="8,1,8,2" Opacity="0" IsHitTestVisible="False">
+      <TextBlock x:Name="NameText" Foreground="#FF8CC8" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+    </Border>
     <Border x:Name="Speech" MaxWidth="290" Background="#F2EEF8" CornerRadius="15" Padding="12,8,13,9" Opacity="0" IsHitTestVisible="False" RenderTransformOrigin="0.5,1">
       <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.5" Color="#000000"/></Border.Effect>
       <Border.RenderTransform><TransformGroup><ScaleTransform/><RotateTransform/></TransformGroup></Border.RenderTransform>
@@ -258,7 +261,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'C_compAcc', 'C_compGlass', 'C_compNeck', 'AntTwoL', 'AntTwoR', 'UpEarL', 'UpEarR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'NameTag', 'NameText', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'C_compAcc', 'C_compGlass', 'C_compNeck', 'AntTwoL', 'AntTwoR', 'UpEarL', 'UpEarR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 # Options du compagnon (onglet Cosmetique) : la premiere valeur est celle d'origine. Style : seulement pour
 # cette allure. Crop : partie du compagnon montree sur l'image du choix (x, y, cote ; repere 64 x 64).
 # Ajouter un choix = sa valeur ici, son dessin O_reglage_valeur dans le XAML, son nom "opt.reglage.valeur".
@@ -1566,6 +1569,7 @@ function Invoke-CompReact([string]$kind, [string]$text, [string]$color = '#8CEBD
 function Show-CompSay([string]$text, [string]$color = '#8CEBD7', [int]$seconds = 6, [string]$level = 'low') {
     $c = $script:Comp
     if ($c.Hidden -or (Test-CompDnd)) { return }
+    Hide-CompNameTag   # sa phrase prend la place
     $c.SpeechText.Text = $text; $c.SpeechDot.Fill = AccBrush (Convert-ThemeHex $color)
     # Plus c'est important, plus c'est gros et visible : bord de couleur et point qui bat pour une alerte
     $c.SpeechText.FontSize = $(switch ($level) { 'alert' { 15 } 'info' { 14 } default { 13 } })
@@ -1606,6 +1610,40 @@ function Show-CompSay([string]$text, [string]$color = '#8CEBD7', [int]$seconds =
     $c.SayTimer.Stop(); $c.SayTimer.Interval = [TimeSpan]::FromSeconds($seconds); if (-not $script:CompNoAnim) { $c.SayTimer.Start() }
 }
 function Hide-CompSay { $script:Comp.SayTimer.Stop(); Start-CompAnim $script:Comp.Speech ([Windows.UIElement]::OpacityProperty) 0 220 }
+# Son nom au survol : sous lui, ou au-dessus si une bulle de compte ou le bord de l'ecran y est deja
+function Show-CompNameTag($points) {
+    $c = $script:Comp; $n = Get-CompName
+    if (-not $n) { Hide-CompNameTag; return }
+    $c.NameText.Text = $n; $k = [double]$c.SizeK
+    $minX = 4.0; $maxX = [double]$CompW - 4; $minY = 0.0; $maxY = [double]$CompH
+    try {
+        $wa = Get-CompScreen; $minY = [Math]::Max($minY, $wa.T - $c.Window.Top); $maxY = [Math]::Min($maxY, $wa.B - $c.Window.Top)
+        $minX = [Math]::Max($minX, $wa.L - $c.Window.Left + 4); $maxX = [Math]::Min($maxX, $wa.R - $c.Window.Left - 4)
+    } catch {}
+    $down = $(if ((Get-CompOpt 'compNeck' $c.Style) -ne 'none') { 46 } else { 36 })
+    # Nom entier, un peu decale sur le cote s'il le faut ; raccourci seulement s'il touche encore une bulle
+    foreach ($max in 160, 112, 84) {
+        $c.NameTag.MaxWidth = $max; $c.NameText.InvalidateMeasure(); $c.NameTag.InvalidateMeasure()
+        $c.NameTag.Measure((New-Object Windows.Size([double]::PositiveInfinity, [double]::PositiveInfinity)))
+        $tw = $c.NameTag.DesiredSize.Width; $th = $c.NameTag.DesiredSize.Height; $best = $null
+        foreach ($y in ($c.BY + $down * $k), ($c.BY - 52 * $k - $th)) {
+            foreach ($mv in 0, 12, -12, 24, -24) {
+                $x = [Math]::Max($minX, [Math]::Min($c.BX - $tw / 2 + $mv, $maxX - $tw))
+                $hit = $(if ($y -lt $minY -or $y + $th -gt $maxY) { 1000.0 } else { 0.0 })
+                foreach ($p in @($points)) {
+                    # Distance du centre de la bulle (rayon 26) au bord de l'etiquette
+                    $dx = [Math]::Max(0.0, [Math]::Max($x - $p.X, $p.X - $x - $tw)); $dy = [Math]::Max(0.0, [Math]::Max($y - $p.Y, $p.Y - $y - $th))
+                    $hit += [Math]::Max(0.0, 28.0 - [Math]::Sqrt($dx * $dx + $dy * $dy))
+                }
+                if (-not $best -or $hit -lt $best.Hit - 0.5) { $best = @{ X = $x; Y = $y; Hit = $hit } }
+            }
+        }
+        if ($best.Hit -lt 1) { break }
+    }
+    [Windows.Controls.Canvas]::SetLeft($c.NameTag, $best.X); [Windows.Controls.Canvas]::SetTop($c.NameTag, $best.Y)
+    Start-CompAnim $c.NameTag ([Windows.UIElement]::OpacityProperty) 1 180 0 -delay 80
+}
+function Hide-CompNameTag { Start-CompAnim $script:Comp.NameTag ([Windows.UIElement]::OpacityProperty) 0 120 }
 # Place des bulles de l'eventail : arc tourne vers l'interieur de l'ecran, decale s'il depasse en
 # haut ou en bas. Rend @{ R; Points = @(@{X;Y}) } dans le repere de la fenetre.
 function Get-CompFanLayout([int]$n, [double]$waTop, [double]$waBottom, [double]$waLeft = -1e9, [double]$waRight = 1e9) {
@@ -1665,6 +1703,7 @@ function Open-CompFan {
     try { $wa = Get-CompScreen; $waT = $wa.T; $waB = $wa.B; $waL = $wa.L; $waR = $wa.R } catch {}
     $lay = Get-CompFanLayout $n $waT $waB $waL $waR
     $R = $lay.R
+    Show-CompNameTag $lay.Points
     # Bord interieur de l'eventail : la fiche d'un compte se place au-dela, sans cacher les autres
     $xs = @($lay.Points | ForEach-Object { $_.X }) | Measure-Object -Minimum -Maximum
     $ys = @($lay.Points | ForEach-Object { $_.Y }) | Measure-Object -Minimum -Maximum
@@ -1710,7 +1749,7 @@ function Open-CompFan {
 function Close-CompFan {
     $c = $script:Comp
     if (-not $c.FanOpen) { return }
-    $c.FanOpen = $false; $c.CloseTimer.Stop()
+    $c.FanOpen = $false; $c.CloseTimer.Stop(); Hide-CompNameTag
     $c.Card.Visibility = 'Collapsed'; $c.HitPad.Visibility = 'Collapsed'
     if ($c.Mood -eq 'busy') { $c.Think.Visibility = 'Visible'; Start-CompAnim $c.Think ([Windows.UIElement]::OpacityProperty) 1 260 0 -delay 150 }
     if ($script:CompNoAnim) { $c.Fan.Children.Clear(); return }
@@ -2285,7 +2324,7 @@ function Set-CompCreations($c) {
 # Comptes qui peuvent dessiner : deja connectes une fois a Claude Code (presence du fichier seulement)
 function Get-CreationAccounts { @($script:State.accounts | Where-Object { Test-Path -LiteralPath (Join-Path (Get-CodeDir $_) '.credentials.json') }) }
 function Start-CreationDraw([string]$idea, $previous = $null, [bool]$simple = $false, $acc = $null) {
-    $cli = Find-ClaudeCli
+    $cli = Find-ClaudeCli -Any
     if (-not $cli) { return $null }
     $work = Join-Path $CreationDir 'atelier'; New-Item -ItemType Directory -Force -Path $work | Out-Null
     $pf = Join-Path $CreationDir 'consignes.txt'; [IO.File]::WriteAllText($pf, $CreationPrompt, (New-Object Text.UTF8Encoding($false)))
@@ -2321,6 +2360,6 @@ function Get-CreationResult($job) {
     }
     $all = "$text $err"
     Write-Log ('Creation : ' + (Get-DuoClean $all 200))
-    $k = $(if ($all -match '(?i)/login|log ?in|api key|authenticat|oauth') { 'create.err.login' } elseif ($all -match '(?i)limit') { 'create.err.limit' } else { 'create.err.draw' })
+    $k = $(if ($all -match '(?i)/login|log ?in|api key|authenticat|oauth') { Set-CodeLoggedOut $job.Account; 'create.err.login' } elseif ($all -match '(?i)limit') { 'create.err.limit' } else { 'create.err.draw' })
     return @{ Creation = $null; Error = $k; Retry = $false }
 }

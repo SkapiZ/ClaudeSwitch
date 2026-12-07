@@ -956,6 +956,14 @@ function Get-SwitchMessage($acc, [string]$kind) {
 # ---------------------------------------------------------------------
 #  Comptes
 # ---------------------------------------------------------------------
+# Couleur d'un nouveau compte : la premiere qu'aucun autre n'a (apres un retrait, le nombre de comptes
+# redonnait une couleur deja prise)
+function Get-NextColor {
+    $used = @($script:State.accounts | ForEach-Object { [string]$_.color })
+    $free = @($Palette | Where-Object { $used -notcontains $_ })
+    if ($free.Count) { return $free[0] }
+    return $Palette[@($script:State.accounts).Count % $Palette.Count]
+}
 function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCurrent) {
     [void](Sync-State)
     $id = New-Id
@@ -965,7 +973,7 @@ function Add-Account([string]$name, [string]$email, [string]$color, [bool]$isCur
         id      = $id
         name    = $name
         email   = $email
-        color   = $(if ($color) { $color } else { $Palette[$script:State.accounts.Count % $Palette.Count] })
+        color   = $(if ($color) { $color } else { Get-NextColor })
         uuid    = ''
         codeDir = $(if ($first) { '' } else { Join-Path $CodeRoot $id })
         historyGroup = ''
@@ -2057,7 +2065,7 @@ function Open-Dialog($acc) {
     } else {
         $ui.DlgTitle.Text = T 'dlg.add.title'
         $ui.DlgName.Text = ''; $ui.DlgEmail.Text = ''
-        $script:EditColor = $Palette[$script:State.accounts.Count % $Palette.Count]
+        $script:EditColor = Get-NextColor
         Set-EditImage '' ''
         $ui.DlgOk.Content = T 'dlg.add'
         $ui.DlgHint.Visibility = 'Visible'
@@ -3438,12 +3446,12 @@ function New-CreationDialog {
     $sp.Children.RemoveAt($sp.Children.Count - 1)
     $im = New-Object Windows.Controls.Image; $im.Width = 190; $im.Height = 190; $im.Margin = '0,12,0,0'; $im.Visibility = 'Collapsed'
     $st = New-Object Windows.Controls.TextBlock; $st.Foreground = Brush '#CFC6E0'; $st.FontSize = 12; $st.TextWrapping = 'Wrap'; $st.Margin = '0,10,0,0'
-    # Compte dont le quota sert : l'actif, ou un autre au choix s'il y en a plusieurs
-    $accs = @(Get-CreationAccounts); $acc = @($accs | Where-Object { $_.id -eq $script:State.codeActive })[0]; if (-not $acc) { $acc = $accs[0] }
+    # Compte dont le quota sert, au choix : d'abord un compte deja connecte a Claude Code, l'actif si possible
+    $accs = @(@($script:State.accounts) | Sort-Object @{ Expression = { -not (Test-CodeReady $_) } }, @{ Expression = { $_.id -ne $script:State.codeActive } }, @{ Expression = { $_.id -ne $script:State.desktopActive } }); $acc = $accs[0]
     $al = New-Object Windows.Controls.WrapPanel; $al.Margin = '0,10,0,0'
     $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = '0,14,0,0'
     $cancel = New-CreationButton (T 'dlg.cancel') '' { param($s, $e) [Windows.Window]::GetWindow($s).Close() }; $cancel.IsCancel = $true
-    $draw = New-CreationButton (T 'create.draw') '' { try { Start-CreationUi } catch { Write-Log "Creation : $_"; Set-CreationState 'error' (T 'create.err.draw') } }; $draw.IsDefault = $true
+    $draw = New-CreationButton (T 'create.draw') '' { try { if (Test-CodeReady $script:Cre.Acc) { Start-CreationUi } else { Start-CreationLogin } } catch { Write-Log "Creation : $_"; Set-CreationState 'error' (T 'create.err.draw') } }; $draw.IsDefault = $true
     $keep = New-CreationButton (T 'create.keep') '' { param($s, $e)
         $c = $script:Cre.Draft; if (-not $c) { return }
         if (-not (Save-Creation $c)) { Set-CreationState 'error' (T 'create.full' $CreationMax); return }
@@ -3453,24 +3461,44 @@ function New-CreationDialog {
     foreach ($x in $cancel, $draw, $keep) { [void]$row.Children.Add($x) }
     foreach ($x in $im, $al, $st, $row) { [void]$sp.Children.Add($x) }
     $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(200); $tm.Add_Tick({ try { Update-CreationUi } catch { $script:Cre.Timer.Stop(); Write-Log "Creation : $_"; Set-CreationState 'error' (T 'create.err.draw') } })
-    $script:Cre = @{ Window = $w; Box = $d.Box; Image = $im; Status = $st; Draw = $draw; Keep = $keep; Timer = $tm; Job = $null; Draft = $null; LastIdea = ''; Kept = $false; Accounts = $al; Acc = $acc }
-    Show-CreationAccounts; $st.Text = T 'create.quota' $(if ($acc) { $acc.name } else { 'Claude Code' })
+    $script:Cre = @{ Window = $w; Box = $d.Box; Image = $im; Status = $st; Draw = $draw; Keep = $keep; Timer = $tm; Job = $null; Draft = $null; LastIdea = ''; Kept = $false; Accounts = $al; Acc = $acc; Login = $null }
+    Show-CreationAccounts; Set-CreationReady
     $w.Add_Closed({ $script:Cre.Timer.Stop(); Stop-CreationDraw $script:Cre.Job; $script:CompDraft = $null })
 }
 function Show-CreationAccounts {
-    $c = $script:Cre; $c.Accounts.Children.Clear(); $accs = @(Get-CreationAccounts)
+    $c = $script:Cre; $c.Accounts.Children.Clear(); $accs = @($script:State.accounts)
     if ($accs.Count -lt 2) { return }
     foreach ($a in $accs) {
         [void]$c.Accounts.Children.Add((New-CosmeticPill $a.name $a.id ($a.id -eq $c.Acc.id) { param($s, $e)
                     if (-not $script:Cre.Box.IsEnabled) { return }
-                    $script:Cre.Acc = Get-Acc ([string]$s.Tag); Show-CreationAccounts; if (-not $script:Cre.Draft) { Set-CreationState 'ready' (T 'create.quota' $script:Cre.Acc.name) } }))
+                    $script:Cre.Acc = Get-Acc ([string]$s.Tag); Show-CreationAccounts; Set-CreationReady }))
     }
+}
+# Texte de depart : le quota utilise, ou la connexion a faire une fois
+function Set-CreationReady {
+    $c = $script:Cre; $n = $(if ($c.Acc) { $c.Acc.name } else { 'Claude Code' })
+    Set-CreationState 'ready' $(if (Test-CodeReady $c.Acc) { T 'create.quota' $n } else { T 'create.login.why' $n })
+}
+function Start-CreationLogin {
+    $c = $script:Cre; $cli = Find-ClaudeCli -Any
+    if (-not $cli) { Write-Log 'Creation : Claude Code introuvable'; Set-CreationState 'error' (T 'term.nocli'); return }
+    $c.Login = Start-CodeLogin $c.Acc $cli
+    Set-CreationState 'busy' (T 'create.login.wait'); $c.Timer.Start()
+}
+function Update-CreationLogin {
+    $c = $script:Cre; $r = Get-CodeLoginResult $c.Login
+    if (-not $r) { return }
+    $c.Timer.Stop(); $a = $c.Login.Acc; $c.Login = $null
+    if ($r -eq 'fail') { Set-CreationState 'error' (T 'create.login.fail'); return }
+    if ($r -eq 'other') { Set-CreationState 'error' (T 'create.login.other' (Get-CodeEmail $a) $a.name); return }
+    Set-CreationReady; [void]$c.Window.Activate()
+    if ($c.Box.Text.Trim()) { Start-CreationUi } else { [void]$c.Box.Focus() }
 }
 function Set-CreationState([string]$state, [string]$text) {
     $c = $script:Cre; $busy = $state -eq 'busy'
     $c.Status.Text = $text; $c.Status.Foreground = Brush $(if ($state -eq 'error') { '#FF7A8A' } else { '#CFC6E0' })
     $c.Box.IsEnabled = -not $busy; $c.Draw.IsEnabled = -not $busy; $c.Image.Opacity = $(if ($busy) { 0.35 } else { 1 })
-    $c.Draw.Content = $(if ($c.Draft) { T 'create.redraw' } else { T 'create.draw' })
+    $c.Draw.Content = $(if (-not (Test-CodeReady $c.Acc)) { T 'create.login' } elseif ($c.Draft) { T 'create.redraw' } else { T 'create.draw' })
     $c.Keep.Visibility = $(if ($c.Draft -and -not $busy) { 'Visible' } else { 'Collapsed' })
 }
 function Start-CreationUi {
@@ -3479,11 +3507,12 @@ function Start-CreationUi {
     # Phrase changee apres un premier dessin : c'est une retouche. La meme phrase : un autre essai.
     $prev = $(if ($c.Draft -and $idea -ne $c.LastIdea) { $c.Draft } else { $null })
     $c.Job = Start-CreationDraw $idea $prev $false $c.Acc
-    if (-not $c.Job) { Set-CreationState 'error' (T 'create.err.none'); return }
+    if (-not $c.Job) { Write-Log 'Creation : Claude Code introuvable'; Set-CreationState 'error' (T 'term.nocli'); return }
     $c.LastIdea = $idea; Set-CreationState 'busy' (T 'create.wait'); $c.Timer.Start()
 }
 function Update-CreationUi {
-    $c = $script:Cre; $r = Get-CreationResult $c.Job
+    $c = $script:Cre; if ($c.Login) { Update-CreationLogin; return }
+    $r = Get-CreationResult $c.Job
     if (-not $r) { return }
     if ($r.Retry) { $c.Job = Start-CreationDraw $c.Job.Idea $c.Job.Previous $true $c.Job.Account; return }
     $c.Timer.Stop()
@@ -3497,8 +3526,15 @@ function Show-CreationDraft($cr) {
     $c.Image.Source = Get-CompTile $cur $col @{ $CreationSlots[$cr.slot] = "c-$($cr.id)" } @(-20, -26, 104) 380
     $c.Image.Visibility = 'Visible'; Set-CreationState 'done' (T 'create.done' $cr.name)
 }
-function Render-Cosmetics {
+# Compte actif et sa couleur : l'onglet est refait s'ils changent pendant qu'il est ouvert
+function Get-CosmeticAccSig { $a = Get-Acc $script:State.desktopActive; "$($script:State.desktopActive)|$($a.color)" }
+function Update-CosmeticAccount {
+    if ($ui.ViewStyle.Visibility -ne 'Visible') { return }
     [void](Sync-State)
+    if ((Get-CosmeticAccSig) -ne $script:CosAccSig) { Render-Cosmetics }
+}
+function Render-Cosmetics {
+    [void](Sync-State); $script:CosAccSig = Get-CosmeticAccSig
     if (-not (Get-Setting 'styleTabSeen' $false)) { $script:State.settings.styleTabSeen = $true; Save-State; Update-NavDots }
     Render-CosmeticOptions
     $ui.StyleOff.Visibility = $(if (Get-Setting 'bubble' $false) { 'Collapsed' } else { 'Visible' })
@@ -3830,6 +3866,7 @@ $stateTimer.Add_Tick({
     if ($script:Standby -or $script:Switching -or $script:CapturingHotkey) { return }
     if ($ui.Dialog.Visibility -eq 'Visible' -or $ui.Confirm.Visibility -eq 'Visible' -or $ui.Overlay.Visibility -eq 'Visible') { return }
     if ($ui.ViewAccounts.Visibility -ne 'Visible') {
+        try { Update-CosmeticAccount } catch { Write-Log "Cosmetique : $_" }
         $script:DotTick = ($script:DotTick + 1) % 10
         if ($script:DotTick -eq 0) { try { [void](Update-CodeSess); Update-NavDots } catch { Write-Log "Pastilles : $_" } }
         return
@@ -4149,9 +4186,15 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                 try {
                     $mk = { param($n, $by, $d, $f) ConvertTo-Creation ([pscustomobject]@{ name = $n; slot = 'head'; by = $by; shapes = @([pscustomobject]@{ d = $d; fill = $f; stroke = '#2A1650'; width = 1.8 }) }) }
                     [void](Save-Creation (& $mk 'Petit chapeau' 'Léa' 'M 14,8 L 32,-18 L 50,8 Z' '#7A4FC0'))
+                    $snapCre = { param($n)
+                        $cb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$cw.ActualWidth, [int]$cw.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $cb.Render($cw.Content)
+                        $ce = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ce.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($cb)); $cf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-$n.png")); try { $ce.Save($cf) } finally { $cf.Close() }
+                    }
                     New-CreationDialog; $cw = $script:Cre.Window; $cw.Owner = $null; $cw.WindowStartupLocation = 'Manual'; $cw.Left = -30000; $cw.Top = -30000; $cw.Show()
                     # Clic sur un autre compte : choisi, sans que la fenetre prenne le clic pour un deplacement
-                    $gca = ${function:Get-CreationAccounts}; ${function:script:Get-CreationAccounts} = { @($script:State.accounts) }
+                    Write-Verif 'creations : compte pas connecte = bouton Se connecter, tous les comptes au choix' ([string]$script:Cre.Draw.Content -eq (T 'create.login') -and $script:Cre.Accounts.Children.Count -eq @($script:State.accounts).Count)
+                    $cw.UpdateLayout(); & $snapCre 'creation-connexion'
+                    $gca = ${function:Test-CodeReady}; ${function:script:Test-CodeReady} = { $true }
                     try {
                         $script:Cre.Acc = $script:State.accounts[0]; Show-CreationAccounts
                         $hit = $script:Cre.Accounts.Children[1]; $hd = $false
@@ -4160,13 +4203,17 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                             $hit.RaiseEvent($ma); if ($re -eq [Windows.Input.Mouse]::MouseDownEvent) { $hd = $ma.Handled }
                         }
                         Write-Verif 'creations : autre compte choisi d''un clic' ($hd -and $script:Cre.Acc.id -eq $script:State.accounts[1].id)
-                    } finally { ${function:script:Get-CreationAccounts} = $gca }
+                    } catch { Write-Verif "creations : erreur $_" $false }
                     $script:Cre.Box.Text = 'un beret rouge'; Show-CreationDraft (& $mk 'Beret rouge' '' 'M 8,8 C 8,-12 56,-12 56,8 Z' '#D0304A'); $cw.UpdateLayout()
-                    $cb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$cw.ActualWidth, [int]$cw.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $cb.Render($cw.Content)
-                    $ce = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ce.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($cb)); $cf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-creation-fenetre.png")); try { $ce.Save($cf) } finally { $cf.Close() }
+                    & $snapCre 'creation-fenetre'; ${function:script:Test-CodeReady} = $gca
                     $script:Cre.Keep.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
                     Set-View 'ViewStyle'; Render-Cosmetics; $ui.StyleScroll.ScrollToVerticalOffset(300); $ui.StyleScroll.UpdateLayout(); Save-Snap 'creations'
                     Write-Verif 'creations : gardee, portee et listee' ($ui.CreList.Children.Count -eq 2 -and [string](Get-Setting 'compAcc' 'none') -like 'c-*' -and $script:FacePreviews[-1].C_compAcc.Children.Count -eq 1 -and $null -eq $script:CompDraft)
+                    # Compte change pendant que l'onglet est ouvert : "couleur du compte" suit
+                    $o0 = $script:State.desktopActive; $oth = @($script:State.accounts | Where-Object { $_.id -ne $o0 -and $_.color -ne (Get-Acc $o0).color })[0]
+                    $script:State.desktopActive = $oth.id; Save-State; Update-CosmeticAccount
+                    Write-Verif 'cosmetique : couleur du compte suit le changement de compte' ([string]$ui.GlowList.Children[0].Children[0].Fill.Color -eq [string][Windows.Media.ColorConverter]::ConvertFromString([string]$oth.color) -and $script:FacePreviews[-1].BaseColor -eq [string]$oth.color)
+                    $script:State.desktopActive = $o0; Save-State; Update-CosmeticAccount
                     Set-CosmeticSetting 'compAcc' 'none' 'none'; $ui.StyleScroll.ScrollToTop(); Set-View 'ViewAccounts'
                 } catch { Write-Verif "creations : erreur $_" $false }
                 # Reglages : nouveaux elements presents et traduits
