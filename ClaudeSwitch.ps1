@@ -3604,6 +3604,8 @@ function New-CosmeticPill([string]$text, [string]$tag, [bool]$selected, [scriptb
     [void]$sp.Children.Add($t); $b.Child = $sp
     $b.Add_MouseEnter({ param($s, $e) $s.Background = Brush '#29233A' })
     $b.Add_MouseLeave({ param($s, $e) $s.Background = Brush '#211C2B' })
+    # Dans une petite fenetre qu'on deplace en cliquant dessus, le deplacement avalerait le clic
+    $b.Add_MouseLeftButtonDown({ param($s, $e) $e.Handled = $true })
     $b.Add_MouseLeftButtonUp($onPick)
     return $b
 }
@@ -4145,6 +4147,17 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                     $mk = { param($n, $by, $d, $f) ConvertTo-Creation ([pscustomobject]@{ name = $n; slot = 'head'; by = $by; shapes = @([pscustomobject]@{ d = $d; fill = $f; stroke = '#2A1650'; width = 1.8 }) }) }
                     [void](Save-Creation (& $mk 'Petit chapeau' 'Léa' 'M 14,8 L 32,-18 L 50,8 Z' '#7A4FC0'))
                     New-CreationDialog; $cw = $script:Cre.Window; $cw.Owner = $null; $cw.WindowStartupLocation = 'Manual'; $cw.Left = -30000; $cw.Top = -30000; $cw.Show()
+                    # Clic sur un autre compte : choisi, sans que la fenetre prenne le clic pour un deplacement
+                    $gca = ${function:Get-CreationAccounts}; ${function:script:Get-CreationAccounts} = { @($script:State.accounts) }
+                    try {
+                        $script:Cre.Acc = $script:State.accounts[0]; Show-CreationAccounts
+                        $hit = $script:Cre.Accounts.Children[1]; $hd = $false
+                        foreach ($re in [Windows.Input.Mouse]::MouseDownEvent, [Windows.Input.Mouse]::MouseUpEvent) {
+                            $ma = New-Object Windows.Input.MouseButtonEventArgs([Windows.Input.Mouse]::PrimaryDevice, 0, [Windows.Input.MouseButton]::Left); $ma.RoutedEvent = $re
+                            $hit.RaiseEvent($ma); if ($re -eq [Windows.Input.Mouse]::MouseDownEvent) { $hd = $ma.Handled }
+                        }
+                        Write-Verif 'creations : autre compte choisi d''un clic' ($hd -and $script:Cre.Acc.id -eq $script:State.accounts[1].id)
+                    } finally { ${function:script:Get-CreationAccounts} = $gca }
                     $script:Cre.Box.Text = 'un beret rouge'; Show-CreationDraft (& $mk 'Beret rouge' '' 'M 8,8 C 8,-12 56,-12 56,8 Z' '#D0304A'); $cw.UpdateLayout()
                     $cb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$cw.ActualWidth, [int]$cw.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $cb.Render($cw.Content)
                     $ce = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ce.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($cb)); $cf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-creation-fenetre.png")); try { $ce.Save($cf) } finally { $cf.Close() }
