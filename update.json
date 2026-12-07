@@ -1,12 +1,12 @@
 {
-    "version": "1.44.0",
+    "version": "1.44.1",
     "importance": "normal",
-    "notes": "• Chargements bien visibles : une pastille animée dit ce qui se passe (changement de compte, ouverture d'un terminal ou de l'app)\n• Panneau près de l'horloge allégé : les comptes, leur session (clic = sa fenêtre) et quelques petites icônes\n• Cartes plus simples : plus de courbe ni de temps de travail\n• Le bilan ne signale plus un compte qui n'a simplement pas servi depuis quelques jours\n• Petit bouton terminal sur la bulle de chaque compte (compagnon) et dans le panneau près de l'horloge : nouvelle conversation dans son dernier dossier, sans basculer\n• Barre des tâches : le terminal d'un compte a de nouveau son propre bouton avec l'image du compte, et la garde tant qu'il est ouvert\n• Le nuage du compagnon ne cache plus la bulle d'un compte",
+    "notes": "• Compagnon : l'oreille du chien, le nuage et la goutte ne sont plus coupés sur les bords",
     "sha256": {
         "ClaudeSwitch.ps1": "052424BC57C237834532DA0A91C88E422A25CC9F2BE156F70C8A43D8C5BAEE48",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "B835BE7B79021599CB943FC5E235A29A3F20AF2A7546026DC87CEEFBC51F0CFD",
-        "ClaudeSwitch.Compagnon.ps1": "E4A487EC72705ADEE730352E9BF2CC92D9B920D1EEFE69F3E3315C96C9486FCB",
+        "ClaudeSwitch.Compagnon.ps1": "59BE2DAB38CF895FDC409126D8CE8E7C1361707D276F910995E4D2D743B7E4A2",
         "ClaudeSwitch.Duo.ps1": "FA5EA3CBFAAD223C110CCD73561D4D29AB3ADED87272A13B879F743DE6B533A6",
         "ClaudeSwitch.Icone.ps1": "EB815A806F694B54B0DA1EF1174CB87E1E8837C0A0EE505806AF76EC2B7108ED",
         "ClaudeSwitch.xaml": "8C1E6BDCDB073CCD398A6AAEC027B090C4A65D055286C384C61ED6280EFD071F",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Chargements bien visibles : une pastille animée dit ce qui se passe (changement de compte, ouverture d'un terminal ou de l'app)\n• Panneau près de l'horloge allégé : les comptes, leur session (clic = sa fenêtre) et quelques petites icônes\n• Cartes plus simples : plus de courbe ni de temps de travail\n• Le bilan ne signale plus un compte qui n'a simplement pas servi depuis quelques jours\n• Petit bouton terminal sur la bulle de chaque compte (compagnon) et dans le panneau près de l'horloge : nouvelle conversation dans son dernier dossier, sans basculer\n• Barre des tâches : le terminal d'un compte a de nouveau son propre bouton avec l'image du compte, et la garde tant qu'il est ouvert\n• Le nuage du compagnon ne cache plus la bulle d'un compte",
-        "en": "• Loading is easy to see: an animated pill says what is happening (switching accounts, opening a terminal or the app)\n• Lighter panel near the clock: accounts, their session (click = its window) and a few small icons\n• Simpler cards: no more curve or working time\n• The health check no longer flags an account that just hasn't been used for a few days\n• Small terminal button on each account's bubble (companion) and in the panel near the clock: new conversation in its last folder, without switching\n• Taskbar: an account's terminal has its own button with the account's picture again, and keeps it as long as it is open\n• The companion's thought cloud no longer hides an account's bubble",
-        "es": "• Cargas bien visibles: una pastilla animada dice lo que ocurre (cambio de cuenta, apertura de una terminal o de la app)\n• Panel junto al reloj más ligero: las cuentas, su sesión (clic = su ventana) y unos pequeños iconos\n• Tarjetas más simples: sin curva ni tiempo de trabajo\n• El chequeo ya no avisa de una cuenta que simplemente no se ha usado en unos días\n• Pequeño botón de terminal en la burbuja de cada cuenta (compañero) y en el panel junto al reloj: conversación nueva en su última carpeta, sin cambiar de cuenta\n• Barra de tareas: la terminal de una cuenta vuelve a tener su propio botón con la imagen de la cuenta, y la conserva mientras está abierta\n• La nube del compañero ya no tapa la burbuja de una cuenta",
-        "de": "• Gut sichtbares Laden: Eine animierte Anzeige sagt, was passiert (Kontowechsel, Öffnen eines Terminals oder der App)\n• Schlankeres Fenster neben der Uhr: Konten, ihre Sitzung (Klick = ihr Fenster) und ein paar kleine Symbole\n• Einfachere Karten: keine Kurve und keine Arbeitszeit mehr\n• Die Zustandsprüfung meldet kein Konto mehr, das nur ein paar Tage nicht benutzt wurde\n• Kleine Terminal-Schaltfläche an der Blase jedes Kontos (Begleiter) und im Fenster neben der Uhr: neue Unterhaltung im letzten Ordner, ohne zu wechseln\n• Taskleiste: Das Terminal eines Kontos hat wieder eine eigene Schaltfläche mit dem Bild des Kontos und behält es, solange es offen ist\n• Die Gedankenwolke des Begleiters verdeckt keine Kontoblase mehr",
-        "pt": "• Carregamentos bem visíveis: uma pastilha animada diz o que se passa (mudança de conta, abertura de um terminal ou da app)\n• Painel junto ao relógio mais leve: as contas, a sua sessão (clique = a janela) e alguns ícones pequenos\n• Cartões mais simples: sem curva nem tempo de trabalho\n• A verificação já não assinala uma conta que apenas não foi usada há alguns dias\n• Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel junto ao relógio: nova conversa na última pasta, sem mudar de conta\n• Barra de tarefas: o terminal de uma conta volta a ter o seu próprio botão com a imagem da conta, e mantém-na enquanto está aberto\n• A nuvem do companheiro já não tapa a bolha de uma conta",
-        "pt-BR": "• Carregamentos bem visíveis: uma pílula animada diz o que está acontecendo (troca de conta, abertura de um terminal ou do app)\n• Painel perto do relógio mais leve: as contas, a sessão delas (clique = a janela) e alguns ícones pequenos\n• Cartões mais simples: sem curva nem tempo de trabalho\n• A verificação não aponta mais uma conta que só não foi usada há alguns dias\n• Pequeno botão de terminal na bolha de cada conta (companheiro) e no painel perto do relógio: nova conversa na última pasta, sem trocar de conta\n• Barra de tarefas: o terminal de uma conta volta a ter seu próprio botão com a imagem da conta, e a mantém enquanto está aberto\n• A nuvem do companheiro não cobre mais a bolha de uma conta",
-        "it": "• Caricamenti ben visibili: una pillola animata dice cosa succede (cambio di account, apertura di un terminale o dell'app)\n• Pannello vicino all'orologio più leggero: gli account, la loro sessione (clic = la finestra) e qualche piccola icona\n• Schede più semplici: niente più curva né tempo di lavoro\n• Il controllo non segnala più un account che semplicemente non è stato usato da qualche giorno\n• Piccolo pulsante terminale sulla bolla di ogni account (compagno) e nel pannello vicino all'orologio: nuova conversazione nell'ultima cartella, senza cambiare account\n• Barra delle applicazioni: il terminale di un account ha di nuovo il suo pulsante con l'immagine dell'account, e la mantiene finché è aperto\n• La nuvoletta del compagno non copre più la bolla di un account",
-        "nl": "• Laden is goed zichtbaar: een geanimeerd label zegt wat er gebeurt (accountwissel, openen van een terminal of de app)\n• Lichter paneel bij de klok: de accounts, hun sessie (klik = het venster) en een paar kleine pictogrammen\n• Eenvoudigere kaarten: geen curve en werktijd meer\n• De controle meldt geen account meer dat gewoon een paar dagen niet is gebruikt\n• Kleine terminalknop op de bubbel van elk account (metgezel) en in het paneel bij de klok: nieuw gesprek in de laatste map, zonder te wisselen\n• Taakbalk: de terminal van een account heeft weer een eigen knop met de afbeelding van het account, en houdt die zolang hij open is\n• Het denkwolkje van de metgezel bedekt geen accountbubbel meer"
+        "fr": "• Compagnon : l'oreille du chien, le nuage et la goutte ne sont plus coupés sur les bords",
+        "en": "• Companion: the dog's ear, the cloud and the drop are no longer cut off at the edges",
+        "es": "• Compañero: la oreja del perro, la nube y la gota ya no se cortan en los bordes",
+        "de": "• Begleiter: Das Hundeohr, die Wolke und der Tropfen sind am Rand nicht mehr abgeschnitten",
+        "pt": "• Companheiro: a orelha do cão, a nuvem e a gota já não ficam cortadas nas margens",
+        "pt-BR": "• Companheiro: a orelha do cachorro, a nuvem e a gota não ficam mais cortadas nas bordas",
+        "it": "• Compagno: l'orecchio del cane, la nuvola e la goccia non sono più tagliati ai bordi",
+        "nl": "• Metgezel: het hondenoor, de wolk en de druppel worden niet meer afgesneden aan de randen"
     },
     "history": [
+        {
+            "version": "1.44.1",
+            "date": "2026-12-07",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Compagnon : l'oreille du chien, le nuage et la goutte ne sont plus coupés sur les bords",
+                "en": "[fix] Companion: the dog's ear, the cloud and the drop are no longer cut off at the edges",
+                "es": "[fix] Compañero: la oreja del perro, la nube y la gota ya no se cortan en los bordes",
+                "de": "[fix] Begleiter: Das Hundeohr, die Wolke und der Tropfen sind am Rand nicht mehr abgeschnitten",
+                "pt": "[fix] Companheiro: a orelha do cão, a nuvem e a gota já não ficam cortadas nas margens",
+                "pt-BR": "[fix] Companheiro: a orelha do cachorro, a nuvem e a gota não ficam mais cortadas nas bordas",
+                "it": "[fix] Compagno: l'orecchio del cane, la nuvola e la goccia non sono più tagliati ai bordi",
+                "nl": "[fix] Metgezel: het hondenoor, de wolk en de druppel worden niet meer afgesneden aan de randen"
+            }
+        },
         {
             "version": "1.44.0",
             "date": "2026-12-06",

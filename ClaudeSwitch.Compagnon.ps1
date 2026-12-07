@@ -82,14 +82,17 @@ $CompanionXaml = @'
           <Ellipse.RenderTransform><RotateTransform Angle="-20"/></Ellipse.RenderTransform>
         </Ellipse>
       </Canvas>
+      <!-- Tete, oreilles du chien et contour lumineux dans un Canvas : la grille rogne ce qui depasse de 64 px -->
+      <Canvas>
       <Path x:Name="Shell" StrokeThickness="2.5" StrokeLineJoin="Round" Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z"/>
       <!-- Chien : oreilles tombantes, devant la tete -->
-      <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.75,0.05"
+      <Path x:Name="DogEarL" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.95,0.15"
             Data="M 20,5 C 10,-1 -1,4 -3,15 C -5,25 -2,33 4,33 C 9,33 11,26 12,20 C 13,13 15,8 20,5 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
-      <Path x:Name="DogEarR" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.25,0.05"
+      <Path x:Name="DogEarR" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.64,0.15"
             Data="M 44,5 C 54,-1 65,4 67,15 C 69,25 66,33 60,33 C 55,33 53,26 52,20 C 51,13 49,8 44,5 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
       <Path x:Name="Spinner" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" Stroke="#F2EEF8" StrokeDashArray="9 55"
             Data="M 2,33 A 30,30 0 1 1 62,33 A 30,30 0 1 1 2,33 Z" Visibility="Collapsed" IsHitTestVisible="False"/>
+      </Canvas>
       <Canvas x:Name="Face" Width="64" Height="64" IsHitTestVisible="False">
         <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
         <Grid x:Name="EyeL" Width="10" Height="14" Canvas.Left="19" Canvas.Top="21" RenderTransformOrigin="0.5,0.5">

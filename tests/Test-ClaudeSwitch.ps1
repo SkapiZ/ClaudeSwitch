@@ -631,6 +631,11 @@ try {
     Check 'compagnon : cache en plein ecran, sauf avec "visible en plein ecran"' ($hidDefault -and -not $hidKept)
     Set-CompStyle $cmp 'inconnue'
     Check 'compagnon : allure inconnue -> bulle' ($cmp.Style -eq 'blob' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.EyeLO.Visibility -eq 'Visible')
+    $cutBy = @(foreach ($st in $CompStyles) {
+            $pb = New-CompPreview $st '#8CEBD7' $false; $pb.Measure((New-Object Windows.Size(200, 200))); $pb.Arrange((New-Object Windows.Rect(0, 0, 200, 200)))
+            foreach ($pe in $pb.Children) { if ($pe.Visibility -eq 'Visible' -and [Windows.Controls.Primitives.LayoutInformation]::GetLayoutClip($pe)) { "${st}:$($pe.Name)" } }
+        })
+    Check 'compagnon : aucune allure n''est coupee sur les bords' ($cutBy.Count -eq 0) ($cutBy -join ', ')
     Check 'compagnon : apercu de chaque allure (onglet Cosmetique)' (@($CompStyles | Where-Object { (Throws { [void](New-CompPreview $_ '#8CEBD7') }) -eq '' }).Count -eq $CompStyles.Count)
     Close-CompFan
     Set-CompMood 'busy'; $th0 = $cmp.Think.Visibility
