@@ -73,11 +73,14 @@ $CompanionXaml = @'
         </Canvas>
         <Path x:Name="O_compBlob_horns" Fill="Ivory" Stroke="Tan" StrokeThickness="2" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 11,15 C 3,9 2,-1 8,-9 C 9,-2 14,3 22,7 Z M 53,15 C 61,9 62,-1 56,-9 C 55,-2 50,3 42,7 Z"/>
         <Path x:Name="O_compBlob_tuft" Tag="body" StrokeThickness="2.2" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 26,8 Q 19,-6 28,-5 Q 30,1 32,6 Q 32,-11 41,-5 Q 37,1 37,8 Z"/>
-        <Path x:Name="O_compDogEars_up" Tag="dark" StrokeThickness="2.4" StrokeLineJoin="Round" Visibility="Collapsed" Data="M 6,24 Q 0,4 8,-7 Q 20,-3 28,9 Z M 58,24 Q 64,4 56,-7 Q 44,-3 36,9 Z"/>
+        <Canvas x:Name="O_compDogEars_up" Visibility="Collapsed">
+          <Path x:Name="UpEarL" Tag="dark" StrokeThickness="2.4" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.95" Data="M 6,24 Q 0,4 8,-7 Q 20,-3 28,9 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+          <Path x:Name="UpEarR" Tag="dark" StrokeThickness="2.4" StrokeLineJoin="Round" RenderTransformOrigin="0.5,0.95" Data="M 58,24 Q 64,4 56,-7 Q 44,-3 36,9 Z"><Path.RenderTransform><RotateTransform/></Path.RenderTransform></Path>
+        </Canvas>
         <Canvas x:Name="O_compRobotTop_two" Visibility="Collapsed">
           <Path Tag="line" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M 22,5 L 16,-7 M 42,5 L 48,-7"/>
-          <Ellipse Tag="body" Width="9" Height="9" Canvas.Left="10.5" Canvas.Top="-14" StrokeThickness="2"/>
-          <Ellipse Tag="body" Width="9" Height="9" Canvas.Left="44.5" Canvas.Top="-14" StrokeThickness="2"/>
+          <Ellipse x:Name="AntTwoL" Tag="body" Width="9" Height="9" Canvas.Left="10.5" Canvas.Top="-14" StrokeThickness="2"/>
+          <Ellipse x:Name="AntTwoR" Tag="body" Width="9" Height="9" Canvas.Left="44.5" Canvas.Top="-14" StrokeThickness="2"/>
         </Canvas>
         <Canvas x:Name="O_compRobotFace_bolts" Visibility="Collapsed">
           <Rectangle Tag="dark" Width="12" Height="17" Canvas.Left="-5" Canvas.Top="24" RadiusX="3.5" RadiusY="3.5" StrokeThickness="2"/>
@@ -252,7 +255,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'AntTwoL', 'AntTwoR', 'UpEarL', 'UpEarR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 # Options du compagnon (onglet Cosmetique) : la premiere valeur est celle d'origine. Style : seulement pour
 # cette allure. Crop : partie du compagnon montree sur l'image du choix (x, y, cote ; repere 64 x 64).
 # Ajouter un choix = sa valeur ici, son dessin O_reglage_valeur dans le XAML, son nom "opt.reglage.valeur".
@@ -473,10 +476,31 @@ function Set-CompStyle($c, [string]$style) {
 $CompFaceRange = @{ compMouth = @(70, 220); compEyes = @(70, 140); compCheeks = @(0, 200) }
 function Get-CompFaceK([string]$name) { $v = 100; try { $v = [double](Get-CompSetting $name 100) } catch {}; [Math]::Max($CompFaceRange[$name][0], [Math]::Min($CompFaceRange[$name][1], $v)) / 100.0 }
 function Get-CompFaceSig { @(foreach ($k in @('compMouth', 'compEyes', 'compCheeks') + @($CompOptions.Keys)) { Get-Setting $k '' }) -join '|' }
-# Il met ses lunettes de travail : les siennes s'effacent pendant ce temps
+# Forme des yeux. Endormi : un coeur ou une etoile ecrases ne ressemblent a rien, ce sont des yeux fermes.
+# Content : les etoiles et les coeurs restent, ils disent deja la joie.
+function Set-CompEyes($c, [string]$mood) {
+    $kind = Get-CompOpt 'compEyeKind' $c.Style; $joy = $mood -eq 'happy' -and $kind -in 'star', 'heart'
+    if ($mood -eq 'sleep' -and $kind -in 'star', 'heart', 'sleepy') { $kind = 'round' }
+    $shape = @{ sleepy = 'M 0,0 L 10,0 A 5,6.5 0 0 1 0,0 Z'; star = 'M 5,0 L 6.5,3.4 L 10,3.8 L 7.4,6.2 L 8.1,9.8 L 5,8 L 1.9,9.8 L 2.6,6.2 L 0,3.8 L 3.5,3.4 Z'; heart = 'M 5,9.5 C -2.5,4.5 0,0 2.6,0 C 4,0 5,1.2 5,2.2 C 5,1.2 6,0 7.4,0 C 10,0 12.5,4.5 5,9.5 Z' }[$kind]
+    foreach ($s in 'EyeL', 'EyeR') {
+        $c["${s}O"].Visibility = $(if ($kind -in 'round', 'dot') { 'Visible' } else { 'Collapsed' }); $c["${s}O"].Margin = $(if ($kind -eq 'dot') { '1.8,3.8' } else { '0' })
+        $c["${s}S"].Visibility = $(if ($kind -eq 'square') { 'Visible' } else { 'Collapsed' })
+        $c["${s}H"].Visibility = $(if ($kind -in 'round', 'square') { 'Visible' } else { 'Collapsed' })
+        $p = $c["${s}P"]; $p.Visibility = $(if ($shape) { 'Visible' } else { 'Collapsed' })
+        if ($shape) { $p.Data = [Windows.Media.Geometry]::Parse($shape); $p.Fill = $(switch ($kind) { 'star' { [Windows.Media.Brushes]::Gold } 'heart' { [Windows.Media.Brushes]::Crimson } default { $p.Stroke } }) }
+    }
+    $c.HappyEyes.Visibility = $(if ($mood -eq 'happy' -and -not $joy) { 'Visible' } else { 'Collapsed' })
+    $c.EyeL.Visibility = $(if ($mood -in 'dizzy', 'poke' -or ($mood -eq 'happy' -and -not $joy)) { 'Collapsed' } else { 'Visible' }); $c.EyeR.Visibility = $c.EyeL.Visibility
+}
+# Ouverture des yeux selon l'humeur : des yeux deja agrandis s'ecarquillent moins (sinon ils touchent la bouche)
+function Get-CompEyeLevel([string]$mood) {
+    switch ($mood) { 'sleep' { 0.22 } { $_ -in 'worried', 'waiting' } { $k = [Math]::Max(1.0, (Get-CompFaceK 'compEyes')); 1 + 0.15 / [Math]::Pow($k, 4) } 'busy' { 0.72 } default { 1 } }   # concentre : yeux mi-clos ; guette : grands ouverts
+}
+# Lunettes : les siennes restent dans tous les etats ; celles de travail seulement s'il n'en a pas
 function Set-CompGlass($c, [string]$mood) {
     $now = Get-CompOpt 'compGlass' $c.Style
-    foreach ($o in $c.Opts) { if ($o.Key -eq 'compGlass') { $o.El.Visibility = $(if ($o.Value -eq $now -and $mood -ne 'busy') { 'Visible' } else { 'Collapsed' }) } }
+    foreach ($o in $c.Opts) { if ($o.Key -eq 'compGlass') { $o.El.Visibility = $(if ($o.Value -eq $now) { 'Visible' } else { 'Collapsed' }) } }
+    $c.Glasses.Visibility = $(if ($mood -eq 'busy' -and $now -eq 'none') { 'Visible' } else { 'Collapsed' })
 }
 function Set-CompFace($c) {
     $sc = { param($kx, $x, $y) New-Object Windows.Media.ScaleTransform($kx, $kx, $x, $y) }
@@ -495,16 +519,7 @@ function Set-CompFace($c) {
     foreach ($e in $c.BrowL, $c.BrowR) { $e.RenderTransform = New-Object Windows.Media.TranslateTransform(0, (-7 * ($k - 1))) }
     $k = Get-CompFaceK 'compCheeks'
     foreach ($e in $c.BlushL, $c.BlushR) { $e.RenderTransform = & $sc $k 4 2.5; $e.Visibility = $(if ($k -gt 0.05) { 'Visible' } else { 'Collapsed' }) }
-    # Forme des yeux
-    $kind = Get-CompOpt 'compEyeKind' $c.Style
-    $shape = @{ sleepy = 'M 0,0 L 10,0 A 5,6.5 0 0 1 0,0 Z'; star = 'M 5,0 L 6.5,3.4 L 10,3.8 L 7.4,6.2 L 8.1,9.8 L 5,8 L 1.9,9.8 L 2.6,6.2 L 0,3.8 L 3.5,3.4 Z'; heart = 'M 5,9.5 C -2.5,4.5 0,0 2.6,0 C 4,0 5,1.2 5,2.2 C 5,1.2 6,0 7.4,0 C 10,0 12.5,4.5 5,9.5 Z' }[$kind]
-    foreach ($s in 'EyeL', 'EyeR') {
-        $c["${s}O"].Visibility = $(if ($kind -in 'round', 'dot') { 'Visible' } else { 'Collapsed' }); $c["${s}O"].Margin = $(if ($kind -eq 'dot') { '1.8,3.8' } else { '0' })
-        $c["${s}S"].Visibility = $(if ($kind -eq 'square') { 'Visible' } else { 'Collapsed' })
-        $c["${s}H"].Visibility = $(if ($kind -in 'round', 'square') { 'Visible' } else { 'Collapsed' })
-        $p = $c["${s}P"]; $p.Visibility = $(if ($shape) { 'Visible' } else { 'Collapsed' })
-        if ($shape) { $p.Data = [Windows.Media.Geometry]::Parse($shape); $p.Fill = $(switch ($kind) { 'star' { [Windows.Media.Brushes]::Gold } 'heart' { [Windows.Media.Brushes]::Crimson } default { $p.Stroke } }) }
-    }
+    Set-CompEyes $c ([string]$c.Mood)
     foreach ($o in $c.Opts) {
         $st = $CompOptions[$o.Key].Style
         $o.El.Visibility = $(if ((-not $st -or $st -eq $c.Style) -and (Get-CompOpt $o.Key $c.Style) -eq $o.Value) { 'Visible' } else { 'Collapsed' })
@@ -1001,7 +1016,7 @@ function Set-CompThinkPos($c) {
 # Accessoires visibles selon l'humeur : ordinateur (travaille), ? (attend ta reponse), goutte de
 # sueur (inquiet), contour qui s'illumine en tournant (travaille)
 function Set-CompProps($c, [string]$mood) {
-    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; Glasses = $mood -eq 'busy'; Think = $mood -eq 'busy' -and -not $c.FanOpen; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
+    $show = @{ PropLaptop = $mood -eq 'busy'; Spinner = $mood -eq 'busy'; Glasses = $mood -eq 'busy' -and (Get-CompOpt 'compGlass' $c.Style) -eq 'none'; Think = $mood -eq 'busy' -and -not $c.FanOpen; PropAsk = $mood -eq 'waiting'; PropSweat = $mood -eq 'worried' }
     # Sourcils : froncés (concentre), releves au milieu (inquiet), hauts (guette ta reponse)
     $brows = @{ busy = @('M 17,16.5 L 28,19.5', 'M 47,16.5 L 36,19.5'); worried = @('M 18,19.5 L 28,15.5', 'M 46,19.5 L 36,15.5'); waiting = @('M 18,17 Q 23,12.5 28,15.5', 'M 36,15.5 Q 41,12.5 46,17'); poke = @('M 18,16 L 28,18.5', 'M 46,16 L 36,18.5') }[$mood]
     if ($brows) { $c.BrowL.Data = [Windows.Media.Geometry]::Parse($brows[0]); $c.BrowR.Data = [Windows.Media.Geometry]::Parse($brows[1]); $c.BrowL.Visibility = 'Visible' } else { $c.BrowL.Visibility = 'Collapsed' }
@@ -1277,11 +1292,15 @@ function Invoke-CompGesture {
     $ang = [Windows.Media.RotateTransform]::AngleProperty; $side = Get-Random -Maximum 2
     switch ($c.Style) {
         'chat' { $e = @($c.EarL, $c.EarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(-14, 14)[$side]) 2 70 }
+        { $_ -eq 'chien' -and (Get-CompOpt 'compDogEars' 'chien') -eq 'up' } { $e = @($c.UpEarL, $c.UpEarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(-12, 12)[$side]) 2 80; break }
         'chien' {   # oreille qui se souleve, ou les deux qui battent
             if ((Get-Random -Maximum 3) -eq 0) { Start-CompTwitch $c.DogEarL.RenderTransform $ang 0 10 3 80; Start-CompTwitch $c.DogEarR.RenderTransform $ang 0 -10 3 80 }
             else { $e = @($c.DogEarL, $c.DogEarR)[$side]; Start-CompTwitch $e.RenderTransform $ang 0 (@(22, -22)[$side]) 1 160 }
         }
-        'robot' { Start-CompAnim $c.AntBall ([Windows.UIElement]::OpacityProperty) 0.15 120 1 -repeat 3 }
+        'robot' {
+            if ((Get-CompOpt 'compRobotTop' 'robot') -eq 'none') { Start-CompSquash 0.94 1.06 160 700 }
+            else { foreach ($e in $c.AntBall, $c.AntTwoL, $c.AntTwoR) { Start-CompAnim $e ([Windows.UIElement]::OpacityProperty) 0.15 120 1 -repeat 3 } }
+        }
         'fantome' {
             Start-CompAnim $c.Body ([Windows.UIElement]::OpacityProperty) 0.55 450 1 -repeat 1
             Start-CompWiggle $c.Rot $ang 5 2 260
@@ -1297,7 +1316,7 @@ function Invoke-CompGesture {
 # Endormi : oreilles du chat et du chien qui tombent
 function Set-CompSleepPose($c, [bool]$on) {
     $ang = [Windows.Media.RotateTransform]::AngleProperty
-    foreach ($x in @(@($c.EarL, 0, -16), @($c.EarR, 0, 16), @($c.DogEarL, 0, -8), @($c.DogEarR, 0, 8))) {
+    foreach ($x in @(@($c.EarL, 0, -16), @($c.EarR, 0, 16), @($c.DogEarL, 0, -8), @($c.DogEarR, 0, 8), @($c.UpEarL, 0, -14), @($c.UpEarR, 0, 14))) {
         Start-CompAnim $x[0].RenderTransform $ang $(if ($on) { $x[2] } else { $x[1] }) 700 -ease (New-CompEase 'cubic' 'EaseInOut')
     }
 }
@@ -1387,7 +1406,7 @@ function Invoke-CompIdleAct([string]$act = '', [int]$delay = 0) {
             if ($c.Mood -notin 'idle', 'sleep', '') { return }
             if ($delay) { $t = New-CompTimer $delay { $this.Stop(); Invoke-CompIdleAct 'yawn' }; $t.Start(); return }
             $c.MouthBefore = $c.Mouth.Data
-            $c.Mouth.Data = [Windows.Media.Geometry]::Parse('M 27.6,41 A 4.4,5.2 0 1 1 36.4,41 A 4.4,5.2 0 1 1 27.6,41 Z'); $c.Mouth.Fill = $c.Mouth.Stroke
+            $c.Mouth.Data = Get-CompYawn $c; $c.Mouth.Fill = $c.Mouth.Stroke
             foreach ($b in $c.BlinkL, $c.BlinkR) { Start-CompAnim $b ([Windows.Media.ScaleTransform]::ScaleYProperty) 0.25 260 }
             Start-CompSquash 0.96 1.06 500 700 'sine'
             $c.YawnTimer.Stop(); $c.YawnTimer.Start()
@@ -1407,6 +1426,12 @@ function Set-CompDance($c, [bool]$on) {
         Start-CompAnim $c.Bob $bx 0 300
         Start-CompAnim $c.Bob $by -3 1700 3 -Loop -ease (New-CompEase)
     }
+}
+# Bouche du baillement : avec une grande bouche, elle s'ouvre vers le bas (jamais sur les yeux ni la truffe)
+function Get-CompYawn($c) {
+    $k = $c.Mouth.RenderTransform.ScaleX; $y0 = $c.Mouth.RenderTransform.CenterY; $f = [Math]::Min($k, 1.5)
+    $rx = 4.4 * $f / $k; $ry = 5.2 * $f / $k; $cy = $y0 + (41 - $y0 + 5.2 * [Math]::Max(0.0, $f - 1)) / $k
+    $g = New-Object Windows.Media.EllipseGeometry((New-Object Windows.Point(32, $cy)), $rx, $ry); $g.Freeze(); return $g
 }
 function Stop-CompYawn {
     $c = $script:Comp; $c.YawnTimer.Stop()
@@ -1453,13 +1478,13 @@ function Update-CompMood {
     # Il attend ta reponse : un petit bond de temps en temps pour se faire remarquer
     if ($mood -eq 'waiting' -and -not $c.Drag -and $c.Tick % 5 -eq 0) { Start-CompAnim $c.Jump ([Windows.Media.TranslateTransform]::YProperty) -7 170 0 -repeat 1 -ease (New-CompEase 'cubic' 'EaseOut') }
 }
-# Bouche selon l'humeur ; au repos ou content, la forme choisie (d'origine : sourire, et pour le chien
+# Bouche selon l'humeur ; au repos, content ou au travail, la forme choisie (d'origine : sourire, et pour le chien
 # une bouche de chiot en w, reliee a la truffe, avec la langue)
 function Set-CompMouth($c, [string]$mood) {
     $dog = $c.Style -eq 'chien'
-    $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; busy = 'M 29,41 Q 32,43 35,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
+    $mouth = @{ happy = 'M 26,38 Q 32,46 38,38'; worried = 'M 27,43 Q 32,39 37,43'; sleep = 'M 28,41 L 36,41'; waiting = 'M 30,41.5 A 2,2.4 0 1 1 34,41.5 A 2,2.4 0 1 1 30,41.5 Z'; dizzy = 'M 26,42 Q 29,39 32,42 Q 35,45 38,42'; poke = 'M 27,39 Q 32,46 37,39 Z' }[$mood]
     $tongue = $false; $fill = $null
-    if ($mood -in 'idle', 'happy', '') {
+    if ($mood -in 'idle', 'happy', 'busy', '') {
         $kind = Get-CompOpt 'compMouthKind' $c.Style
         $w = $(if ($mood -eq 'happy') { 'M 25.5,38.8 Q 28.5,44 32,40.6 Q 35.5,44 38.5,38.8' } else { 'M 27,40 Q 29.5,43.2 32,40.6 Q 34.5,43.2 37,40' })
         if ($dog) { $w = 'M 32,38.4 L 32,40.6 ' + $w }
@@ -1482,14 +1507,13 @@ function Set-CompMood([string]$mood) {
     $c.Mood = $mood; $c.LookDirty = $true
     if ($c.MouthBefore) { $c.YawnTimer.Stop(); $c.MouthBefore = $null; $c.Mouth.Fill = $null }   # baillement coupe : la bouche de la nouvelle humeur
     Set-CompProps $c $mood
-    $c.HappyEyes.Visibility = $(if ($mood -eq 'happy') { 'Visible' } else { 'Collapsed' })
+    Set-CompEyes $c $mood
     $c.DizzyEyes.Visibility = $(if ($mood -eq 'dizzy') { 'Visible' } else { 'Collapsed' })
     $c.SquintEyes.Visibility = $(if ($mood -eq 'poke') { 'Visible' } else { 'Collapsed' })
-    $c.EyeL.Visibility = $(if ($mood -in 'happy', 'dizzy', 'poke') { 'Collapsed' } else { 'Visible' }); $c.EyeR.Visibility = $c.EyeL.Visibility
     Set-CompMouth $c $mood
     if ($c.Sleeping -ne ($mood -eq 'sleep')) { Set-CompSleepPose $c ($mood -eq 'sleep') }
     $c.Sleeping = $mood -eq 'sleep'
-    $eye = $(switch ($mood) { 'sleep' { 0.22 } 'worried' { 1.15 } 'waiting' { 1.15 } 'busy' { 0.72 } default { 1 } })   # concentre : yeux mi-clos ; guette : grands ouverts
+    $eye = [double](Get-CompEyeLevel $mood)
     $c.EyeLevel = $eye
     foreach ($b in $c.BlinkL, $c.BlinkR) { Start-CompAnim $b ([Windows.Media.ScaleTransform]::ScaleYProperty) $eye 300 }
 }

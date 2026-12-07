@@ -636,6 +636,31 @@ try {
     $script:State.settings | Add-Member -Force compDogSpot 'eye'; Set-CompStyle $cmp 'chat'; $o1 = & $optOn; Set-CompStyle $cmp 'chien'; $o2 = & $optOn
     $script:State.settings.PSObject.Properties.Remove('compDogSpot')
     Check 'compagnon : option propre a une allure' ($o1 -eq '' -and $o2 -eq 'compDogSpot_eye')
+    # Les etats (travail, attente, sommeil...) ne defont pas le style choisi, et il revient ensuite
+    $mood0 = $cmp.Mood
+    $pick = [ordered]@{ compMouthKind = 'open'; compEyeKind = 'star'; compAcc = 'cap'; compGlass = 'sun'; compNeck = 'scarf'; compDogEars = 'up'; compEyes = 140; compMouth = 180 }
+    foreach ($k in $pick.Keys) { $script:State.settings | Add-Member -Force $k $pick[$k] }
+    Set-CompStyle $cmp 'chien'; Set-CompMood 'worried'; Set-CompMood 'idle'
+    $look = { "$(& $optOn)|$($cmp.Mouth.Data)|$($cmp.Mouth.Fill)|$($cmp.EyeLP.Visibility)|$($cmp.EyeL.Visibility)|$($cmp.Mouth.RenderTransform.ScaleX)|$($cmp.EyeL.LayoutTransform.ScaleX)" }
+    $l0 = & $look; $o0 = & $optOn
+    $badMood = @(foreach ($m in 'busy', 'waiting', 'worried', 'sleep', 'happy', 'dizzy', 'poke') {
+            Set-CompMood $m
+            if ((& $optOn) -ne $o0) { "$m : accessoires $(& $optOn)" }
+            if ($m -eq 'busy' -and ((& $look) -ne $l0 -or $cmp.Glasses.Visibility -eq 'Visible')) { 'busy : style change' }
+            if ($m -eq 'sleep' -and $cmp.EyeLP.Visibility -eq 'Visible') { 'sleep : etoile ecrasee' }
+            if ($m -eq 'waiting' -and 28 + 7 * 1.4 * $cmp.EyeLevel -gt 39) { 'waiting : yeux sur la bouche' }
+            # Reglage change pendant l'etat : l'expression en cours reste
+            $v0 = "$($cmp.EyeL.Visibility)|$($cmp.HappyEyes.Visibility)|$($cmp.Mouth.Data)|$($cmp.Glasses.Visibility)"; Set-CompStyle $cmp 'chien'
+            if ("$($cmp.EyeL.Visibility)|$($cmp.HappyEyes.Visibility)|$($cmp.Mouth.Data)|$($cmp.Glasses.Visibility)" -ne $v0) { "$m : expression perdue" }
+            Set-CompMood 'idle'; if ((& $look) -ne $l0) { "$m : style pas revenu" }
+        })
+    $cmp.MouthBefore = $cmp.Mouth.Data; $cmp.Mouth.Data = Get-CompYawn $cmp; $cmp.Mouth.Fill = $cmp.Mouth.Stroke
+    $yb = $cmp.Mouth.RenderTransform.TransformBounds($cmp.Mouth.Data.Bounds); if ($yb.Top -lt 35 -or $yb.Bottom -gt 56) { $badMood += "baillement $yb" }
+    Stop-CompYawn; if ((& $look) -ne $l0) { $badMood += 'baillement : style pas revenu' }
+    foreach ($k in $pick.Keys) { $script:State.settings.PSObject.Properties.Remove($k) }
+    Set-CompFace $cmp; Set-CompMood 'busy'; if ($cmp.Glasses.Visibility -ne 'Visible') { $badMood += 'lunettes de travail absentes' }
+    Set-CompMood 'idle'; if ($mood0) { Set-CompMood $mood0 }
+    Check 'compagnon : les etats gardent le style choisi' ($badMood.Count -eq 0) ($badMood -join ', ')
     Set-CompStyle $cmp 'lapin'; Check 'compagnon : allure retiree -> bulle' ($cmp.Style -eq 'blob'); Set-CompStyle $cmp 'chien'
     # Nom : dans le salut et en tete du menu ; vide = rien de change
     $script:State.settings | Add-Member -Force companionName '  Médor   le  chien '
