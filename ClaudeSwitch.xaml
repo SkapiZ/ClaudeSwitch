@@ -760,6 +760,17 @@
                 </StackPanel>
               </Grid>
             </Border>
+            <TextBlock Text="@@create.title@@" Style="{StaticResource Section}"/>
+            <Border Background="{StaticResource Surface}" CornerRadius="12" Padding="12,10" Margin="0,0,0,8">
+              <StackPanel>
+                <TextBlock Text="@@create.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap"/>
+                <WrapPanel Margin="0,8,0,0">
+                  <Button x:Name="BtnCreNew" Style="{StaticResource GhostBtn}" Content="@@create.new@@" Padding="12,5" FontSize="12" Margin="0,0,8,4"/>
+                  <Button x:Name="BtnCrePaste" Style="{StaticResource GhostBtn}" Content="@@create.paste@@" Padding="12,5" FontSize="12" Margin="0,0,0,4"/>
+                </WrapPanel>
+                <StackPanel x:Name="CreList"/>
+              </StackPanel>
+            </Border>
             <StackPanel x:Name="OptList"/>
             <TextBlock Text="@@style.name@@" Style="{StaticResource Section}"/>
             <TextBox x:Name="CompName" HorizontalAlignment="Left" Width="200" FontSize="12.5" Padding="8,5" Margin="6,0,0,4" MaxLength="20" Background="#2C2539" Foreground="#F2EEF8" CaretBrush="#F2EEF8" BorderBrush="#4A4060"/>

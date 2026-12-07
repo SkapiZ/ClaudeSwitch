@@ -1012,6 +1012,47 @@ public static class CsTestId {
     $pm = ConvertFrom-DuoMessages $msgs $myId
     Check 'a deux : messages recus (les miens et les inconnus ignores, dans l''ordre)' ($pm.Last -eq '305' -and $pm.Events.Count -eq 2 -and $pm.Events[0].Kind -eq 'hug' -and $pm.Events[0].From -eq 'Léa' -and $pm.Events[1].Kind -eq 'text' -and $pm.Events[1].From -eq 'Léa' -and $pm.Events[1].Text -eq 'Coucou depuis le tel :chat: @everyone')
     Check 'a deux : prenoms et textes nettoyes' ((Get-DuoClean ("a" + [char]7 + "*b*_c_`n<x>") 40) -eq 'a bc x' -and (Get-DuoClean ('z' * 50) 10).Length -eq 10)
+    # Creations : seuls des dessins propres passent ; code a partager aller-retour ; cadeau Discord
+    $good = '{"name":"Chapeau *x*","slot":"head","shapes":[{"d":"M 12,8 L 32,-18 L 52,8 Z","fill":"#7A4FC0","stroke":"#2A1650","width":1.8},{"d":"M 4,8 A 28,5 0 1 0 60,8 A 28,5 0 1 0 4,8 Z","fill":"#5B3796","stroke":"none","width":9}]}'
+    $cr = ConvertFrom-CreationText ("Voici :`n" + $good + "`nfin")
+    Check 'creations : dessin de Claude lu et nettoye' ($cr -and $cr.name -eq 'Chapeau x' -and $cr.shapes.Count -eq 2 -and $cr.shapes[1].width -eq 4 -and $cr.id -match '^[0-9a-f]{10}$')
+    $badCr = @(foreach ($x in @(
+                ($good -replace '"head"', '"../x"'), ($good -replace '#7A4FC0', '{Binding X}'), ($good -replace 'M 12,8 L', 'F1 M 12,8 L'), ($good -replace 'M 12,8', 'M 1e9,8'),
+                ($good -replace 'L 52,8 Z', 'L 99999,8 Z'), '{"name":"v","slot":"head","shapes":[]}', '{"name":"v","slot":"head","shapes":[{"d":"M 12,200 L 20,220 Z","fill":"#FFFFFF","stroke":"none","width":1}]}', 'rien', '{"a":', ('{"name":"v","slot":"head","shapes":[' + ((1..31 | ForEach-Object { '{"d":"M 1,1 L 9,9","fill":"none","stroke":"#FFFFFF","width":1}' }) -join ',') + ']}'))) { if ($null -ne (ConvertFrom-CreationText $x)) { $x.Substring(0, [Math]::Min(70, $x.Length)) } })
+    Check 'creations : tout le reste est refuse' ($badCr.Count -eq 0) ($badCr -join ' // ')
+    $code = ConvertTo-CreationCode $cr; $cr2 = ConvertFrom-CreationCode ("Tiens !`n" + $code.Insert(60, "`r`n") + ' bisous')
+    Check 'creations : code a partager aller-retour' ($code -match '^cscos1-[A-Za-z0-9_-]+\.$' -and $cr2.id -eq $cr.id -and $cr2.name -eq $cr.name -and $cr2.by -eq (Get-DuoName) -and $null -eq (ConvertFrom-CreationCode $code.Substring(0, 90)) -and $null -eq (ConvertFrom-CreationCode 'bonjour'))
+    $zb = New-Object IO.MemoryStream; $zd = New-Object IO.Compression.DeflateStream($zb, [IO.Compression.CompressionMode]::Compress, $true); $zz = New-Object byte[] 3000000; $zd.Write($zz, 0, $zz.Length); $zd.Dispose()
+    Check 'creations : code gonfle refuse' ($null -eq (ConvertFrom-CreationCode ('cscos1-' + [Convert]::ToBase64String($zb.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_') + '.')))
+    $okSave = Save-Creation $cr; $script:CreationCache.Clear(); $lst = @(Get-Creations)
+    $script:State.settings | Add-Member -Force compAcc "c-$($cr.id)"; $script:State.settings | Add-Member -Force compNeck "c-$($cr.id)"
+    [void](New-CompPreview 'chien' '#FF8CC8' $false); $pv = $script:LastPreview
+    Check 'creations : gardee, portee au bon endroit seulement' ($okSave -and $lst.Count -eq 1 -and $pv.C_compAcc.Children.Count -eq 2 -and $pv.C_compNeck.Children.Count -eq 0 -and $pv.C_compAcc.Clip -and (Get-CompOpt 'compNeck' 'chien') -eq 'none')
+    $tall = ConvertFrom-CreationText ($good -replace '32,-18', '32,-40'); $script:CompDraft = $tall; $script:State.settings.compAcc = "c-$($tall.id)"; Set-CompFace $pv
+    $tp = $pv.C_compAcc.Children[0]; $tt = $tp.RenderTransform.TransformBounds($tp.Data.Bounds).Top
+    Check 'creations : trop haute = reduite, pas coupee' ($tt -ge -24.5 -and $tt -lt -15) "$tt"
+    $script:CompDraft = $null; $script:State.settings.compAcc = "c-$($cr.id)"; Set-CompFace $pv
+    $zipC = Join-Path $tmp 'creations.zip'; Export-Config $zipC; Remove-Creation $cr.id; Set-CompFace $pv
+    $gone = $pv.C_compAcc.Children.Count -eq 0 -and (Get-CompOpt 'compAcc' 'chien') -eq 'none'
+    [void](Import-Config $zipC); Set-CompFace $pv
+    Check 'creations : supprimee = plus portee ; revient avec Ma configuration' ($gone -and $pv.C_compAcc.Children.Count -eq 2)
+    foreach ($k in 'compAcc', 'compNeck') { $script:State.settings.PSObject.Properties.Remove($k) }
+    $gm = ConvertFrom-DuoMessages (ConvertTo-Json -Depth 4 @(@{ id = '401'; content = "x **Léa** y`n``$code```n-# cs:gift:abcdef123456"; author = @{ bot = $true } }, @{ id = '402'; content = "x **Léa** y`n``cscos1-faux```n-# cs:gift:abcdef123456"; author = @{ bot = $true } })) $myId
+    Check 'creations : cadeau recu par Discord, faux cadeau ignore' ($gm.Events.Count -eq 1 -and $gm.Events[0].Kind -eq 'gift' -and $gm.Events[0].From -eq 'Léa' -and $gm.Events[0].Creation.id -eq $cr.id)
+    Remove-Creation $cr.id
+    # Claude lance sans outil, idee par l'entree et pas sur la ligne de commande (faux Claude)
+    $fc = Join-Path $tmp 'faux-claude.cmd'
+    [IO.File]::WriteAllText($fc, "@echo off`r`necho %* > `"$tmp\faux-args.txt`"`r`nfindstr `"^`" > `"$tmp\faux-in.txt`"`r`ntype `"$tmp\faux-out.json`"`r`n")
+    [IO.File]::WriteAllText((Join-Path $tmp 'faux-out.json'), (ConvertTo-Json @{ type = 'result'; is_error = $false; result = $good } -Compress))
+    $fcOld = ${function:Find-ClaudeCli}; function Find-ClaudeCli { $fc }
+    try {
+        $run = { param($idea) $j = Start-CreationDraw $idea; $sw = [Diagnostics.Stopwatch]::StartNew(); while (-not ($r = Get-CreationResult $j) -and $sw.ElapsedMilliseconds -lt 15000) { Start-Sleep -Milliseconds 50 }; $r }
+        $r1 = & $run 'un chapeau & calc.exe "hop"'
+        $fa = [IO.File]::ReadAllText((Join-Path $tmp 'faux-args.txt')); $fi = [IO.File]::ReadAllText((Join-Path $tmp 'faux-in.txt'))
+        Check 'creations : Claude lance sans aucun outil' ($r1.Creation.id -eq $cr.id -and $fa -match '--tools ""' -and $fa -match '--strict-mcp-config' -and $fa -notmatch 'chapeau' -and $fi -match 'un chapeau & calc') "$fa / $fi"
+        [IO.File]::WriteAllText((Join-Path $tmp 'faux-out.json'), '{"type":"result","is_error":true,"result":"Not logged in - Please run /login"}')
+        Check 'creations : pas connecte = explique' ((& $run 'x').Error -eq 'create.err.login')
+    } finally { ${function:Find-ClaudeCli} = $fcOld }
     # Faux Discord : repond aux lectures, garde les envois
     $fake = [hashtable]::Synchronized(@{ Posts = (New-Object Collections.ArrayList); Auth = '' })
     # Port au hasard, un autre s'il est deja pris (arrive sur la CI)

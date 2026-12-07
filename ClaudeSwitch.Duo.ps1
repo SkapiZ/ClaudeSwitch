@@ -140,6 +140,12 @@ function ConvertFrom-DuoMessages([string]$json, [string]$myId) {
         if ($tag.Success) {
             if ($myId -and $tag.Groups[2].Value -eq $myId) { continue }
             $kind = $tag.Groups[1].Value
+            if ($kind -eq 'gift') {
+                $cr = ConvertFrom-CreationCode $content; if (-not $cr) { continue }
+                $nm = [regex]::Match($content, '\*\*([^*\r\n]{1,40})\*\*'); $who = $(if ($nm.Success) { Get-DuoClean $nm.Groups[1].Value 30 } else { '' })
+                [pscustomobject]@{ Id = [string]$m.id; Kind = 'gift'; From = $who; Text = $cr.name; Creation = $cr }
+                continue
+            }
             if ($DuoKinds -notcontains $kind) { continue }
             $nm = [regex]::Match($content, '\*\*([^*\r\n]{1,40})\*\*')
             [pscustomobject]@{ Id = [string]$m.id; Kind = $kind; From = $(if ($nm.Success) { Get-DuoClean $nm.Groups[1].Value 30 } else { '' }); Text = '' }
@@ -157,6 +163,14 @@ function Send-DuoReport([string]$desc, [string]$report) {
     if (-not $cfg -or -not $cfg.Reports) { return $null }
     $text = "**$(Get-DuoName)** · Claude Switch v$AppVersion`n" + $(if ($desc) { Get-DuoClean $desc 1500 } else { '-' })
     return (Wait-DuoResult (Send-DuoMessage $cfg $cfg.Reports $text ('rapport-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.txt') $report))
+}
+
+# Offrir une creation : le code est dans le message ($null s'il est trop long pour Discord)
+function Send-DuoGift($c) {
+    $cfg = Get-DuoConfig; if (-not $cfg) { return $null }
+    $text = (T 'create.gift.out' (Get-DuoName) $c.name) + "`n``$(ConvertTo-CreationCode $c)```n-# cs:gift:$($cfg.Id)"
+    if ($text.Length -gt 1990) { return $null }
+    return (Wait-DuoResult (Send-DuoMessage $cfg $cfg.Chat $text))
 }
 
 # Cote icone : lecture du salon toutes les 20 s, sans jamais bloquer (une requete a la fois, resultat
@@ -210,9 +224,10 @@ function Update-Duo {
 function Invoke-DuoEvent($e) {
     if ($e.From -and $e.Kind -ne 'text' -and $e.From -ne (Get-DuoPartner)) { [void](Sync-State); [void](Get-Setting 'duoPartner' ''); $script:State.settings.duoPartner = $e.From; Save-State }
     $name = $(if ($e.From) { $e.From } else { T 'duo.someone' })
-    $text = $(if ($e.Kind -eq 'text') { T 'duo.in.text' $name $e.Text } else { T "duo.in.$($e.Kind)" $name })
+    if ($e.Kind -eq 'gift') { $e.Creation.by = $name; if (-not (Save-Creation $e.Creation)) { Write-Log 'Cadeau recu : trop de creations'; return } }
+    $text = $(if ($e.Kind -eq 'gift') { T 'create.gift.in' $name $e.Text } elseif ($e.Kind -eq 'text') { T 'duo.in.text' $name $e.Text } else { T "duo.in.$($e.Kind)" $name })
     if ($script:Comp -and -not (Test-CompDnd)) {
-        Invoke-CompReact 'happy' $text '#FF8CC8' $(if ($e.Kind -eq 'text') { 10 } else { 7 })
+        Invoke-CompReact 'happy' $text '#FF8CC8' $(if ($e.Kind -in 'text', 'gift') { 10 } else { 7 })
         $g = $(switch ($e.Kind) { 'coffee' { [string][char]0x2615 } 'think' { [string][char]0x2601 } 'text' { [string][char]0x2709 } default { [string][char]0x2665 } })
         New-CompFx 5 $g '#FF7A9A'
         [void](Play-CompSound 'duo')

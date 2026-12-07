@@ -213,7 +213,8 @@ function Get-CodeSessions([string]$dir) {
     $files = @(Get-ChildItem (Join-Path $dir 'sessions') -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match '^\d+$' })
     if (-not $files.Count) { return @() }
     $parsed = @($files | ForEach-Object { Read-SessionFile $_ } | Where-Object { $_ })
-    $raw = @($parsed | Where-Object { $_.pid -and $_.spare -ne $true })
+    # Un accessoire en cours de dessin (onglet Cosmetique) n'est pas une session a suivre
+    $raw = @($parsed | Where-Object { $_.pid -and $_.spare -ne $true -and -not ([string]$_.cwd).StartsWith($CreationDir, [StringComparison]::OrdinalIgnoreCase) })
     # Forme attendue : pid, sessionId et un etat connu. Si aucune session ne la respecte, Claude Code a change.
     if ($parsed.Count -and -not @($parsed | Where-Object { $_.pid }).Count) { Set-FormatIssue 'sessions' 'pas de champ pid' }
     if (-not $raw.Count) { return @() }
@@ -1263,6 +1264,7 @@ function Export-Config([string]$zip) {
     })
     $bg = @(Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue)[0]
     if ($bg) { $files['fond' + $bg.Extension.ToLower()] = $bg.FullName }
+    foreach ($c in Get-Creations) { $files["creations/$($c.id).json"] = Join-Path $CreationDir "$($c.id).json" }
     $cfg = [ordered]@{ app = 'ClaudeSwitch'; format = 1; version = $AppVersion; settings = $set; accounts = @($accs) }
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     $z = [IO.Compression.ZipFile]::Open($zip, 'Create')
@@ -1312,6 +1314,11 @@ function Import-Config([string]$zip) {
         if ($be) {
             Get-ChildItem $Root -Filter 'fond.*' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
             [IO.Compression.ZipFileExtensions]::ExtractToFile($be, (Join-Path $Root ('fond' + [IO.Path]::GetExtension($be.FullName).ToLowerInvariant())), $true)
+        }
+        # Creations : relues et verifiees comme un dessin recu, jamais extraites telles quelles
+        foreach ($ce in @($z.Entries | Where-Object { $_.FullName -match '^creations/[0-9a-f]{10}\.json$' -and $_.Length -le 100KB } | Select-Object -First $CreationMax)) {
+            $sr = New-Object IO.StreamReader($ce.Open(), [Text.Encoding]::UTF8)
+            try { $c = ConvertTo-Creation ($sr.ReadToEnd() | ConvertFrom-Json); if ($c) { [void](Save-Creation $c) } } catch {} finally { $sr.Dispose() }
         }
         Save-State
     } finally { $z.Dispose() }

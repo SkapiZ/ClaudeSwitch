@@ -3373,6 +3373,127 @@ function New-CosmeticTile([string]$key, [string]$value, [string]$name, [bool]$se
     $b.Add_MouseLeftButtonUp({ param($s, $e) $k, $v = ([string]$s.Tag).Split('|'); Set-CosmeticSetting $k $v ''; Render-Cosmetics })
     return $b
 }
+# --- Tes creations : accessoires inventes d'une phrase, portes, partages, supprimes ---
+function New-CreationButton([string]$text, [string]$tag, [scriptblock]$click, [bool]$glyph = $false) {
+    $b = New-Object Windows.Controls.Button; $b.Style = $Window.FindResource('GhostBtn'); $b.Content = $text; $b.Tag = $tag; $b.Padding = '10,5'; $b.FontSize = 12; $b.Margin = '6,0,0,0'; $b.VerticalAlignment = 'Center'
+    if ($glyph) { $b.FontFamily = 'Segoe MDL2 Assets' }
+    $b.Add_Click($click)
+    return $b
+}
+function Set-CreationWorn($c, [bool]$on) { $k = $CreationSlots[$c.slot]; Set-CosmeticSetting $k $(if ($on) { "c-$($c.id)" } else { 'none' }) 'none' }
+function Render-Creations([string]$style, [string]$col) {
+    $ui.CreList.Children.Clear()
+    foreach ($c in Get-Creations) {
+        $k = $CreationSlots[$c.slot]; $v = "c-$($c.id)"; $worn = (Get-CompOpt $k $style) -eq $v
+        $row = New-Object Windows.Controls.DockPanel; $row.Margin = '0,6,0,0'
+        $tile = New-CosmeticTile $k $v $c.name $worn $style $col @{ $k = $v } $CompOptions[$k].Crop; $tile.Margin = '0'
+        $del = New-CreationButton ([string][char]0xE74D) $c.id { param($s, $e)
+            $c = Get-Creation ([string]$s.Tag); if (-not $c) { return }
+            if ([Windows.MessageBox]::Show((T 'create.delete.ask' $c.name), 'Claude Switch', 'YesNo', 'Question') -ne 'Yes') { return }
+            if ([string](Get-Setting $CreationSlots[$c.slot] 'none') -eq "c-$($c.id)") { Set-CreationWorn $c $false }
+            Remove-Creation $c.id; Render-Cosmetics
+        } $true
+        $del.ToolTip = T 'create.delete'; [Windows.Automation.AutomationProperties]::SetName($del, (T 'create.delete'))
+        $share = New-CreationButton (T 'create.share') $c.id { param($s, $e) try { Show-CreationShare $s (Get-Creation ([string]$s.Tag)) } catch { Write-Log "Partage : $_"; Show-Toast (T 'create.share.fail') 4 } }
+        $wear = New-CreationButton $(if ($worn) { T 'create.off' } else { T 'create.wear' }) "$($c.id)|$worn" { param($s, $e)
+            $id, $w = ([string]$s.Tag).Split('|'); $c = Get-Creation $id; if ($c) { Set-CreationWorn $c ($w -ne 'True'); Render-Cosmetics }
+        }
+        foreach ($x in $del, $share, $wear) { [Windows.Controls.DockPanel]::SetDock($x, 'Right'); [void]$row.Children.Add($x) }
+        [Windows.Controls.DockPanel]::SetDock($tile, 'Left'); [void]$row.Children.Add($tile)
+        $t = New-Object Windows.Controls.StackPanel; $t.VerticalAlignment = 'Center'; $t.Margin = '10,0,0,0'
+        $n = New-Object Windows.Controls.TextBlock; $n.Text = $c.name; $n.Foreground = Brush '#F2EEF8'; $n.FontSize = 12.5; $n.TextWrapping = 'Wrap'; [void]$t.Children.Add($n)
+        if ($c.by) { $y = New-Object Windows.Controls.TextBlock; $y.Text = T 'create.by' $c.by; $y.Foreground = Brush '#9C93AE'; $y.FontSize = 11; [void]$t.Children.Add($y) }
+        [void]$row.Children.Add($t); [void]$ui.CreList.Children.Add($row)
+    }
+}
+# Partager : un code a coller dans une messagerie ; avec Discord relie, l'envoi direct en plus
+function Copy-CreationCode($c) { [Windows.Clipboard]::SetText((ConvertTo-CreationCode $c)); Show-Toast (T 'create.copied') 6 }
+function Show-CreationShare($button, $c) {
+    if (-not $c) { return }
+    if (-not (Get-DuoConfig)) { Copy-CreationCode $c; return }
+    $m = New-Object Windows.Controls.ContextMenu; $m.Style = $Window.FindResource([Windows.Controls.ContextMenu])
+    $pn = Get-DuoPartner; if (-not $pn) { $pn = T 'duo.someone' }
+    foreach ($o in @(@('send', (T 'create.send' $pn)), @('copy', (T 'create.copy')))) {
+        $mi = New-Object Windows.Controls.MenuItem; $mi.Style = $Window.FindResource([Windows.Controls.MenuItem]); $mi.Header = $o[1]; $mi.Tag = "$($o[0])|$($c.id)"
+        $mi.Add_Click({ param($s, $e)
+            $a, $id = ([string]$s.Tag).Split('|'); $c = Get-Creation $id; if (-not $c) { return }
+            try {
+                if ($a -eq 'copy') { Copy-CreationCode $c; return }
+                Show-Loader (T 'load.send') 150
+                try { $r = Send-DuoGift $c } finally { Hide-Loader }
+                if ($r -and $r.Ok) { Show-Toast (T 'create.sent') 4 } else { Copy-CreationCode $c }
+            } catch { Write-Log "Partage : $_"; Show-Toast (T 'create.share.fail') 4 }
+        })
+        [void]$m.Items.Add($mi)
+    }
+    $m.PlacementTarget = $button; $m.IsOpen = $true
+}
+# Fenetre "Inventer un accessoire" : une phrase, le dessin sur ton compagnon, garder ou redessiner
+function New-CreationDialog {
+    $d = New-TerminalNameDialog $null '' (T 'create.dlg.title') (T 'create.dlg.hint') (T 'create.draw')
+    $w = $d.Window; $w.Width = 420; $d.Box.MaxLength = 200; $sp = $d.Box.Parent
+    $sp.Children.RemoveAt($sp.Children.Count - 1)
+    $im = New-Object Windows.Controls.Image; $im.Width = 190; $im.Height = 190; $im.Margin = '0,12,0,0'; $im.Visibility = 'Collapsed'
+    $st = New-Object Windows.Controls.TextBlock; $st.Foreground = Brush '#CFC6E0'; $st.FontSize = 12; $st.TextWrapping = 'Wrap'; $st.Margin = '0,10,0,0'
+    # Compte dont le quota sert : l'actif, ou un autre au choix s'il y en a plusieurs
+    $accs = @(Get-CreationAccounts); $acc = @($accs | Where-Object { $_.id -eq $script:State.codeActive })[0]; if (-not $acc) { $acc = $accs[0] }
+    $al = New-Object Windows.Controls.WrapPanel; $al.Margin = '0,10,0,0'
+    $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Right'; $row.Margin = '0,14,0,0'
+    $cancel = New-CreationButton (T 'dlg.cancel') '' { param($s, $e) [Windows.Window]::GetWindow($s).Close() }; $cancel.IsCancel = $true
+    $draw = New-CreationButton (T 'create.draw') '' { try { Start-CreationUi } catch { Write-Log "Creation : $_"; Set-CreationState 'error' (T 'create.err.draw') } }; $draw.IsDefault = $true
+    $keep = New-CreationButton (T 'create.keep') '' { param($s, $e)
+        $c = $script:Cre.Draft; if (-not $c) { return }
+        if (-not (Save-Creation $c)) { Set-CreationState 'error' (T 'create.full' $CreationMax); return }
+        Set-CreationWorn $c $true; $script:Cre.Kept = $true; [Windows.Window]::GetWindow($s).Close()
+    }
+    $keep.Visibility = 'Collapsed'
+    foreach ($x in $cancel, $draw, $keep) { [void]$row.Children.Add($x) }
+    foreach ($x in $im, $al, $st, $row) { [void]$sp.Children.Add($x) }
+    $tm = New-Object Windows.Threading.DispatcherTimer; $tm.Interval = [TimeSpan]::FromMilliseconds(200); $tm.Add_Tick({ try { Update-CreationUi } catch { $script:Cre.Timer.Stop(); Write-Log "Creation : $_"; Set-CreationState 'error' (T 'create.err.draw') } })
+    $script:Cre = @{ Window = $w; Box = $d.Box; Image = $im; Status = $st; Draw = $draw; Keep = $keep; Timer = $tm; Job = $null; Draft = $null; LastIdea = ''; Kept = $false; Accounts = $al; Acc = $acc }
+    Show-CreationAccounts; $st.Text = T 'create.quota' $(if ($acc) { $acc.name } else { 'Claude Code' })
+    $w.Add_Closed({ $script:Cre.Timer.Stop(); Stop-CreationDraw $script:Cre.Job; $script:CompDraft = $null })
+}
+function Show-CreationAccounts {
+    $c = $script:Cre; $c.Accounts.Children.Clear(); $accs = @(Get-CreationAccounts)
+    if ($accs.Count -lt 2) { return }
+    foreach ($a in $accs) {
+        [void]$c.Accounts.Children.Add((New-CosmeticPill $a.name $a.id ($a.id -eq $c.Acc.id) { param($s, $e)
+                    if (-not $script:Cre.Box.IsEnabled) { return }
+                    $script:Cre.Acc = Get-Acc ([string]$s.Tag); Show-CreationAccounts; if (-not $script:Cre.Draft) { Set-CreationState 'ready' (T 'create.quota' $script:Cre.Acc.name) } }))
+    }
+}
+function Set-CreationState([string]$state, [string]$text) {
+    $c = $script:Cre; $busy = $state -eq 'busy'
+    $c.Status.Text = $text; $c.Status.Foreground = Brush $(if ($state -eq 'error') { '#FF7A8A' } else { '#CFC6E0' })
+    $c.Box.IsEnabled = -not $busy; $c.Draw.IsEnabled = -not $busy; $c.Image.Opacity = $(if ($busy) { 0.35 } else { 1 })
+    $c.Draw.Content = $(if ($c.Draft) { T 'create.redraw' } else { T 'create.draw' })
+    $c.Keep.Visibility = $(if ($c.Draft -and -not $busy) { 'Visible' } else { 'Collapsed' })
+}
+function Start-CreationUi {
+    $c = $script:Cre; $idea = $c.Box.Text.Trim()
+    if (-not $idea) { [void]$c.Box.Focus(); return }
+    # Phrase changee apres un premier dessin : c'est une retouche. La meme phrase : un autre essai.
+    $prev = $(if ($c.Draft -and $idea -ne $c.LastIdea) { $c.Draft } else { $null })
+    $c.Job = Start-CreationDraw $idea $prev $false $c.Acc
+    if (-not $c.Job) { Set-CreationState 'error' (T 'create.err.none'); return }
+    $c.LastIdea = $idea; Set-CreationState 'busy' (T 'create.wait'); $c.Timer.Start()
+}
+function Update-CreationUi {
+    $c = $script:Cre; $r = Get-CreationResult $c.Job
+    if (-not $r) { return }
+    if ($r.Retry) { $c.Job = Start-CreationDraw $c.Job.Idea $c.Job.Previous $true $c.Job.Account; return }
+    $c.Timer.Stop()
+    if ($r.Error) { Set-CreationState 'error' (T $r.Error); return }
+    Show-CreationDraft $r.Creation
+}
+function Show-CreationDraft($cr) {
+    $c = $script:Cre; $c.Draft = $cr; $script:CompDraft = $cr
+    $cur = [string](Get-Setting 'companionStyle' 'blob'); if ($cur -notin $CompStyles) { $cur = 'blob' }
+    $acc = Get-Acc $script:State.desktopActive; $col = $(if ($acc) { [string]$acc.color } else { Convert-ThemeHex '#FF8CC8' })
+    $c.Image.Source = Get-CompTile $cur $col @{ $CreationSlots[$cr.slot] = "c-$($cr.id)" } @(-20, -26, 104) 380
+    $c.Image.Visibility = 'Visible'; Set-CreationState 'done' (T 'create.done' $cr.name)
+}
 function Render-Cosmetics {
     [void](Sync-State)
     if (-not (Get-Setting 'styleTabSeen' $false)) { $script:State.settings.styleTabSeen = $true; Save-State; Update-NavDots }
@@ -3400,6 +3521,7 @@ function Render-Cosmetics {
         foreach ($v in $o.Values) { [void]$wp.Children.Add((New-CosmeticTile $k $v (T "opt.$k.$v") ($v -eq $now) $cur $col @{ $k = $v } $o.Crop)) }
         [void]$ui.OptList.Children.Add($wp)
     }
+    Render-Creations $cur $col
     Start-TileQueue
     # Grand apercu a cote des reglages du visage
     try {
@@ -3611,6 +3733,20 @@ function Render-CosmeticOptions {
     $ui.ImgX.Value = [int](Get-Setting 'imgX' 50); $ui.ImgY.Value = [int](Get-Setting 'imgY' 50)
     $script:ImgSliding = $false
 }
+$ui.BtnCreNew.Add_Click({
+    try { New-CreationDialog; [void]$script:Cre.Window.ShowDialog(); if ($script:Cre.Kept) { Render-Cosmetics } } catch { Write-Log "Creation : $_"; Show-Toast (T 'create.err.draw') 4 }
+})
+$ui.BtnCrePaste.Add_Click({
+    try {
+        $def = ''; try { $x = [Windows.Clipboard]::GetText(); if (ConvertFrom-CreationCode $x) { $def = $x } } catch {}
+        $t = Read-TerminalName $null $def (T 'create.paste') (T 'create.paste.hint') (T 'create.paste.ok')
+        if (-not $t) { return }
+        $c = ConvertFrom-CreationCode $t
+        if (-not $c) { Show-Toast (T 'create.paste.bad') 5; return }
+        if (-not (Save-Creation $c)) { Show-Toast (T 'create.full' $CreationMax) 5; return }
+        Set-CreationWorn $c $true; Render-Cosmetics
+    } catch { Write-Log "Code de creation : $_"; Show-Toast (T 'create.paste.bad') 5 }
+})
 function Update-FacePreviews { foreach ($c in @($script:FacePreviews)) { try { Set-CompFace $c } catch { Write-Log "Visage : $_" } } }
 $ui.BtnFaceReset.Add_Click({
     [void](Sync-State)
@@ -4004,6 +4140,19 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                     $fp = @($script:FacePreviews)
                     Write-Verif 'cosmetique : visage remis d''origine' ($ui.FaceMouth.Value -eq 100 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1)
                 } catch { Write-Verif "cosmetique : erreur $_" $false }
+                # Creations : liste, fenetre de dessin (sans appeler Claude), garder
+                try {
+                    $mk = { param($n, $by, $d, $f) ConvertTo-Creation ([pscustomobject]@{ name = $n; slot = 'head'; by = $by; shapes = @([pscustomobject]@{ d = $d; fill = $f; stroke = '#2A1650'; width = 1.8 }) }) }
+                    [void](Save-Creation (& $mk 'Petit chapeau' 'Léa' 'M 14,8 L 32,-18 L 50,8 Z' '#7A4FC0'))
+                    New-CreationDialog; $cw = $script:Cre.Window; $cw.Owner = $null; $cw.WindowStartupLocation = 'Manual'; $cw.Left = -30000; $cw.Top = -30000; $cw.Show()
+                    $script:Cre.Box.Text = 'un beret rouge'; Show-CreationDraft (& $mk 'Beret rouge' '' 'M 8,8 C 8,-12 56,-12 56,8 Z' '#D0304A'); $cw.UpdateLayout()
+                    $cb = New-Object Windows.Media.Imaging.RenderTargetBitmap([int]$cw.ActualWidth, [int]$cw.ActualHeight, 96, 96, [Windows.Media.PixelFormats]::Pbgra32); $cb.Render($cw.Content)
+                    $ce = New-Object Windows.Media.Imaging.PngBitmapEncoder; $ce.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($cb)); $cf = [IO.File]::Create((Join-Path $env:CLAUDESWITCH_SNAPSHOT "$script:Lang-creation-fenetre.png")); try { $ce.Save($cf) } finally { $cf.Close() }
+                    $script:Cre.Keep.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                    Set-View 'ViewStyle'; Render-Cosmetics; $ui.StyleScroll.ScrollToVerticalOffset(300); $ui.StyleScroll.UpdateLayout(); Save-Snap 'creations'
+                    Write-Verif 'creations : gardee, portee et listee' ($ui.CreList.Children.Count -eq 2 -and [string](Get-Setting 'compAcc' 'none') -like 'c-*' -and $script:FacePreviews[-1].C_compAcc.Children.Count -eq 1 -and $null -eq $script:CompDraft)
+                    Set-CosmeticSetting 'compAcc' 'none' 'none'; $ui.StyleScroll.ScrollToTop(); Set-View 'ViewAccounts'
+                } catch { Write-Verif "creations : erreur $_" $false }
                 # Reglages : nouveaux elements presents et traduits
                 Write-Verif 'reglages : fenetre prete en avance (active par defaut)' ([bool]$ui.TogglePrewarm.IsChecked)
                 Write-Verif 'reglages : boutons sauvegarder / restaurer' ($ui.BtnExport.Content -eq (T 'set.export') -and $ui.BtnImport.Content -eq (T 'set.import') -and $ui.BtnExport.Content -notlike '*@@*')
