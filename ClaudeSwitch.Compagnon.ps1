@@ -2292,13 +2292,8 @@ function Start-CreationDraw([string]$idea, $previous = $null, [bool]$simple = $f
     $a = '-p --tools "" --strict-mcp-config --output-format json --system-prompt-file "' + $pf + '"'
     # Ni reglages, ni extensions, ni historique de conversation (options absentes des vieilles versions)
     if (-not $simple) { $a += ' --safe-mode --no-session-persistence --disable-slash-commands --effort medium' }
-    $si = New-Object Diagnostics.ProcessStartInfo($cli, $a)
-    $si.UseShellExecute = $false; $si.CreateNoWindow = $true; $si.WorkingDirectory = $work
-    $si.RedirectStandardInput = $true; $si.RedirectStandardOutput = $true; $si.RedirectStandardError = $true
-    $si.StandardOutputEncoding = [Text.Encoding]::UTF8; $si.StandardErrorEncoding = [Text.Encoding]::UTF8
-    foreach ($k in @($si.EnvironmentVariables.Keys | Where-Object { $_ -match $ClaudeEnvPattern })) { if (-not [Environment]::GetEnvironmentVariable($k, 'User')) { $si.EnvironmentVariables.Remove($k) } }
     if (-not $acc) { $acc = Get-Acc $script:State.codeActive }
-    if ($acc -and $acc.codeDir) { $si.EnvironmentVariables['CLAUDE_CONFIG_DIR'] = [string]$acc.codeDir } else { $si.EnvironmentVariables.Remove('CLAUDE_CONFIG_DIR') }
+    $si = New-ClaudeStart $cli $a $acc $work
     $in = 'Idee : ' + (Get-DuoClean $idea 300)
     if ($previous) { $in += "`n`nDessin precedent, a modifier selon l'idee :`n" + (ConvertTo-Json ([ordered]@{ name = $previous.name; slot = $previous.slot; shapes = $previous.shapes }) -Depth 5 -Compress) }
     $p = [Diagnostics.Process]::Start($si)

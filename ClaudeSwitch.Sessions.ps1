@@ -23,8 +23,8 @@ function ConvertFrom-UnixMs($v) {
 # --- Quota de chaque compte (5 h et semaine) ---
 # Claude Desktop note lui-meme ses releves dans <dossier de donnees>\plan-usage-history.json :
 #   {"version":2,"samples":[{"t":<ms>,"org":"<organisation>","u":{"fh":34,"sd":77}}]}  fh = 5 h, sd = semaine (%)
-# Rien n'est demande a Anthropic : c'est le dernier releve de Desktop pour ce compte (fige tant que le compte
-# n'est pas ouvert dans Desktop), sans heure de remise a zero. Format interne non documente : au moindre
+# C'est le dernier releve de Desktop pour ce compte (parfois fait seulement a son demarrage ; voir aussi
+# "Quota demande a Claude Code"), sans heure de remise a zero. Format interne non documente : au moindre
 # doute (version inconnue, champ absent), on n'affiche rien.
 $script:QuotaFiles = @{}   # fichier -> derniere lecture (date d'ecriture, taille, contenu)
 function Read-FileCached([string]$f, [scriptblock]$parse) {
@@ -611,6 +611,115 @@ function Find-ClaudeCli {
     return $best
 }
 $ClaudeEnvPattern = '^(CLAUDECODE|CLAUDE_CODE_|CLAUDE_AGENT_SDK_|CLAUDE_PID$|CLAUDE_PREVIEW_|ANTHROPIC_|MCP_CONNECTION_|MCP_SERVER_)'
+# Claude Code lance sans fenetre pour un compte (dessin d'un accessoire, lecture du quota)
+function New-ClaudeStart([string]$cli, [string]$cliArgs, $acc, [string]$work) {
+    $si = New-Object Diagnostics.ProcessStartInfo($cli, $cliArgs)
+    $si.UseShellExecute = $false; $si.CreateNoWindow = $true; $si.WorkingDirectory = $work
+    $si.RedirectStandardInput = $true; $si.RedirectStandardOutput = $true; $si.RedirectStandardError = $true
+    $si.StandardOutputEncoding = [Text.Encoding]::UTF8; $si.StandardErrorEncoding = [Text.Encoding]::UTF8
+    foreach ($k in @($si.EnvironmentVariables.Keys | Where-Object { $_ -match $ClaudeEnvPattern })) { if (-not [Environment]::GetEnvironmentVariable($k, 'User')) { $si.EnvironmentVariables.Remove($k) } }
+    if ($acc -and $acc.codeDir) { $si.EnvironmentVariables['CLAUDE_CONFIG_DIR'] = [string]$acc.codeDir } else { $si.EnvironmentVariables.Remove('CLAUDE_CONFIG_DIR') }
+    return $si
+}
+
+# --- Quota demande a Claude Code (reglage "quotaAsk") ---
+# Claude Desktop ne note parfois le quota qu'a son demarrage. Quand le dernier releve a vieilli, l'icone lance
+# la commande /usage de Claude Code sur le compte : elle repond sans appeler de modele, donc sans quota.
+# Garde-fou : une version de Claude Code qui la prendrait pour un message (reponse payante) ou qui ne connait
+# pas ces options n'est plus jamais sollicitee. Etat partage avec la fenetre : quota-demande.json
+$QuotaAskFile = Join-Path $Root 'quota-demande.json'
+$QuotaAskArgs = '-p "/usage" --tools "" --strict-mcp-config --safe-mode --no-session-persistence --output-format json'
+$script:QuotaJob = $null; $script:QuotaAsked = @{}
+function Get-QuotaAskState {
+    $s = Read-FileCached $QuotaAskFile { param($txt) $txt | ConvertFrom-Json }
+    $h = @{ badCli = ''; login = @{} }
+    if ($s) { $h.badCli = [string]$s.badCli; if ($s.login) { foreach ($p in $s.login.PSObject.Properties) { $h.login[$p.Name] = [string]$p.Value } } }
+    return $h
+}
+function Save-QuotaAskState($h) { try { [IO.File]::WriteAllText($QuotaAskFile, (ConvertTo-Json $h -Compress -Depth 3)) } catch { Write-Log "Quota demande : $_" } }
+function Get-FileMark([string]$f) { try { return "$((Get-Item -LiteralPath $f -Force -ErrorAction Stop).LastWriteTimeUtc.Ticks)" } catch { return '' } }
+# Compte que Claude Code dit non connecte, tant que sa connexion n'a pas change
+function Test-QuotaLogin($acc, $state = (Get-QuotaAskState)) {
+    $m = $state.login[[string]$acc.id]
+    return (-not $m -or $m -ne (Get-FileMark (Join-Path (Get-CodeDir $acc) '.credentials.json')))
+}
+# "Dec 7, 8:19pm", "Dec 10, 2pm" ou "8:19pm" (heure de ce PC) -> date, $null si illisible
+function ConvertFrom-UsageReset([string]$s, [datetime]$now = (Get-Date)) {
+    $s = ($s -replace '\s+at\s+', ', ' -replace '\s+', ' ').Trim(); $us = [Globalization.CultureInfo]::GetCultureInfo('en-US'); $d = [datetime]::MinValue
+    foreach ($y in $now.Year, ($now.Year + 1)) {
+        if ([datetime]::TryParseExact("$y $s", [string[]]('yyyy MMM d, h:mmtt', 'yyyy MMM d, htt'), $us, 'None', [ref]$d) -and $d -gt $now.AddDays(-1)) { return $d }
+    }
+    if ([datetime]::TryParseExact($now.ToString('yyyy-MM-dd ', $us) + $s, [string[]]('yyyy-MM-dd h:mmtt', 'yyyy-MM-dd htt'), $us, 'None', [ref]$d)) { if ($d -lt $now) { $d = $d.AddDays(1) }; return $d }
+    return $null
+}
+# Reponse de /usage -> releve, comme celui de la ligne d'etat ($null si rien de reconnu)
+function ConvertFrom-UsageText([string]$t, [datetime]$now = (Get-Date)) {
+    $o = [ordered]@{ t = ([DateTimeOffset]$now).ToUnixTimeMilliseconds() }
+    foreach ($w in @('fh', 'Current session'), @('sd', 'Current week(?: \(all models\))?')) {
+        $m = [regex]::Match($t, "(?m)^\s*$($w[1]):\s*(\d{1,3}(?:\.\d+)?)\s?% used(?:[^\r\n]*?\bresets ([^\r\n(]+))?")
+        if (-not $m.Success) { continue }
+        $o[$w[0]] = [double]::Parse($m.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
+        $r = $(if ($m.Groups[2].Success) { ConvertFrom-UsageReset $m.Groups[2].Value $now })
+        if ($r) { $o["$($w[0])Reset"] = ([DateTimeOffset]$r).ToUnixTimeSeconds() }
+    }
+    if ($o.Contains('fh') -or $o.Contains('sd')) { return $o }
+    return $null
+}
+function Start-QuotaAsk($acc, [string]$cli) {
+    $work = Join-Path $CreationDir 'atelier'; New-Item -ItemType Directory -Force -Path $work | Out-Null   # dossier ignore par le suivi des sessions
+    $p = [Diagnostics.Process]::Start((New-ClaudeStart $cli $QuotaAskArgs $acc $work))
+    try { $p.PriorityClass = 'BelowNormal' } catch {}
+    $script:QuotaJob = @{ Proc = $p; Out = $p.StandardOutput.ReadToEndAsync(); Err = $p.StandardError.ReadToEndAsync(); Start = (Get-Date); Acc = $acc; Cli = "$cli|$(Get-FileMark $cli)"; Cred = (Get-FileMark (Join-Path (Get-CodeDir $acc) '.credentials.json')) }
+    $p.StandardInput.Close()
+}
+# Fin d'une demande : 'wait', 'ok', 'login', 'bad' (version a ne plus solliciter) ou 'fail'
+function Complete-QuotaAsk {
+    $j = $script:QuotaJob
+    if (-not $j.Proc.HasExited -or -not $j.Out.IsCompleted -or -not $j.Err.IsCompleted) {
+        if (((Get-Date) - $j.Start).TotalSeconds -lt 60) { return 'wait' }
+        try { $j.Proc.Kill() } catch {}; $script:QuotaJob = $null; return 'fail'
+    }
+    $script:QuotaJob = $null; $out = [string]$j.Out.Result; $err = [string]$j.Err.Result; $o = $null
+    try { $o = @($out | ConvertFrom-Json)[-1] } catch {}
+    $st = Get-QuotaAskState
+    if ($err -match 'unknown option' -or ($o -and ([double]$o.total_cost_usd -gt 0 -or [double]$o.duration_api_ms -gt 0))) {
+        $st.badCli = $j.Cli; Save-QuotaAskState $st; Write-Log 'Quota demande : cette version de Claude Code ne sait pas repondre, plus demandee'; return 'bad'
+    }
+    $text = $(if ($o) { [string]$o.result } else { '' })
+    # Sans abonnement connecte, /usage montre le cout de la session ("Estimated cost") a la place du quota
+    if ("$text $err" -match '(?i)not logged in|/login|authenticat|oauth' -or ($text -match '(?m)^\s*Estimated cost:' -and $text -notmatch '% used')) { $st.login[[string]$j.Acc.id] = $j.Cred; Save-QuotaAskState $st; Write-Log "Quota demande : $($j.Acc.name) pas connecte a Claude Code"; return 'login' }
+    $u = $(if ($o -and -not $o.is_error) { ConvertFrom-UsageText $text })
+    if (-not $u) { return 'fail' }
+    if ($st.login.ContainsKey([string]$j.Acc.id)) { $st.login.Remove([string]$j.Acc.id); Save-QuotaAskState $st }
+    $f = Get-TermUsageFile $j.Acc; $tmp = "$f.ask.tmp"
+    [IO.File]::WriteAllText($tmp, ($u | ConvertTo-Json -Compress)); Move-Item -LiteralPath $tmp $f -Force
+    return 'ok'
+}
+# Une demande a la fois : compte utilise, releve de plus de 10 min ; les autres, de plus d'une heure.
+# Echec : pas avant 2 h. Non connecte : des que la connexion change.
+function Update-QuotaAsk([datetime]$now = (Get-Date)) {
+    if ($script:QuotaJob) {
+        $id = [string]$script:QuotaJob.Acc.id; $r = Complete-QuotaAsk
+        if ($r -eq 'fail') { $script:QuotaAsked[$id] = $now.AddHours(2); Write-Log 'Quota demande : pas de reponse lisible' }
+        return $r
+    }
+    if (-not (Get-Setting 'quotaAsk' $true) -or ($script:Ctx -and ($script:Ctx.Away -or $script:Ctx.Eco))) { return '' }
+    $due = @(foreach ($a in @(Get-CreationAccounts)) {
+            if ($script:QuotaAsked[[string]$a.id] -gt $now) { continue }
+            $max = $(if ($a.id -in $script:State.desktopActive, $script:State.codeActive) { 10 } else { 60 })
+            $q = Get-AccountQuota $a $now
+            if (-not $q -or ($now - $q.At).TotalMinutes -ge $max) { [pscustomobject]@{ Acc = $a; Max = $max } }
+        })
+    if (-not $due.Count) { return '' }
+    $st = Get-QuotaAskState
+    $d = @($due | Where-Object { Test-QuotaLogin $_.Acc $st } | Sort-Object Max)[0]
+    if (-not $d) { return '' }
+    $cli = Find-ClaudeCli
+    if (-not $cli -or $st.badCli -eq "$cli|$(Get-FileMark $cli)") { return '' }
+    $script:QuotaAsked[[string]$d.Acc.id] = $now.AddMinutes($d.Max)
+    Start-QuotaAsk $d.Acc $cli
+    return 'start'
+}
 # Options de Claude Code pour les terminaux : modele et effort choisis dans les reglages, et ligne d'etat
 # qui note le quota du compte (rate_limits, fourni par Claude Code lui-meme a sa ligne d'etat)
 $TermModels = @('', 'opus', 'sonnet', 'haiku')
@@ -1233,7 +1342,7 @@ $ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'se
 # avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
 $CompOptionKeys = 'compMouthKind', 'compEyeKind', 'compBlob', 'compDogEars', 'compDogSpot', 'compCatWhisk', 'compCatFur', 'compRobotTop', 'compRobotFace', 'compGhostBase', 'compGhostBody', 'compPixelShape', 'compAcc', 'compGlass', 'compNeck'   # voir $CompOptions
 $ConfigAllowed = @{
-    bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter', 'compFullscreen', 'compSounds'
+    bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'quotaAsk', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter', 'compFullscreen', 'compSounds'
     word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
     number = 'compCheeks', 'compEyes', 'compMouth', 'imgVeil', 'imgX', 'imgY', 'imgZoom'
 }

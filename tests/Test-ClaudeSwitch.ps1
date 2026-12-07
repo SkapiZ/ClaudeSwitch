@@ -1057,6 +1057,32 @@ public static class CsTestId {
         Check 'creations : Claude lance sans aucun outil' ($r1.Creation.id -eq $cr.id -and $fa -match '--tools ""' -and $fa -match '--strict-mcp-config' -and $fa -notmatch 'chapeau' -and $fi -match 'un chapeau & calc') "$fa / $fi"
         [IO.File]::WriteAllText((Join-Path $tmp 'faux-out.json'), '{"type":"result","is_error":true,"result":"Not logged in - Please run /login"}')
         Check 'creations : pas connecte = explique' ((& $run 'x').Error -eq 'create.err.login')
+        # Quota demande a Claude Code (/usage)
+        $un = [datetime]'2026-12-07 18:05'
+        $ut = "You are currently using your subscription`n`nCurrent session: 35% used $([char]0xB7) resets Dec 7, 8:19pm (Europe/Paris)`nCurrent week (all models): 68% used $([char]0xB7) resets Dec 10, 2pm (Europe/Paris)`nCurrent week (Opus): 99% used"
+        $uo = ConvertFrom-UsageText $ut $un
+        Check 'quota demande : reponse lue' ($uo.fh -eq 35 -and $uo.sd -eq 68 -and (ConvertFrom-ResetTime $uo.fhReset) -eq [datetime]'2026-12-07 20:19' -and (ConvertFrom-ResetTime $uo.sdReset) -eq [datetime]'2026-12-10 14:00')
+        Check 'quota demande : changement d''annee, heure seule, texte inconnu' ((ConvertFrom-UsageReset 'Jan 2, 1:59pm' ([datetime]'2026-12-30')) -eq [datetime]'2027-01-02 13:59' -and (ConvertFrom-UsageReset '1am' $un) -eq [datetime]'2026-12-08 01:00' -and $null -eq (ConvertFrom-UsageReset 'bientot' $un) -and $null -eq (ConvertFrom-UsageText 'rien du tout' $un) -and (ConvertFrom-UsageText 'Current session: 0% used' $un).fh -eq 0)
+        $qd = Join-Path $tmp 'quota-code'; New-Item -ItemType Directory -Force $qd | Out-Null; [IO.File]::WriteAllText((Join-Path $qd '.credentials.json'), '{}')
+        $keep = $script:State.accounts, $script:State.desktopActive, $script:State.codeActive
+        $script:State.accounts = @([pscustomobject]@{ id = 'aqqqqqqq1'; name = 'Q'; email = ''; color = '#FF8CC8'; codeDir = $qd }); $script:State.codeActive = 'aqqqqqqq1'; $script:State.desktopActive = 'aqqqqqqq1'
+        $ask = { param($reply) [IO.File]::WriteAllText((Join-Path $tmp 'faux-out.json'), (ConvertTo-Json $reply -Compress)); $script:QuotaAsked.Clear(); $r = Update-QuotaAsk; if ($r -ne 'start') { return $r }; $sw = [Diagnostics.Stopwatch]::StartNew(); do { Start-Sleep -Milliseconds 50; $r = Update-QuotaAsk } while ($r -eq 'wait' -and $sw.ElapsedMilliseconds -lt 15000); $r }
+        try {
+            $txt = "Current session: 41% used`nCurrent week (all models): 12% used"
+            $script:State.settings | Add-Member -Force quotaAsk $false
+            $q0 = & $ask @{ result = $txt; is_error = $false; total_cost_usd = 0; duration_api_ms = 0 }
+            $script:State.settings.quotaAsk = $true
+            $q1 = & $ask @{ result = "Estimated cost:        `$0.0000`nTotal duration (API):  0s"; is_error = $false; total_cost_usd = 0; duration_api_ms = 0 }
+            $q2 = & $ask @{ result = $txt; is_error = $false; total_cost_usd = 0; duration_api_ms = 0 }
+            Check 'quota demande : coupe = rien ; pas connecte = plus demande' ($q0 -eq '' -and $q1 -eq 'login' -and $q2 -eq '') "$q0/$q1/$q2"
+            (Get-Item (Join-Path $qd '.credentials.json')).LastWriteTimeUtc = [datetime]::UtcNow.AddMinutes(1)
+            $q3 = & $ask @{ result = $txt; is_error = $false; total_cost_usd = 0; duration_api_ms = 0 }; $aq = Get-AccountQuota $script:State.accounts[0]
+            $q4 = & $ask @{ result = $txt }
+            Check 'quota demande : reconnecte = actualise, puis au repos' ($q3 -eq 'ok' -and $aq.FiveHour -eq 41 -and $aq.Week -eq 12 -and $q4 -eq '' -and (Test-QuotaLogin $script:State.accounts[0])) "$q3/$q4/$($aq.FiveHour)"
+            Remove-Item (Get-TermUsageFile $script:State.accounts[0])
+            $q5 = & $ask @{ result = $txt; is_error = $false; total_cost_usd = 0.03; duration_api_ms = 900 }; $q6 = & $ask @{ result = $txt }
+            Check 'quota demande : reponse payante = version plus jamais sollicitee' ($q5 -eq 'bad' -and $q6 -eq '') "$q5/$q6"
+        } finally { $script:State.accounts, $script:State.desktopActive, $script:State.codeActive = $keep; $script:State.settings.PSObject.Properties.Remove('quotaAsk'); Remove-Item $QuotaAskFile -Force -ErrorAction SilentlyContinue }
     } finally { ${function:Find-ClaudeCli} = $fcOld }
     # Faux Discord : repond aux lectures, garde les envois
     $fake = [hashtable]::Synchronized(@{ Posts = (New-Object Collections.ArrayList); Auth = '' })

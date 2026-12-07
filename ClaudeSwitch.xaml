@@ -541,6 +541,12 @@
                     <TextBlock Text="@@set.notifyquota.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="ToggleQuotaAsk" Style="{StaticResource Switch}" Margin="0,10,0,0">
+                  <StackPanel>
+                    <TextBlock Text="@@set.quotaask@@" Foreground="#F2EEF8"/>
+                    <TextBlock Text="@@set.quotaask.hint@@" Foreground="#9C93AE" FontSize="11" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </CheckBox>
                 <CheckBox x:Name="ToggleCompNotif" Style="{StaticResource Switch}" Margin="0,10,0,0">
                   <StackPanel>
                     <TextBlock Text="@@set.compnotif@@" Foreground="#F2EEF8"/>

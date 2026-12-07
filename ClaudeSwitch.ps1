@@ -3040,6 +3040,7 @@ function Show-Health {
             & $add $(if ($old -and $rest) { T 'health.quota.rest' $a.name $ago } else { T 'health.quota' $a.name $ago }) ($rest -or -not $old)
         }
         else { & $add $(if ($rest) { T 'health.noquota.rest' $a.name } else { T 'health.noquota' $a.name }) $rest }
+        if ((Get-Setting 'quotaAsk' $true) -and -not (Test-QuotaLogin $a)) { & $add (T 'health.quota.login' $a.name) $rest }
     }
     # Erreurs du journal : visibles ici plutot que de rester cachees dans le fichier
     $le = Get-LogErrors 7
@@ -3277,6 +3278,7 @@ $ui.TogglePrewarm.Add_Click({
 $ui.BtnQuit.Add_Click({ Write-Log 'Quitter (fenetre)'; Stop-Tray; $Window.Close() })
 $ui.ToggleCode.Add_Click({ Set-SwitchCode ([bool]$ui.ToggleCode.IsChecked); Render-Accounts })
 $ui.ToggleHistory.Add_Click({ Set-ShareHistory ([bool]$ui.ToggleHistory.IsChecked); Render-Accounts })
+$ui.ToggleQuotaAsk.Add_Click({ [void](Sync-State); [void](Get-Setting 'quotaAsk' $true); $script:State.settings.quotaAsk = [bool]$ui.ToggleQuotaAsk.IsChecked; Save-State; if ($ui.ToggleQuotaAsk.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
 $ui.ToggleClose.Add_Click({ [void](Sync-State); $script:State.settings.closeAfter = [bool]$ui.ToggleClose.IsChecked; Save-State })
 $ui.ToggleConfirm.Add_Click({ [void](Sync-State); [void](Get-Setting 'confirmClose' $true); $script:State.settings.confirmClose = [bool]$ui.ToggleConfirm.IsChecked; Save-State })
 $ui.ToggleNotify.Add_Click({ [void](Sync-State); [void](Get-Setting 'notifyCode' $true); $script:State.settings.notifyCode = [bool]$ui.ToggleNotify.IsChecked; Save-State; if ($ui.ToggleNotify.IsChecked) { Enable-TrayIfOff }; Update-NotifyToggles })
@@ -3286,8 +3288,9 @@ function Update-NotifyToggles {
     $tray = [bool](Get-TraySetting); $bub = [bool](Get-Setting 'bubble' $false)
     $ui.ToggleNotify.IsChecked = $tray -and [bool](Get-Setting 'notifyCode' $true)
     $ui.ToggleNotifyQuota.IsChecked = $tray -and [bool](Get-Setting 'notifyQuota' $true)
+    $ui.ToggleQuotaAsk.IsChecked = $tray -and [bool](Get-Setting 'quotaAsk' $true)
     $ui.ToggleCompNotif.IsChecked = $tray -and $bub -and [bool](Get-Setting 'compInsteadOfNotif' $true)
-    foreach ($t in $ui.ToggleNotify, $ui.ToggleNotifyQuota, $ui.ToggleCompNotif) { $t.IsEnabled = $true; $t.Opacity = 1 }
+    foreach ($t in $ui.ToggleNotify, $ui.ToggleNotifyQuota, $ui.ToggleQuotaAsk, $ui.ToggleCompNotif) { $t.IsEnabled = $true; $t.Opacity = 1 }
     try { Update-TrayBanner } catch {}
 }
 function Update-TrayBanner { $ui.TrayBanner.Visibility = $(if ((Get-TraySetting) -or -not @($script:State.accounts).Count) { 'Collapsed' } else { 'Visible' }) }

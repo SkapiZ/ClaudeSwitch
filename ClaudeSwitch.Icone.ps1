@@ -501,6 +501,7 @@ $timer.Add_Tick({
     }
     try { Update-Duo } catch { Write-Log "A deux : $_" }
     if ($script:SlowTick % 5 -eq 4) { try { Update-Context } catch { Write-Log "Contexte : $_" } }
+    if ($script:SlowTick % 10 -eq 6) { try { if ((Update-QuotaAsk) -eq 'ok') { Update-QuotaWatch } } catch { $script:QuotaJob = $null; Write-Log "Quota demande : $_" } }
     if ($script:SlowTick % 30 -eq 1) { try { Update-QuotaWatch } catch { Write-Log "Suivi du quota : $_" } }
     if ($script:SlowTick -eq 2) { try { [void](Sync-SharedSettings) } catch { Write-Log "Reglages partages : $_" } }
 })
