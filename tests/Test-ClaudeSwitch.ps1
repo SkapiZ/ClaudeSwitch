@@ -612,6 +612,15 @@ try {
     Check 'compagnon : allure pixel = yeux carres' ($cmp.EyeLS.Visibility -eq 'Visible' -and $cmp.EyeLO.Visibility -ne 'Visible')
     Set-CompStyle $cmp 'chien'
     Check 'compagnon : allure chien = oreilles tombantes + truffe' ($cmp.DogEarL.Visibility -eq 'Visible' -and $cmp.DogNose.Visibility -eq 'Visible' -and $cmp.EarL.Visibility -ne 'Visible' -and $cmp.DogEarL.Fill -is [Windows.Media.SolidColorBrush] -and $cmp.DogTongue.Visibility -eq 'Visible')
+    # Visage au choix : tailles, forme de la bouche, accessoire ; valeurs folles ramenees aux limites
+    foreach ($kv in @(@('compMouth', 200), @('compEyes', 130), @('compCheeks', 0), @('compMouthKind', 'open'), @('compAcc', 'bow'))) { $script:State.settings | Add-Member -Force $kv[0] $kv[1] }
+    Set-CompFace $cmp
+    Check 'compagnon : visage au choix (bouche, yeux, joues, forme, accessoire)' ($cmp.Mouth.RenderTransform.ScaleX -eq 2 -and $cmp.EyeL.LayoutTransform.ScaleX -eq 1.3 -and $cmp.BlushL.Visibility -eq 'Collapsed' -and $cmp.Mouth.Fill -and $cmp.DogTongue.Visibility -eq 'Collapsed' -and $cmp.AccBow.Visibility -eq 'Visible' -and $cmp.AccCrown.Visibility -eq 'Collapsed')
+    $script:State.settings.compMouth = 9999; $script:State.settings.compMouthKind = 'zzz'; $script:State.settings.compAcc = 'zzz'
+    Check 'compagnon : visage, valeurs inconnues sans danger' ((Throws { Set-CompFace $cmp }) -eq '' -and $cmp.Mouth.RenderTransform.ScaleX -eq 2.2 -and $cmp.DogTongue.Visibility -eq 'Visible' -and $cmp.AccBow.Visibility -eq 'Collapsed')
+    foreach ($k in 'compMouth', 'compEyes', 'compCheeks', 'compMouthKind', 'compAcc') { $script:State.settings.PSObject.Properties.Remove($k) }
+    Set-CompFace $cmp
+    Set-CompStyle $cmp 'lapin'; Check 'compagnon : allure retiree -> bulle' ($cmp.Style -eq 'blob'); Set-CompStyle $cmp 'chien'
     # Nom : dans le salut et en tete du menu ; vide = rien de change
     $script:State.settings | Add-Member -Force companionName '  Médor   le  chien '
     $nameHello = Add-CompName 'Coucou !'

@@ -424,9 +424,12 @@ function Update-Bubble {
         Update-Companion
         # Allume a l'instant (pas au demarrage de Windows) : il se presente
         if ($script:TrayReady) { Invoke-CompReact 'happy' (Add-CompName $(if ($fresh) { T 'comp.hello' } else { T 'comp.newlook' })) '#FF8CC8' 5 }
-        $script:CompNameSeen = Get-CompName
+        $script:CompNameSeen = Get-CompName; $script:CompFaceSeen = Get-CompFaceSig
         return
     }
+    # Visage change dans l'onglet Cosmetique : applique sur place
+    $fs = Get-CompFaceSig
+    if ($fs -ne $script:CompFaceSeen) { $script:CompFaceSeen = $fs; Set-CompFace $script:Comp }
     # Nouveau nom donne dans l'onglet Cosmetique : il le dit
     $nm = Get-CompName
     if ($nm -ne $script:CompNameSeen) { $script:CompNameSeen = $nm; if ($nm) { Invoke-CompReact 'happy' (T 'comp.named' $nm) '#FF8CC8' 5 } }

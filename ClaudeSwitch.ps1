@@ -3339,14 +3339,14 @@ function Render-Cosmetics {
     Render-CosmeticOptions
     $ui.StyleOff.Visibility = $(if (Get-Setting 'bubble' $false) { 'Collapsed' } else { 'Visible' })
     if (-not $ui.CompName.IsKeyboardFocusWithin) { $ui.CompName.Text = [string](Get-Setting 'companionName' '') }
-    $cur = [string](Get-Setting 'companionStyle' 'blob')
+    $cur = [string](Get-Setting 'companionStyle' 'blob'); if ($cur -notin $CompStyles) { $cur = 'blob' }
     $acc = Get-Acc $script:State.desktopActive
     $col = $(if ($acc) { [string]$acc.color } else { Convert-ThemeHex '#FF8CC8' })
-    $ui.StyleList.Children.Clear()
+    $ui.StyleList.Children.Clear(); $script:FacePreviews = @()
     foreach ($s in $CompStyles) {
         $b = New-CosmeticCard $s 132 ($s -eq $cur)
         $sp = New-Object Windows.Controls.StackPanel
-        try { [void]$sp.Children.Add((New-CompPreview $s $col ($s -eq $cur))) } catch { Write-Log "Apercu du compagnon ($s) : $_" }
+        try { [void]$sp.Children.Add((New-CompPreview $s $col ($s -eq $cur))); $script:FacePreviews += $script:LastPreview } catch { Write-Log "Apercu du compagnon ($s) : $_" }
         [void]$sp.Children.Add((New-CosmeticLabel (T "style.$s") ($s -eq $cur)))
         $b.Child = $sp
         $b.Add_MouseLeftButtonUp({ param($x, $e)
@@ -3356,6 +3356,12 @@ function Render-Cosmetics {
         })
         [void]$ui.StyleList.Children.Add($b)
     }
+    # Grand apercu a cote des reglages du visage
+    try {
+        $big = New-CompPreview $cur $col $false; $big.Margin = '0,16,0,0'; $big.VerticalAlignment = 'Center'
+        $big.LayoutTransform = New-Object Windows.Media.ScaleTransform(1.45, 1.45)
+        $ui.FacePreview.Child = $big; $script:FacePreviews += $script:LastPreview
+    } catch { Write-Log "Apercu du visage : $_" }
     $curTheme = [string](Get-Setting 'theme' 'prune')
     $ui.ThemeList.Children.Clear()
     foreach ($name in $Themes.Keys) {
@@ -3499,6 +3505,16 @@ function Render-CosmeticOptions {
     foreach ($o in 'small', 'medium', 'large') {
         [void]$ui.SizeList.Children.Add((New-CosmeticPill (T "style.size.$o") $o ($o -eq $curS) { param($s, $e) Set-CosmeticSetting 'companionSize' ([string]$s.Tag) 'medium'; Render-Cosmetics }))
     }
+    # Visage : curseurs, forme de la bouche, accessoire
+    $script:ImgSliding = $true
+    foreach ($p in @(@('FaceMouth', 'compMouth'), @('FaceEyes', 'compEyes'), @('FaceCheeks', 'compCheeks'))) { $ui[$p[0]].Value = 100 * (Get-CompFaceK $p[1]) }
+    $script:ImgSliding = $false
+    foreach ($l in @(@($ui.MouthList, $CompMouths, 'compMouthKind', 'auto', 'style.mouth'), @($ui.AccList, $CompAccs, 'compAcc', 'none', 'style.acc'))) {
+        $l[0].Children.Clear(); $now = [string](Get-Setting $l[2] $l[3]); if ($now -notin $l[1]) { $now = $l[3] }
+        foreach ($o in $l[1]) {
+            [void]$l[0].Children.Add((New-CosmeticPill (T "$($l[4]).$o") "$($l[2])|$($l[3])|$o" ($o -eq $now) { param($s, $e) $k, $d, $v = ([string]$s.Tag).Split('|'); Set-CosmeticSetting $k $v $d; Render-CosmeticOptions; Update-FacePreviews }))
+        }
+    }
     # Couleur du compagnon + halo
     $ui.GlowList.Children.Clear()
     $cur = [string](Get-Setting 'companionGlow' 'acc'); if ($cur -eq 'off') { $cur = 'acc' }
@@ -3547,15 +3563,21 @@ function Render-CosmeticOptions {
     $ui.ImgX.Value = [int](Get-Setting 'imgX' 50); $ui.ImgY.Value = [int](Get-Setting 'imgY' 50)
     $script:ImgSliding = $false
 }
-# Reglages de l'image : appliques en direct, enregistres un instant apres
+function Update-FacePreviews { foreach ($c in @($script:FacePreviews)) { try { Set-CompFace $c } catch { Write-Log "Visage : $_" } } }
+$ui.BtnFaceReset.Add_Click({
+    [void](Sync-State)
+    foreach ($k in 'compMouth', 'compEyes', 'compCheeks', 'compMouthKind', 'compAcc') { $script:State.settings.PSObject.Properties.Remove($k) }
+    Save-State; Render-CosmeticOptions; Update-FacePreviews
+})
+# Reglages de l'image et du visage : appliques en direct, enregistres un instant apres
 $script:ImgSave = New-Object Windows.Threading.DispatcherTimer; $script:ImgSave.Interval = [TimeSpan]::FromMilliseconds(500)
 $script:ImgSave.Add_Tick({ $script:ImgSave.Stop(); Save-State })
-foreach ($pair in @(@('ImgVeil', 'imgVeil'), @('ImgZoom', 'imgZoom'), @('ImgX', 'imgX'), @('ImgY', 'imgY'))) {
+foreach ($pair in @(@('ImgVeil', 'imgVeil'), @('ImgZoom', 'imgZoom'), @('ImgX', 'imgX'), @('ImgY', 'imgY'), @('FaceMouth', 'compMouth'), @('FaceEyes', 'compEyes'), @('FaceCheeks', 'compCheeks'))) {
     $ui[$pair[0]].Tag = $pair[1]
     $ui[$pair[0]].Add_ValueChanged({ param($s, $e)
         if ($script:ImgSliding) { return }
         [void](Get-Setting ([string]$s.Tag) 0); $script:State.settings.([string]$s.Tag) = [int]$s.Value
-        Set-WindowBackground
+        if ([string]$s.Tag -like 'img*') { Set-WindowBackground } else { Update-FacePreviews }
         $script:ImgSave.Stop(); $script:ImgSave.Start()
     })
 }
@@ -3921,6 +3943,14 @@ if ($env:CLAUDESWITCH_SNAPSHOT) {
                     Write-Verif 'icone : comptes et bouton ouvrir' ($all -like "*$(T 'tray.open')*" -and $all -like '*Travail*')
                     $tp.Close()
                 } catch { Write-Verif "icone : erreur $_" $false }
+                # Cosmetique : un curseur du visage change l'apercu en direct
+                try {
+                    Render-Cosmetics; $ui.FaceMouth.Value = 180
+                    $fp = @($script:FacePreviews)
+                    Write-Verif 'cosmetique : bouche reglee en direct' ($fp.Count -eq $CompStyles.Count + 1 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1.8 -and [int](Get-Setting 'compMouth' 100) -eq 180)
+                    $ui.BtnFaceReset.RaiseEvent((New-Object Windows.RoutedEventArgs([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+                    Write-Verif 'cosmetique : visage remis d''origine' ($ui.FaceMouth.Value -eq 100 -and $fp[-1].Mouth.RenderTransform.ScaleX -eq 1)
+                } catch { Write-Verif "cosmetique : erreur $_" $false }
                 # Reglages : nouveaux elements presents et traduits
                 Write-Verif 'reglages : fenetre prete en avance (active par defaut)' ([bool]$ui.TogglePrewarm.IsChecked)
                 Write-Verif 'reglages : boutons sauvegarder / restaurer' ($ui.BtnExport.Content -eq (T 'set.export') -and $ui.BtnImport.Content -eq (T 'set.import') -and $ui.BtnExport.Content -notlike '*@@*')

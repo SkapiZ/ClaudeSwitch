@@ -1232,8 +1232,8 @@ $ConfigSkip = 'lastSeenVersion', 'updateAnnounced', 'dndUntil', 'bubblePos', 'se
 # avec le bon type de valeur (oui/non, petit mot, nombre, raccourci clavier)
 $ConfigAllowed = @{
     bool   = 'autoUpdate', 'bubble', 'compInsteadOfNotif', 'companionHalo', 'confirmClose', 'notifyCode', 'notifyQuota', 'prewarm', 'shareCode', 'shareHistory', 'tray', 'updateCheck', 'switchCode', 'closeAfter', 'compFullscreen', 'compSounds'
-    word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
-    number = 'imgVeil', 'imgX', 'imgY', 'imgZoom'
+    word   = 'background', 'companionGlow', 'companionSize', 'companionStyle', 'compAcc', 'compMouthKind', 'gradA', 'gradB', 'language', 'termEffort', 'termModel', 'theme'
+    number = 'compCheeks', 'compEyes', 'compMouth', 'imgVeil', 'imgX', 'imgY', 'imgZoom'
 }
 $ConfigImageExt = '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'
 # Valeur d'un reglage restaure, ou $null si elle n'a pas la forme attendue

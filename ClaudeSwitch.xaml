@@ -735,6 +735,35 @@
               </DockPanel>
             </Border>
             <WrapPanel x:Name="StyleList"/>
+            <TextBlock Text="@@style.face@@" Style="{StaticResource Section}"/>
+            <Border Background="{StaticResource Surface}" CornerRadius="12" Padding="8,8,14,8" Margin="0,0,0,8">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border x:Name="FacePreview" Height="136"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <Grid Margin="0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="@@style.face.mouth@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                    <Slider x:Name="FaceMouth" Grid.Column="1" Minimum="70" Maximum="220"/>
+                  </Grid>
+                  <Grid Margin="0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="@@style.face.eyes@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                    <Slider x:Name="FaceEyes" Grid.Column="1" Minimum="70" Maximum="140"/>
+                  </Grid>
+                  <Grid Margin="0,3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="62"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="@@style.face.cheeks@@" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                    <Slider x:Name="FaceCheeks" Grid.Column="1" Minimum="0" Maximum="200"/>
+                  </Grid>
+                  <Button x:Name="BtnFaceReset" Style="{StaticResource GhostBtn}" HorizontalAlignment="Left" Padding="12,5" FontSize="12" Margin="0,6,0,0" Content="@@style.face.reset@@"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <TextBlock Text="@@style.mouth@@" Style="{StaticResource Section}"/>
+            <WrapPanel x:Name="MouthList"/>
+            <TextBlock Text="@@style.acc@@" Style="{StaticResource Section}"/>
+            <WrapPanel x:Name="AccList"/>
             <TextBlock Text="@@style.name@@" Style="{StaticResource Section}"/>
             <TextBox x:Name="CompName" HorizontalAlignment="Left" Width="200" FontSize="12.5" Padding="8,5" Margin="6,0,0,4" MaxLength="20" Background="#2C2539" Foreground="#F2EEF8" CaretBrush="#F2EEF8" BorderBrush="#4A4060"/>
             <TextBlock Text="@@style.name.hint@@" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="6,0,6,4"/>

@@ -1,16 +1,16 @@
 {
-    "version": "1.44.1",
+    "version": "1.45.0",
     "importance": "normal",
-    "notes": "• Compagnon : l'oreille du chien, le nuage et la goutte ne sont plus coupés sur les bords",
+    "notes": "• Le visage du compagnon se règle : taille de la bouche, des yeux et des joues, forme de la bouche, et un accessoire (nœud, fleur, couronne)\n• Moins d'allures, mais à ton goût : bulle, chien, chat, robot, fantôme et pixel\n• Le museau du chien ne passe plus devant ses yeux",
     "sha256": {
-        "ClaudeSwitch.ps1": "052424BC57C237834532DA0A91C88E422A25CC9F2BE156F70C8A43D8C5BAEE48",
+        "ClaudeSwitch.ps1": "091C0C4A3A6FE782D52F07BF9BB2324F64D524BE7B3CE76605921D998B7C87F8",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
-        "ClaudeSwitch.Sessions.ps1": "B835BE7B79021599CB943FC5E235A29A3F20AF2A7546026DC87CEEFBC51F0CFD",
-        "ClaudeSwitch.Compagnon.ps1": "59BE2DAB38CF895FDC409126D8CE8E7C1361707D276F910995E4D2D743B7E4A2",
+        "ClaudeSwitch.Sessions.ps1": "1E8E65DFCC202555EFBBC771D386E577597A50C0B8E9EC0F32228D63250AEE43",
+        "ClaudeSwitch.Compagnon.ps1": "E051E1D26169281487A15CC941A741E9F60EBA581899E1C38B61D4BCC795ACFA",
         "ClaudeSwitch.Duo.ps1": "FA5EA3CBFAAD223C110CCD73561D4D29AB3ADED87272A13B879F743DE6B533A6",
-        "ClaudeSwitch.Icone.ps1": "EB815A806F694B54B0DA1EF1174CB87E1E8837C0A0EE505806AF76EC2B7108ED",
-        "ClaudeSwitch.xaml": "8C1E6BDCDB073CCD398A6AAEC027B090C4A65D055286C384C61ED6280EFD071F",
-        "ClaudeSwitch.lang.json": "C7EE23F6FDDCEB85DCFBB7D3D806D146EC25B505FCBB31AE2424159C2F766511",
+        "ClaudeSwitch.Icone.ps1": "850099F9E26C115EBC8F9FEFC45DB057B771923532CD2653EF0770610F714875",
+        "ClaudeSwitch.xaml": "12514E5EC811E647EE5CD325A8F40A878F2543FFFB981923DE230BBF2A149FC0",
+        "ClaudeSwitch.lang.json": "808C56EC760B19C6D488CE55D400966899372E6D97AD74D8B1CCF5DFC6F2AAA7",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "DC2DAACA7561A4B083F462C36E007806862B60244224477B18E6A75703694E74",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Compagnon : l'oreille du chien, le nuage et la goutte ne sont plus coupés sur les bords",
-        "en": "• Companion: the dog's ear, the cloud and the drop are no longer cut off at the edges",
-        "es": "• Compañero: la oreja del perro, la nube y la gota ya no se cortan en los bordes",
-        "de": "• Begleiter: Das Hundeohr, die Wolke und der Tropfen sind am Rand nicht mehr abgeschnitten",
-        "pt": "• Companheiro: a orelha do cão, a nuvem e a gota já não ficam cortadas nas margens",
-        "pt-BR": "• Companheiro: a orelha do cachorro, a nuvem e a gota não ficam mais cortadas nas bordas",
-        "it": "• Compagno: l'orecchio del cane, la nuvola e la goccia non sono più tagliati ai bordi",
-        "nl": "• Metgezel: het hondenoor, de wolk en de druppel worden niet meer afgesneden aan de randen"
+        "fr": "• Le visage du compagnon se règle : taille de la bouche, des yeux et des joues, forme de la bouche, et un accessoire (nœud, fleur, couronne)\n• Moins d'allures, mais à ton goût : bulle, chien, chat, robot, fantôme et pixel\n• Le museau du chien ne passe plus devant ses yeux",
+        "en": "• The companion's face is adjustable: size of the mouth, eyes and cheeks, mouth shape, and an accessory (bow, flower, crown)\n• Fewer looks, but your way: bubble, dog, cat, robot, ghost and pixel\n• The dog's snout no longer covers its eyes",
+        "es": "• La cara del compañero se ajusta: tamaño de la boca, los ojos y las mejillas, forma de la boca y un accesorio (lazo, flor, corona)\n• Menos aspectos, pero a tu gusto: burbuja, perro, gato, robot, fantasma y píxel\n• El hocico del perro ya no tapa sus ojos",
+        "de": "• Das Gesicht des Begleiters ist einstellbar: Größe von Mund, Augen und Wangen, Mundform und ein Accessoire (Schleife, Blume, Krone)\n• Weniger Looks, dafür nach deinem Geschmack: Blase, Hund, Katze, Roboter, Geist und Pixel\n• Die Hundeschnauze verdeckt die Augen nicht mehr",
+        "pt": "• A cara do companheiro ajusta-se: tamanho da boca, dos olhos e das faces, forma da boca e um acessório (laço, flor, coroa)\n• Menos estilos, mas ao teu gosto: bolha, cão, gato, robô, fantasma e píxel\n• O focinho do cão já não tapa os olhos",
+        "pt-BR": "• O rosto do companheiro é ajustável: tamanho da boca, dos olhos e das bochechas, formato da boca e um acessório (laço, flor, coroa)\n• Menos estilos, mas do seu jeito: bolha, cachorro, gato, robô, fantasma e pixel\n• O focinho do cachorro não cobre mais os olhos",
+        "it": "• Il viso del compagno si regola: dimensione di bocca, occhi e guance, forma della bocca e un accessorio (fiocco, fiore, corona)\n• Meno aspetti, ma a modo tuo: bolla, cane, gatto, robot, fantasma e pixel\n• Il muso del cane non copre più gli occhi",
+        "nl": "• Het gezicht van de metgezel is instelbaar: grootte van mond, ogen en wangen, vorm van de mond en een accessoire (strik, bloem, kroon)\n• Minder uiterlijken, maar naar jouw smaak: bubbel, hond, kat, robot, spook en pixel\n• De snuit van de hond bedekt zijn ogen niet meer"
     },
     "history": [
+        {
+            "version": "1.45.0",
+            "date": "2026-12-07",
+            "importance": "normal",
+            "notes": {
+                "fr": "[new] Le visage du compagnon se règle : taille de la bouche, des yeux et des joues, forme de la bouche, et un accessoire (nœud, fleur, couronne)\n[better] Moins d'allures, mais à ton goût : bulle, chien, chat, robot, fantôme et pixel\n[fix] Le museau du chien ne passe plus devant ses yeux",
+                "en": "[new] The companion's face is adjustable: size of the mouth, eyes and cheeks, mouth shape, and an accessory (bow, flower, crown)\n[better] Fewer looks, but your way: bubble, dog, cat, robot, ghost and pixel\n[fix] The dog's snout no longer covers its eyes",
+                "es": "[new] La cara del compañero se ajusta: tamaño de la boca, los ojos y las mejillas, forma de la boca y un accesorio (lazo, flor, corona)\n[better] Menos aspectos, pero a tu gusto: burbuja, perro, gato, robot, fantasma y píxel\n[fix] El hocico del perro ya no tapa sus ojos",
+                "de": "[new] Das Gesicht des Begleiters ist einstellbar: Größe von Mund, Augen und Wangen, Mundform und ein Accessoire (Schleife, Blume, Krone)\n[better] Weniger Looks, dafür nach deinem Geschmack: Blase, Hund, Katze, Roboter, Geist und Pixel\n[fix] Die Hundeschnauze verdeckt die Augen nicht mehr",
+                "pt": "[new] A cara do companheiro ajusta-se: tamanho da boca, dos olhos e das faces, forma da boca e um acessório (laço, flor, coroa)\n[better] Menos estilos, mas ao teu gosto: bolha, cão, gato, robô, fantasma e píxel\n[fix] O focinho do cão já não tapa os olhos",
+                "pt-BR": "[new] O rosto do companheiro é ajustável: tamanho da boca, dos olhos e das bochechas, formato da boca e um acessório (laço, flor, coroa)\n[better] Menos estilos, mas do seu jeito: bolha, cachorro, gato, robô, fantasma e pixel\n[fix] O focinho do cachorro não cobre mais os olhos",
+                "it": "[new] Il viso del compagno si regola: dimensione di bocca, occhi e guance, forma della bocca e un accessorio (fiocco, fiore, corona)\n[better] Meno aspetti, ma a modo tuo: bolla, cane, gatto, robot, fantasma e pixel\n[fix] Il muso del cane non copre più gli occhi",
+                "nl": "[new] Het gezicht van de metgezel is instelbaar: grootte van mond, ogen en wangen, vorm van de mond en een accessoire (strik, bloem, kroon)\n[better] Minder uiterlijken, maar naar jouw smaak: bubbel, hond, kat, robot, spook en pixel\n[fix] De snuit van de hond bedekt zijn ogen niet meer"
+            }
+        },
         {
             "version": "1.44.1",
             "date": "2026-12-07",
