@@ -178,7 +178,7 @@ if ($AppDir -eq $InstallDir -and -not $env:CLAUDESWITCH_ROOT) {
 }
 # Fichiers d'anciennes versions (temps de travail, dernieres alertes), plus utilises
 foreach ($f in 'temps.json', 'alertes.json') { Remove-Item (Join-Path $Root $f) -Force -ErrorAction SilentlyContinue }
-$script:PlanSeen = @{}; $script:PlanSaidAt = [datetime]::MinValue; $script:TestSeen = @{}
+$script:PlanSaidAt = [datetime]::MinValue; $script:TestSeen = @{}
 function Update-CodeWatch {
     $all = Get-AllCodeSessions
     try { Add-SessionPlans $all } catch { Write-Log "Avancement des sessions : $_" }
@@ -229,21 +229,11 @@ function Update-FormatWarn {
         if ($script:Comp -and -not (Test-CompDnd)) { Invoke-CompReact 'worried' $txt '#FFB38A' 10 }
     }
 }
-# Etape terminee dans la liste de Claude : une petite phrase du compagnon ("3/7 faites, maintenant : ...").
-# Pas plus d'une toutes les 2 min 30, jamais en "ne pas deranger", rien pour la derniere (le "fini" le dit).
+# Ce que Claude fait, dit par le compagnon. Pas le compte des etapes ("3/7") : trop bavard ; il reste
+# dans la fiche du compte. Pas plus d'une phrase toutes les 2 min 30, jamais en "ne pas deranger".
 function Update-PlanTalk($all) {
     $now = Get-Date
     foreach ($a in @($script:State.accounts)) {
-        foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Plan -and $_.Status -eq 'busy' -and -not $_.Desktop })) {
-            $p = $s.Plan; $prev = $script:PlanSeen[$s.SessionId]
-            $script:PlanSeen[$s.SessionId] = $p.Done
-            if ($null -eq $prev -or $p.Done -le $prev -or $p.Total -lt 3 -or $p.Done -ge $p.Total) { continue }
-            if (($now - $script:PlanSaidAt).TotalSeconds -lt 150) { continue }
-            if (-not $script:Comp -or (Test-CompDnd)) { continue }
-            $script:PlanSaidAt = $now
-            $txt = $(if ($p.Current) { T 'comp.step.next' $s.Name $p.Done $p.Total $p.Current } else { T 'comp.step' $s.Name $p.Done $p.Total })
-            Show-CompSay $txt '#B79CFF' 7 'low'
-        }
         # Tests lances par Claude : seulement les moments qui comptent (lance, echec, tout passe).
         # Un echec passe avant le reste (45 s d'ecart suffisent) ; "lance" seulement sans liste d'etapes.
         foreach ($s in @($all[$a.id] | Where-Object { $_ -and $_.Tests -and $_.Status -eq 'busy' -and -not $_.Desktop })) {

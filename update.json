@@ -1,16 +1,16 @@
 {
-    "version": "1.52.2",
+    "version": "1.52.3",
     "importance": "normal",
-    "notes": "• Plus de fausse erreur « format de Claude changé » quand une session est ouverte sans qu'on lui ait encore rien demandé",
+    "notes": "• Le compagnon ne compte plus les étapes (« 0/3 », « 1/3 faites ») : son nuage garde ses trois points",
     "sha256": {
         "ClaudeSwitch.ps1": "0AEA9CE5A8D20677B6CF909C1318D9C1F86B425C951E46F92FEEC96CFF32B44E",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "072DF1C66949EFDACE919BF993EE064C85DAB3BDB8974F2FC9E1B3E27BE267BD",
-        "ClaudeSwitch.Compagnon.ps1": "5376229BB90DCE938D7389A6038611E0A85BC3A60434B95F756C79DAC26EE2D1",
+        "ClaudeSwitch.Compagnon.ps1": "1FEDFE33F55C04788D89B991216611B6C665D4D7DA0E509FBA29F107F86C92FB",
         "ClaudeSwitch.Duo.ps1": "1190C554B37FD2BB28DCA2C9DE6184AF2B866EA2908D6960B4D079922A8B661A",
-        "ClaudeSwitch.Icone.ps1": "7B0436106BA7C4EA9F74C748DB6EEF3D6859FDB65CBA1EC447FAFD88FF27C73E",
+        "ClaudeSwitch.Icone.ps1": "67CDA478A1A7660751D5D0EBB8E535DCF3CD25CA0BFD801086F0F50D455467E4",
         "ClaudeSwitch.xaml": "330D94B8AAFE7934AEBD496C59B0C25A55A31E2C546B736121979D041CDB43AB",
-        "ClaudeSwitch.lang.json": "C7781F35D50506763DFEC2F16BDAF7A60970E3E656281D03295E2FBEA1C13FA5",
+        "ClaudeSwitch.lang.json": "3BCAB9632AA9EFB84F867DC581372EA42F3B3E88E82657B0BBFA6A6BCE5F5A85",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
         "Install.ps1": "DC2DAACA7561A4B083F462C36E007806862B60244224477B18E6A75703694E74",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Plus de fausse erreur « format de Claude changé » quand une session est ouverte sans qu'on lui ait encore rien demandé",
-        "en": "• No more false “Claude format changed” error when a session is open but hasn't been asked anything yet",
-        "es": "• Se acabó el falso error «formato de Claude cambiado» cuando una sesión está abierta sin haberle pedido nada aún",
-        "de": "• Kein falscher Fehler „Claude-Format geändert“ mehr, wenn eine Sitzung offen ist, aber noch nichts gefragt wurde",
-        "pt": "• Acabou o falso erro «formato do Claude alterado» quando uma sessão está aberta sem ainda lhe terem pedido nada",
-        "pt-BR": "• Fim do falso erro “formato do Claude mudou” quando uma sessão está aberta sem que nada tenha sido pedido ainda",
-        "it": "• Niente più falso errore «formato di Claude cambiato» quando una sessione è aperta ma non le è stato ancora chiesto nulla",
-        "nl": "• Geen valse fout ‘Claude-formaat gewijzigd’ meer als een sessie open is maar er nog niets is gevraagd"
+        "fr": "• Le compagnon ne compte plus les étapes (« 0/3 », « 1/3 faites ») : son nuage garde ses trois points",
+        "en": "• The companion no longer counts steps (“0/3”, “1/3 done”): its cloud keeps its three dots",
+        "es": "• El compañero ya no cuenta los pasos («0/3», «1/3 hechos»): su nube conserva los tres puntos",
+        "de": "• Der Begleiter zählt keine Schritte mehr („0/3“, „1/3 erledigt“): Seine Wolke behält ihre drei Punkte",
+        "pt": "• O companheiro já não conta os passos («0/3», «1/3 feitos»): a nuvem mantém os três pontos",
+        "pt-BR": "• O companheiro não conta mais as etapas (“0/3”, “1/3 feitas”): a nuvem mantém os três pontos",
+        "it": "• Il compagno non conta più i passi («0/3», «1/3 fatti»): la sua nuvola mantiene i tre puntini",
+        "nl": "• De metgezel telt geen stappen meer (‘0/3’, ‘1/3 klaar’): zijn wolkje houdt de drie puntjes"
     },
     "history": [
+        {
+            "version": "1.52.3",
+            "date": "2026-12-08",
+            "importance": "normal",
+            "notes": {
+                "fr": "[better] Le compagnon ne compte plus les étapes (« 0/3 », « 1/3 faites ») : son nuage garde ses trois points",
+                "en": "[better] The companion no longer counts steps (“0/3”, “1/3 done”): its cloud keeps its three dots",
+                "es": "[better] El compañero ya no cuenta los pasos («0/3», «1/3 hechos»): su nube conserva los tres puntos",
+                "de": "[better] Der Begleiter zählt keine Schritte mehr („0/3“, „1/3 erledigt“): Seine Wolke behält ihre drei Punkte",
+                "pt": "[better] O companheiro já não conta os passos («0/3», «1/3 feitos»): a nuvem mantém os três pontos",
+                "pt-BR": "[better] O companheiro não conta mais as etapas (“0/3”, “1/3 feitas”): a nuvem mantém os três pontos",
+                "it": "[better] Il compagno non conta più i passi («0/3», «1/3 fatti»): la sua nuvola mantiene i tre puntini",
+                "nl": "[better] De metgezel telt geen stappen meer (‘0/3’, ‘1/3 klaar’): zijn wolkje houdt de drie puntjes"
+            }
+        },
         {
             "version": "1.52.2",
             "date": "2026-12-08",

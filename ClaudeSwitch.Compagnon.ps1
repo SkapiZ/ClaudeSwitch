@@ -54,7 +54,6 @@ $CompanionXaml = @'
       <Ellipse x:Name="T1" Width="5" Height="5" Fill="#7E7594" Canvas.Left="22" Canvas.Top="15"/>
       <Ellipse x:Name="T2" Width="5" Height="5" Fill="#7E7594" Canvas.Left="30.5" Canvas.Top="15"/>
       <Ellipse x:Name="T3" Width="5" Height="5" Fill="#7E7594" Canvas.Left="39" Canvas.Top="15"/>
-      <TextBlock x:Name="ThinkText" Width="34" Canvas.Left="16" Canvas.Top="9.5" TextAlignment="Center" FontSize="11" FontWeight="Bold" Foreground="#5B4F78" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform/></TextBlock.RenderTransform></TextBlock>
     </Canvas>
     <Grid x:Name="Body" Width="64" Height="64" Cursor="Hand" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
@@ -261,7 +260,7 @@ $CompanionXaml = @'
 '@
 $CompColors = @{ waiting = '#FFB38A'; done = '#8CEBD7'; busy = '#B79CFF' }
 $CompGlyphs = @{ waiting = '!'; done = [string][char]0x2713; busy = [string][char]0x22EF }
-$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'NameTag', 'NameText', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'ThinkText', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'C_compAcc', 'C_compGlass', 'C_compNeck', 'AntTwoL', 'AntTwoR', 'UpEarL', 'UpEarR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
+$CompPartNames = 'Root', 'HitPad', 'Fan', 'Card', 'CardBody', 'NameTag', 'NameText', 'Speech', 'SpeechText', 'SpeechDot', 'Think', 'T1', 'T2', 'T3', 'TB1', 'TB2', 'Body', 'Glow', 'Extras', 'EarL', 'EarR', 'EarInL', 'EarInR', 'Antenna', 'AntBall', 'C_compAcc', 'C_compGlass', 'C_compNeck', 'AntTwoL', 'AntTwoR', 'UpEarL', 'UpEarR', 'DogEarL', 'DogEarR', 'DogMuzzle', 'DogNose', 'DogTongue', 'Shell', 'Spinner', 'Face', 'EyeL', 'EyeR', 'EyeLO', 'EyeLS', 'EyeLP', 'EyeLH', 'EyeRO', 'EyeRS', 'EyeRP', 'EyeRH', 'HappyEyes', 'DizzyEyes', 'SquintEyes', 'Mouth', 'BrowL', 'BrowR', 'Glasses', 'BlushL', 'BlushR', 'Badge', 'BadgeText', 'Dot', 'Fx', 'Menu', 'MenuBody', 'PropLaptop', 'ScreenGlow', 'LaptopLed', 'CodeL1', 'CodeL2', 'CodeL3', 'PropSweat', 'SweatDrop', 'PropAsk'
 # Options du compagnon (onglet Cosmetique) : la premiere valeur est celle d'origine. Style : seulement pour
 # cette allure. Crop : partie du compagnon montree sur l'image du choix (x, y, cote ; repere 64 x 64).
 # Ajouter un choix = sa valeur ici, son dessin O_reglage_valeur dans le XAML, son nom "opt.reglage.valeur".
@@ -1004,9 +1003,6 @@ function Set-CompThinkPos($c) {
     $c.Think.RenderTransform.ScaleX = $(if ($side -lt 0) { -1 } else { 1 })
     $c.Think.RenderTransform.ScaleY = $(if ($top) { -1 } else { 1 })
     $c.Think.RenderTransformOrigin = $(if ($side -lt 0) { '0.5,' } else { '0,' }) + $(if ($top) { '0.5' } else { '1' })
-    # Le texte de la bulle se retourne aussi pour rester lisible
-    $c.ThinkText.RenderTransform.ScaleX = $c.Think.RenderTransform.ScaleX
-    $c.ThinkText.RenderTransform.ScaleY = $c.Think.RenderTransform.ScaleY
     [Windows.Controls.Canvas]::SetLeft($c.Think, $x); [Windows.Controls.Canvas]::SetTop($c.Think, $y)
     # Petites bulles : toujours de la tete vers le nuage (calculees, ou que soit le nuage). Le nuage peut
     # etre retourne : passage du repere de la fenetre a celui du nuage (miroir autour de son origine)
@@ -1921,16 +1917,6 @@ function Update-Companion {
     # Ne pas deranger : plus discret
     if (-not $c.Hidden) { $c.Root.BeginAnimation([Windows.UIElement]::OpacityProperty, $null); $c.Root.Opacity = $(if (Test-CompDnd) { 0.6 } else { 1 }) }
     Update-CompMood
-    Update-CompThink $all
-}
-# Bulle de reflexion : "3/7" a la place des trois points quand Claude suit une liste d'etapes
-function Update-CompThink($all) {
-    $c = $script:Comp
-    $p = @(@($all) | Where-Object { $_.Status -eq 'busy' -and $_.Plan -and $_.Plan.Total -gt 1 } | Sort-Object { $_.Plan.Done / $_.Plan.Total } -Descending | ForEach-Object { $_.Plan })[0]
-    $txt = Format-PlanCount $p
-    $c.ThinkText.Text = $txt
-    $c.ThinkText.Visibility = $(if ($txt) { 'Visible' } else { 'Collapsed' })
-    foreach ($k in 'T1', 'T2', 'T3') { $c[$k].Visibility = $(if ($txt) { 'Collapsed' } else { 'Visible' }) }
 }
 
 # ---------------------------------------------------------------------

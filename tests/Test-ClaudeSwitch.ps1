@@ -520,13 +520,12 @@ try {
     $cmp.SizeK = 1.5; Set-CompSide 'top'; $topBY = $cmp.BY; Set-CompSide 'left'; $leftBX = $cmp.BX; Set-CompSide 'right'
     Check 'compagnon : halo jamais coupe par le bord de sa fenetre (grande taille)' ($haloOk -and $topBY -ge 53 * 1.5 -and $leftBX -ge 53 * 1.5 -and ($CompW - $cmp.BX) -ge 53 * 1.5)
     $cmp.SizeK = Get-CompSizeK; Set-CompSide 'right'
-    # Bulle de reflexion : 3/7 au lieu des trois points
-    $script:CompSess = @{ (@($script:State.accounts)[0].id) = @([pscustomobject]@{ Key = 'k'; Status = 'busy'; Name = 'site'; Since = (Get-Date); Desktop = $false; Pid = 1; Plan = [pscustomobject]@{ Done = 3; Total = 7; Current = 'x'; Items = @() } }) }
+    # Nuage de reflexion : trois points, jamais le compte des etapes
+    $script:CompSess = @{ (@($script:State.accounts)[0].id) = @([pscustomobject]@{ Key = 'k'; Status = 'busy'; Name = 'site'; Since = (Get-Date); Desktop = $false; Pid = 1; Plan = [pscustomobject]@{ Done = 0; Total = 3; Current = 'x'; Items = @() } }) }
     Update-Companion
-    $thinkOk = $cmp.ThinkText.Text -eq '3/7' -and $cmp.ThinkText.Visibility -eq 'Visible' -and $cmp.T1.Visibility -eq 'Collapsed'
+    Check 'compagnon : trois points dans le nuage, sans compte d''etapes' ($cmp.T1.Visibility -eq 'Visible' -and -not $cmp.ThinkText -and -not @($cmp.Think.Children | Where-Object { $_ -is [Windows.Controls.TextBlock] }).Count)
     $script:CompSess = @{ (@($script:State.accounts)[0].id) = @([pscustomobject]@{ Key = 'k'; Status = 'busy'; Name = 'site'; Since = (Get-Date); Desktop = $false; Pid = 1; Plan = $null }) }
     Update-Companion
-    Check 'compagnon : 3/7 dans la bulle quand il y a une liste, sinon les trois points' ($thinkOk -and $cmp.ThinkText.Visibility -eq 'Collapsed' -and $cmp.T1.Visibility -eq 'Visible')
     Check 'compagnon : eventail en arc, bulles distinctes, tournees vers l''interieur (range a droite)' ((@($ys | Sort-Object -Unique).Count -eq 6) -and -not @($xs | Where-Object { $_ -ge $cmp.BX }).Count -and (($ys -join ',') -eq ((@($ys | Sort-Object)) -join ',')))
     $lay = Get-CompFanLayout 6 ($cmp.Window.Top + $cmp.BY - 60) 1e9
     Check 'compagnon : pres du haut de l''ecran, l''arc descend pour rester visible' (-not @($lay.Points | Where-Object { $cmp.Window.Top + $_.Y -lt $cmp.Window.Top + $cmp.BY - 60 + 28 }).Count)
