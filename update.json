@@ -1,11 +1,11 @@
 {
-    "version": "1.52.1",
+    "version": "1.52.2",
     "importance": "normal",
-    "notes": "• Inventer un accessoire : tous tes comptes au choix, et un bouton pour se connecter sans passer par un terminal\n• « Couleur du compte » change dès que tu changes de compte, et un nouveau compte ne reprend plus la couleur d'un autre\n• Le nom de ton compagnon s'affiche quand tu passes la souris sur lui",
+    "notes": "• Plus de fausse erreur « format de Claude changé » quand une session est ouverte sans qu'on lui ait encore rien demandé",
     "sha256": {
         "ClaudeSwitch.ps1": "0AEA9CE5A8D20677B6CF909C1318D9C1F86B425C951E46F92FEEC96CFF32B44E",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
-        "ClaudeSwitch.Sessions.ps1": "FBFA52A72B284F1ADCDB556A8BEDA0A0E0ABD85FD5C000368C3AB815E6F34C2B",
+        "ClaudeSwitch.Sessions.ps1": "072DF1C66949EFDACE919BF993EE064C85DAB3BDB8974F2FC9E1B3E27BE267BD",
         "ClaudeSwitch.Compagnon.ps1": "5376229BB90DCE938D7389A6038611E0A85BC3A60434B95F756C79DAC26EE2D1",
         "ClaudeSwitch.Duo.ps1": "1190C554B37FD2BB28DCA2C9DE6184AF2B866EA2908D6960B4D079922A8B661A",
         "ClaudeSwitch.Icone.ps1": "7B0436106BA7C4EA9F74C748DB6EEF3D6859FDB65CBA1EC447FAFD88FF27C73E",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Inventer un accessoire : tous tes comptes au choix, et un bouton pour se connecter sans passer par un terminal\n• « Couleur du compte » change dès que tu changes de compte, et un nouveau compte ne reprend plus la couleur d'un autre\n• Le nom de ton compagnon s'affiche quand tu passes la souris sur lui",
-        "en": "• Invent an accessory: choose any of your accounts, with a button to sign in without a terminal\n• “Account color” changes as soon as you switch accounts, and a new account no longer reuses another one's colour\n• Your companion's name shows when you hover over it",
-        "es": "• Inventar un accesorio: elige cualquiera de tus cuentas, con un botón para conectarte sin terminal\n• «Color de la cuenta» cambia en cuanto cambias de cuenta, y una cuenta nueva ya no repite el color de otra\n• El nombre de tu compañero aparece al pasar el ratón por encima",
-        "de": "• Accessoire erfinden: alle deine Konten zur Wahl und ein Knopf zum Anmelden ohne Terminal\n• „Kontofarbe“ ändert sich sofort beim Kontowechsel, und ein neues Konto übernimmt nicht mehr die Farbe eines anderen\n• Der Name deines Begleiters erscheint, wenn du mit der Maus über ihn fährst",
-        "pt": "• Inventar um acessório: todas as tuas contas à escolha e um botão para iniciar sessão sem terminal\n• «Cor da conta» muda assim que trocas de conta, e uma conta nova já não repete a cor de outra\n• O nome do teu companheiro aparece ao passar o rato por cima",
-        "pt-BR": "• Inventar um acessório: todas as suas contas à escolha e um botão para entrar sem terminal\n• “Cor da conta” muda assim que você troca de conta, e uma conta nova não repete mais a cor de outra\n• O nome do seu companheiro aparece ao passar o mouse sobre ele",
-        "it": "• Inventa un accessorio: tutti i tuoi account a scelta e un pulsante per accedere senza terminale\n• «Colore dell'account» cambia appena cambi account, e un nuovo account non riprende più il colore di un altro\n• Il nome del tuo compagno appare passandoci sopra il mouse",
-        "nl": "• Accessoire bedenken: kies uit al je accounts, met een knop om je aan te melden zonder terminal\n• ‘Accountkleur’ verandert zodra je van account wisselt, en een nieuw account krijgt niet meer de kleur van een ander\n• De naam van je metgezel verschijnt als je met de muis over hem gaat"
+        "fr": "• Plus de fausse erreur « format de Claude changé » quand une session est ouverte sans qu'on lui ait encore rien demandé",
+        "en": "• No more false “Claude format changed” error when a session is open but hasn't been asked anything yet",
+        "es": "• Se acabó el falso error «formato de Claude cambiado» cuando una sesión está abierta sin haberle pedido nada aún",
+        "de": "• Kein falscher Fehler „Claude-Format geändert“ mehr, wenn eine Sitzung offen ist, aber noch nichts gefragt wurde",
+        "pt": "• Acabou o falso erro «formato do Claude alterado» quando uma sessão está aberta sem ainda lhe terem pedido nada",
+        "pt-BR": "• Fim do falso erro “formato do Claude mudou” quando uma sessão está aberta sem que nada tenha sido pedido ainda",
+        "it": "• Niente più falso errore «formato di Claude cambiato» quando una sessione è aperta ma non le è stato ancora chiesto nulla",
+        "nl": "• Geen valse fout ‘Claude-formaat gewijzigd’ meer als een sessie open is maar er nog niets is gevraagd"
     },
     "history": [
+        {
+            "version": "1.52.2",
+            "date": "2026-12-08",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Plus de fausse erreur « format de Claude changé » quand une session est ouverte sans qu'on lui ait encore rien demandé",
+                "en": "[fix] No more false “Claude format changed” error when a session is open but hasn't been asked anything yet",
+                "es": "[fix] Se acabó el falso error «formato de Claude cambiado» cuando una sesión está abierta sin haberle pedido nada aún",
+                "de": "[fix] Kein falscher Fehler „Claude-Format geändert“ mehr, wenn eine Sitzung offen ist, aber noch nichts gefragt wurde",
+                "pt": "[fix] Acabou o falso erro «formato do Claude alterado» quando uma sessão está aberta sem ainda lhe terem pedido nada",
+                "pt-BR": "[fix] Fim do falso erro “formato do Claude mudou” quando uma sessão está aberta sem que nada tenha sido pedido ainda",
+                "it": "[fix] Niente più falso errore «formato di Claude cambiato» quando una sessione è aperta ma non le è stato ancora chiesto nulla",
+                "nl": "[fix] Geen valse fout ‘Claude-formaat gewijzigd’ meer als een sessie open is maar er nog niets is gevraagd"
+            }
+        },
         {
             "version": "1.52.1",
             "date": "2026-12-07",

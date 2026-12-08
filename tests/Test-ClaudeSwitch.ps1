@@ -1167,7 +1167,20 @@ public static class CsTestId {
     # Forme des fichiers de Claude : un changement est remarque, puis oublie quand tout redevient normal
     $fcd = Join-Path $tmp 'format-code'; New-Item -ItemType Directory -Force -Path (Join-Path $fcd 'sessions') | Out-Null
     $script:FormatSeen = @{}
-    [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + [guid]::NewGuid() + '","state":"thinking"}'))
+    # Session juste ouverte, ou reprise (vieille conversation) : pas encore d'etat, rien d'anormal
+    $fid = [string][guid]::NewGuid(); $fms = [DateTimeOffset]::UtcNow.AddMinutes(-10).ToUnixTimeMilliseconds()
+    [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + $fid + '","cwd":"C:/mon proj","startedAt":' + $fms + '}'))
+    [void](Get-CodeSessions $fcd); $fmtNew = @(Get-FormatIssues).Count
+    $fpd = Join-Path $fcd 'projects\C--mon-proj'; New-Item -ItemType Directory -Force -Path $fpd | Out-Null
+    $fcv = Join-Path $fpd "$fid.jsonl"; [IO.File]::WriteAllText($fcv, '{}'); [IO.File]::SetLastWriteTime($fcv, (Get-Date).AddDays(-1))
+    [void](Get-CodeSessions $fcd)
+    Check 'format : session ouverte ou reprise sans etat, pas d''alerte' ($fmtNew -eq 0 -and @(Get-FormatIssues).Count -eq 0)
+    # La meme a travaille et n'a toujours pas d'etat : la, Claude Code a change
+    [IO.File]::SetLastWriteTime($fcv, (Get-Date))
+    [void](Get-CodeSessions $fcd)
+    Check 'format : session qui a travaille sans etat remarquee' ((Get-FormatIssues) -contains 'sessions')
+    $script:FormatSeen = @{}
+    [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + [guid]::NewGuid() + '","status":"thinking"}'))
     [void](Get-CodeSessions $fcd)
     $fmtBad = (Get-FormatIssues) -contains 'sessions' -and -not ((Get-FormatIssues 60) -contains 'sessions')
     [IO.File]::WriteAllText((Join-Path $fcd "sessions\$PID.json"), ('{"pid":' + $PID + ',"sessionId":"' + [guid]::NewGuid() + '","status":"busy"}'))

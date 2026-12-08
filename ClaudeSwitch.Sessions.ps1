@@ -209,6 +209,17 @@ function Read-SessionFile($f) {
 # $DoneMinutes min), open (ouverte, rien de neuf).
 $script:SessBusySeen = @{}
 $script:SessDoneAt = @{}
+# Session sans etat connu : anormal seulement si elle a un etat que l'app ne connait pas, ou si elle a deja
+# travaille. Une session juste ouverte (ou reprise) n'a pas d'etat tant qu'on ne lui a rien demande.
+function Test-SessionOdd([string]$dir, $j) {
+    if ([string]$j.status) { return [string]$j.status -notin 'busy', 'waiting', 'idle' }
+    if ([string]$j.sessionId -notmatch '^[\w-]+$' -or -not $j.cwd) { return $false }
+    $f = Join-Path $dir ('projects\' + ([string]$j.cwd -replace '[^A-Za-z0-9]', '-') + "\$($j.sessionId).jsonl")
+    if (-not [IO.File]::Exists($f)) { return $false }
+    # Conversation ecrite bien apres l'ouverture : elle a travaille (une reprise a deja un vieux fichier)
+    $started = ConvertFrom-UnixMs $j.startedAt
+    return (-not $started -or ([IO.File]::GetLastWriteTime($f) - $started).TotalSeconds -gt 60)
+}
 function Get-CodeSessions([string]$dir) {
     $files = @(Get-ChildItem (Join-Path $dir 'sessions') -Filter '*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match '^\d+$' })
     if (-not $files.Count) { return @() }
@@ -220,7 +231,7 @@ function Get-CodeSessions([string]$dir) {
     if (-not $raw.Count) { return @() }
     $good = @($raw | Where-Object { [string]$_.status -in 'busy', 'waiting', 'idle' }).Count
     if ($good) { Clear-FormatIssue 'sessions' }
-    else { Set-FormatIssue 'sessions' ('etats vus : ' + ((@($raw | ForEach-Object { [string]$_.status } | Select-Object -Unique)) -join ', ') + ' ; champs : ' + ((@($raw)[0].PSObject.Properties.Name | Select-Object -First 12) -join ',')) }
+    elseif (@($raw | Where-Object { Test-SessionOdd $dir $_ }).Count) { Set-FormatIssue 'sessions' ('etats vus : ' + ((@($raw | ForEach-Object { [string]$_.status } | Select-Object -Unique)) -join ', ') + ' ; champs : ' + ((@($raw)[0].PSObject.Properties.Name | Select-Object -First 12) -join ',')) }
     $procs = @{}
     foreach ($p in @(Get-Process -Id @($raw | ForEach-Object { [int]$_.pid }) -ErrorAction SilentlyContinue)) { $procs[$p.Id] = $p }
     $now = Get-Date
