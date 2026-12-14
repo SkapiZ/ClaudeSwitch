@@ -429,10 +429,25 @@ function Update-Bubble {
 # Clic gauche ou droit : le panneau
 $ni.Add_MouseUp({ param($s, $e) if ($e.Button -eq [Windows.Forms.MouseButtons]::Left -or $e.Button -eq [Windows.Forms.MouseButtons]::Right) { Show-TrayPanel } })
 
+# Affichage tombe (voir Test-RenderDeath) : compagnon et panneau figes. L'icone est remplacee par une
+# neuve, jamais au milieu d'une bascule (dossiers de session en cours de deplacement).
+function Restart-DeadTray {
+    if ($script:Switching) { return }
+    $again = Add-RenderDeath
+    Write-Log $(if ($again) { "Affichage en panne : l'icone redemarre" } else { "Affichage en panne : 3 fois en 10 minutes, l'icone s'arrete" })
+    try { $ni.Visible = $false; $hotkey.Clear() } catch {}
+    try { $script:TrayMutex.ReleaseMutex() } catch {}
+    $script:TrayMutex.Dispose()   # sinon la nouvelle se croit en double
+    if ($again) { Start-AppProcess '-Tray' }
+    # Arret net : fermer proprement les fenetres peut rester bloque sur l'affichage mort
+    [Diagnostics.Process]::GetCurrentProcess().Kill()
+}
+
 # Chaque seconde : demande de fermeture ? etat change par la fenetre (compte actif, raccourci) ?
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 1000
 $timer.Add_Tick({
+    if ($script:RenderDead) { Restart-DeadTray; return }
     if ((Get-Date) -ge $script:NextUpdCheck) { $script:NextUpdCheck = (Get-Date).AddHours(3); Start-BgUpdateCheck }
     if ($script:BgUpd -and -not $script:BgUpd.Done) {
         Step-BgUpdateCheck
@@ -509,6 +524,10 @@ $crashes = @()
 while ($true) {
     try { [Windows.Forms.Application]::Run(); break }
     catch {
+        if (Test-RenderDeath $_.Exception) {
+            if (-not $script:RenderDead) { $script:RenderDead = $true; Write-Log "ERREUR rattrapee (icone) : $(Format-CrashInfo $_.Exception)" }
+            Restart-DeadTray; continue
+        }
         Write-Log "ERREUR rattrapee (icone) : $(Format-CrashInfo $_.Exception)"
         $now = Get-Date; $crashes = @(@($crashes) + $now | Where-Object { ($now - $_).TotalSeconds -lt 60 })
         if ($crashes.Count -ge 5) { Write-Log "Icone arretee : 5 erreurs en une minute"; break }

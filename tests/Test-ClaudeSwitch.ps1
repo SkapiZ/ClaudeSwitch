@@ -1448,6 +1448,16 @@ public static class CsTestId {
     Check 'desinstaller depuis l''app : fenetre de l''installeur (confirmation), jamais en essai' ($hb -match 'Install\.ps1' -and $hb -match '-Uninstall' -and $hb -notmatch '-Quiet' -and $hb -match 'CLAUDESWITCH_ROOT')
     Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude'($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
 
+    Write-Host 'Panne d''affichage'
+    $dead = New-Object Runtime.InteropServices.COMException('UCEERR_RENDERTHREADFAILURE', [BitConverter]::ToInt32([byte[]](0x06, 0x04, 0x98, 0x88), 0))
+    Check 'panne reconnue, meme enveloppee dans une autre erreur' ((Test-RenderDeath $dead) -and (Test-RenderDeath (New-Object Exception('x', $dead))))
+    Check 'autre erreur : pas une panne d''affichage' (-not (Test-RenderDeath (New-Object Exception('x'))))
+    Check 'aucune panne au depart' (@(Get-RenderDeaths 1440).Count -eq 0)
+    $r1 = Add-RenderDeath; $r2 = Add-RenderDeath; $r3 = Add-RenderDeath
+    Check 'redemarre deux fois, s''arrete a la troisieme panne en 10 minutes' ($r1 -and $r2 -and -not $r3)
+    [IO.File]::WriteAllText($RenderFile, [string][DateTime]::UtcNow.AddDays(-2).Ticks)
+    Check 'panne ancienne oubliee' (@(Get-RenderDeaths 1440).Count -eq 0 -and (Add-RenderDeath))
+
     Write-Host 'Retrait d''un compte'
     Check 'compte actif protege' ((Throws { Remove-Account (Get-Acc $B.id) }) -like '*compte actif*')
     Check 'compte vide : rien n''est touche' ((Throws { Remove-Account $null }) -eq '' -and (Test-Path $DeskStash))

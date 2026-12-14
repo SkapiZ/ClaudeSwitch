@@ -102,11 +102,36 @@ function Format-CrashInfo($ex) {
     }
     return ($ex.Message -replace '\s+', ' ').Trim() + $where
 }
+# Moteur d'affichage de Windows (WPF) tombe, souvent a cause du pilote graphique : UCEERR_RENDERTHREADFAILURE.
+# Le processus ne peut plus rien dessiner, seul un redemarrage le repare.
+function Test-RenderDeath($ex) {
+    for ($e = $ex; $e; $e = $e.InnerException) { if ($e.HResult -eq 0x88980406 -or $e.Message -match 'UCEERR_RENDERTHREADFAILURE') { return $true } }
+    return $false
+}
+$RenderFile = Join-Path $Root 'affichage.txt'   # dates (UTC) des dernieres pannes d'affichage
+function Get-RenderDeaths([double]$minutes) {
+    $now = [DateTime]::UtcNow
+    $t = @(try { [IO.File]::ReadAllLines($RenderFile) } catch {})
+    return @($t | Where-Object { $_ -match '^\d{15,19}$' } | Where-Object { [Math]::Abs(($now - [DateTime][long]$_).TotalMinutes) -lt $minutes })
+}
+# Note une panne ; $false = trop de pannes de suite, inutile de redemarrer encore
+function Add-RenderDeath {
+    $l = @(Get-RenderDeaths 1440) + [string][DateTime]::UtcNow.Ticks
+    try { [IO.File]::WriteAllLines($RenderFile, [string[]]$l) } catch { return $false }
+    return (@(Get-RenderDeaths 10).Count -lt 3)
+}
 # Filet de securite : une erreur imprevue est notee au journal au lieu de fermer l'app
 function Register-CrashNet([string]$who) {
     $script:CrashWho = $who
+    # Panne d'affichage depuis moins de 24 h : dessin sans la carte graphique
+    if (@(Get-RenderDeaths 1440).Count) {
+        [Windows.Media.RenderOptions]::ProcessRenderMode = [Windows.Interop.RenderMode]::SoftwareOnly
+        Write-Log "Affichage sans la carte graphique ($who) : panne recente"
+    }
     [Windows.Threading.Dispatcher]::CurrentDispatcher.Add_UnhandledException({ param($s, $e)
         $e.Handled = $true
+        # La meme panne revient a chaque dessin : notee une seule fois
+        if (Test-RenderDeath $e.Exception) { if ($script:RenderDead) { return }; $script:RenderDead = $true }
         Write-Log "ERREUR rattrapee ($script:CrashWho) : $(Format-CrashInfo $e.Exception)"
     })
 }
