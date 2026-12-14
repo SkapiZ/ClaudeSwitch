@@ -1451,6 +1451,8 @@ public static class CsTestId {
     Write-Host 'Panne d''affichage'
     $dead = New-Object Runtime.InteropServices.COMException('UCEERR_RENDERTHREADFAILURE', [BitConverter]::ToInt32([byte[]](0x06, 0x04, 0x98, 0x88), 0))
     Check 'panne reconnue, meme enveloppee dans une autre erreur' ((Test-RenderDeath $dead) -and (Test-RenderDeath (New-Object Exception('x', $dead))))
+    Check 'panne reconnue aussi en "memoire insuffisante"' ((Test-RenderDeath (New-Object OutOfMemoryException)) -and (Test-RenderDeath (New-Object Exception('x', (New-Object OutOfMemoryException)))))
+    Check 'etat de la memoire lisible pour le journal' ((Get-MemoryInfo) -match '^app \d+ Mo, \d+ handles ; PC : \d+ Mo')
     Check 'autre erreur : pas une panne d''affichage' (-not (Test-RenderDeath (New-Object Exception('x'))))
     Check 'aucune panne au depart' (@(Get-RenderDeaths 1440).Count -eq 0)
     $r1 = Add-RenderDeath; $r2 = Add-RenderDeath; $r3 = Add-RenderDeath

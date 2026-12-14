@@ -1,14 +1,14 @@
 {
-    "version": "1.52.4",
+    "version": "1.52.5",
     "importance": "normal",
-    "notes": "• Si l'affichage de Windows plante, l'icône et le compagnon redémarrent tout seuls au lieu de rester figés",
+    "notes": "• L'icône et le compagnon redémarrent aussi quand la panne d'affichage est signalée comme « Mémoire insuffisante »",
     "sha256": {
-        "ClaudeSwitch.ps1": "9F005601C451FB588FF37F040089A0133B3F4A86CA5CBD6F842FBDE70276E2D9",
+        "ClaudeSwitch.ps1": "B2D148557189A8D7127734D0ED745FF47BFCF6861E60827E489C17AB75F35160",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "072DF1C66949EFDACE919BF993EE064C85DAB3BDB8974F2FC9E1B3E27BE267BD",
         "ClaudeSwitch.Compagnon.ps1": "1FEDFE33F55C04788D89B991216611B6C665D4D7DA0E509FBA29F107F86C92FB",
         "ClaudeSwitch.Duo.ps1": "1190C554B37FD2BB28DCA2C9DE6184AF2B866EA2908D6960B4D079922A8B661A",
-        "ClaudeSwitch.Icone.ps1": "036F622CA79DF6AD156D9E10481CAB4F5F187A2D9CD6A0908BBDB10106746917",
+        "ClaudeSwitch.Icone.ps1": "3088AED11FACF5760E1776A27377A5382D382B95D0F6ABE994A3CF4C86DED42B",
         "ClaudeSwitch.xaml": "330D94B8AAFE7934AEBD496C59B0C25A55A31E2C546B736121979D041CDB43AB",
         "ClaudeSwitch.lang.json": "3BCAB9632AA9EFB84F867DC581372EA42F3B3E88E82657B0BBFA6A6BCE5F5A85",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• Si l'affichage de Windows plante, l'icône et le compagnon redémarrent tout seuls au lieu de rester figés",
-        "en": "• If Windows graphics crash, the tray icon and companion restart on their own instead of staying frozen",
-        "es": "• Si falla la pantalla de Windows, el icono y el compañero se reinician solos en vez de quedarse congelados",
-        "de": "• Stürzt die Windows-Anzeige ab, starten Symbol und Begleiter von selbst neu, statt eingefroren zu bleiben",
-        "pt": "• Se a apresentação gráfica do Windows falhar, o ícone e o companheiro reiniciam sozinhos em vez de ficarem bloqueados",
-        "pt-BR": "• Se a exibição do Windows falhar, o ícone e o companheiro reiniciam sozinhos em vez de ficarem travados",
-        "it": "• Se la grafica di Windows si blocca, l'icona e il compagno si riavviano da soli invece di restare bloccati",
-        "nl": "• Als de Windows-weergave crasht, starten het pictogram en de metgezel vanzelf opnieuw in plaats van vast te lopen"
+        "fr": "• L'icône et le compagnon redémarrent aussi quand la panne d'affichage est signalée comme « Mémoire insuffisante »",
+        "en": "• The tray icon and companion now also restart when the graphics crash is reported as “Insufficient memory”",
+        "es": "• El icono y el compañero también se reinician cuando el fallo de pantalla se indica como «Memoria insuficiente»",
+        "de": "• Symbol und Begleiter starten jetzt auch neu, wenn der Anzeigefehler als „Nicht genügend Arbeitsspeicher“ gemeldet wird",
+        "pt": "• O ícone e o companheiro também reiniciam quando a falha gráfica é indicada como «Memória insuficiente»",
+        "pt-BR": "• O ícone e o companheiro também reiniciam quando a falha de exibição aparece como “Memória insuficiente”",
+        "it": "• L'icona e il compagno si riavviano anche quando il blocco della grafica è segnalato come «Memoria insufficiente»",
+        "nl": "• Het pictogram en de metgezel starten nu ook opnieuw als de weergavefout wordt gemeld als ‘Onvoldoende geheugen’"
     },
     "history": [
+        {
+            "version": "1.52.5",
+            "date": "2026-12-14",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] L'icône et le compagnon redémarrent aussi quand la panne d'affichage est signalée comme « Mémoire insuffisante »",
+                "en": "[fix] The tray icon and companion now also restart when the graphics crash is reported as “Insufficient memory”",
+                "es": "[fix] El icono y el compañero también se reinician cuando el fallo de pantalla se indica como «Memoria insuficiente»",
+                "de": "[fix] Symbol und Begleiter starten jetzt auch neu, wenn der Anzeigefehler als „Nicht genügend Arbeitsspeicher“ gemeldet wird",
+                "pt": "[fix] O ícone e o companheiro também reiniciam quando a falha gráfica é indicada como «Memória insuficiente»",
+                "pt-BR": "[fix] O ícone e o companheiro também reiniciam quando a falha de exibição aparece como “Memória insuficiente”",
+                "it": "[fix] L'icona e il compagno si riavviano anche quando il blocco della grafica è segnalato come «Memoria insufficiente»",
+                "nl": "[fix] Het pictogram en de metgezel starten nu ook opnieuw als de weergavefout wordt gemeld als ‘Onvoldoende geheugen’"
+            }
+        },
         {
             "version": "1.52.4",
             "date": "2026-12-14",

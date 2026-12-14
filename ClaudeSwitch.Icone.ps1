@@ -435,6 +435,7 @@ function Restart-DeadTray {
     if ($script:Switching) { return }
     $again = Add-RenderDeath
     Write-Log $(if ($again) { "Affichage en panne : l'icone redemarre" } else { "Affichage en panne : 3 fois en 10 minutes, l'icone s'arrete" })
+    Write-Log "Memoire : $(Get-MemoryInfo)"
     try { $ni.Visible = $false; $hotkey.Clear() } catch {}
     try { $script:TrayMutex.ReleaseMutex() } catch {}
     $script:TrayMutex.Dispose()   # sinon la nouvelle se croit en double

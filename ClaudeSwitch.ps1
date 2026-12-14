@@ -103,10 +103,19 @@ function Format-CrashInfo($ex) {
     return ($ex.Message -replace '\s+', ' ').Trim() + $where
 }
 # Moteur d'affichage de Windows (WPF) tombe, souvent a cause du pilote graphique : UCEERR_RENDERTHREADFAILURE.
+# La meme panne sort aussi en "Memoire insuffisante" (OutOfMemoryException), selon l'endroit ou WPF la voit.
 # Le processus ne peut plus rien dessiner, seul un redemarrage le repare.
 function Test-RenderDeath($ex) {
-    for ($e = $ex; $e; $e = $e.InnerException) { if ($e.HResult -eq 0x88980406 -or $e.Message -match 'UCEERR_RENDERTHREADFAILURE') { return $true } }
+    for ($e = $ex; $e; $e = $e.InnerException) { if ($e -is [OutOfMemoryException] -or $e.HResult -eq 0x88980406 -or $e.Message -match 'UCEERR_RENDERTHREADFAILURE') { return $true } }
     return $false
+}
+# Pour le journal : est-ce nous, ou tout le PC, qui manque de memoire ?
+function Get-MemoryInfo {
+    try {
+        $p = [Diagnostics.Process]::GetCurrentProcess()
+        $os = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 3 -ErrorAction Stop
+        return "app $([int]($p.PrivateMemorySize64 / 1MB)) Mo, $($p.HandleCount) handles ; PC : $([int]($os.FreePhysicalMemory / 1KB)) Mo de RAM libres, $([int]($os.FreeVirtualMemory / 1KB)) Mo avec le fichier d'echange"
+    } catch { return 'inconnue' }
 }
 $RenderFile = Join-Path $Root 'affichage.txt'   # dates (UTC) des dernieres pannes d'affichage
 function Get-RenderDeaths([double]$minutes) {
