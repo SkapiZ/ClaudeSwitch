@@ -286,6 +286,31 @@ try {
     Check 'aucune jonction dans la sauvegarde' (@(Get-ChildItem (Get-ChildItem $BackupRoot -Directory -Filter 'code-supprime-Carol-*')[0].FullName -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -eq 0)
     Set-ShareHistory $false
 
+    Write-Host 'Dossiers Claude Code hors d''AppData'
+    $keepOld = $OldCodeRoot; $keepNew = $CodeRoot; $keepActive = $script:State.codeActive; $keepSw = $script:State.settings.switchCode
+    $OldCodeRoot = Join-Path $tmp 'ancien-code'; $CodeRoot = Join-Path $tmp 'profil\.claudeswitch\code'
+    $M = Add-Account 'Mia' '' '' $false; $N = Add-Account 'Noa' '' '' $false
+    Check 'nouveau compte : dossier hors d''AppData' ($M.codeDir -eq (Join-Path $CodeRoot $M.id))
+    $mOld = Join-Path $OldCodeRoot $M.id; $mNew = Join-Path $CodeRoot $M.id
+    $M.codeDir = $mOld; $N.codeDir = Join-Path $OldCodeRoot $N.id
+    New-Item -ItemType Directory -Force -Path $mOld, $N.codeDir, (Join-Path $tmp 'commun-m\p1') | Out-Null
+    Set-Content (Join-Path $mOld 'reglage.txt') 'mia'; Set-Content (Join-Path $N.codeDir 'ouvert.txt') 'noa'
+    New-Item -ItemType Junction -Path (Join-Path $mOld 'projects') -Target (Join-Path $tmp 'commun-m') | Out-Null
+    $script:State.codeActive = $M.id; $script:State.settings.switchCode = $true; $script:FakeEnv = ''; Save-State
+    $busy = [IO.File]::Open((Join-Path $N.codeDir 'ouvert.txt'), 'Open', 'Read', 'None')
+    try { Move-CodeDirs } finally { $busy.Dispose() }
+    Check 'dossier du compte deplace' ((Get-Acc $M.id).codeDir -eq $mNew -and (Test-Path (Join-Path $mNew 'reglage.txt')) -and -not (Test-Junction $mNew))
+    Check 'lien vers l''historique commun garde' ((Test-Junction (Join-Path $mNew 'projects')) -and (Test-Path (Join-Path $mNew 'projects\p1')))
+    Check 'ancien chemin encore valable' ((Test-Junction $mOld) -and (Test-Path (Join-Path $mOld 'reglage.txt')))
+    Check 'compte actif : variable mise a jour' ($script:FakeEnv -eq $mNew)
+    Check 'fichier ouvert : compte laisse en place' ((Get-Acc $N.id).codeDir -eq (Join-Path $OldCodeRoot $N.id) -and (Test-Path (Join-Path $OldCodeRoot "$($N.id)\ouvert.txt")))
+    Move-CodeDirs
+    Check 'fichier libere : deplace au passage suivant' ((Get-Acc $N.id).codeDir -eq (Join-Path $CodeRoot $N.id) -and (Test-Path (Join-Path $CodeRoot "$($N.id)\ouvert.txt")))
+    $script:State.codeActive = $keepActive; $script:State.settings.switchCode = $keepSw; Save-State
+    Remove-Account (Get-Acc $M.id); Remove-Account (Get-Acc $N.id)
+    Check 'compte retire : ancien lien retire, historique commun intact' (-not (Test-Path $mNew) -and -not (Get-Item $mOld -Force -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $tmp 'commun-m\p1')))
+    $OldCodeRoot = $keepOld; $CodeRoot = $keepNew
+
     Write-Host 'Signature des mises a jour'
     $kTest = New-Object Security.Cryptography.RSACryptoServiceProvider(2048); $kOther = New-Object Security.Cryptography.RSACryptoServiceProvider(2048)
     $pubTest = @($kTest.ToXmlString($false))
@@ -1421,6 +1446,7 @@ public static class CsTestId {
     $ol = $wsh.CreateShortcut((Join-Path $sb 'Bureau\Mon Claude Switch.lnk')); $ol.TargetPath = 'powershell.exe'; $ol.Arguments = "-File `"$oldApp\ClaudeSwitch.ps1`""; $ol.Save()
     [IO.File]::WriteAllText((Join-Path $sb 'data\state.json'), '{"accounts":[]}')
     [IO.File]::WriteAllText((Join-Path $sb '.claude\claudeswitch-usage.json'), '{}')
+    New-Item -ItemType File -Force -Path (Join-Path $sb '.claudeswitch\code\a1\.claude.json') -Value '{}' | Out-Null
     $newApp = Join-Path $sb 'Apps\ClaudeSwitch'
     $env:CLAUDESWITCH_INSTALL_TEST = $sb
     try {
@@ -1431,13 +1457,13 @@ public static class CsTestId {
         Check 'reinstallation ailleurs : nouvelle copie, retenue dans les applis' ((Test-Path (Join-Path $newApp 'ClaudeSwitch.Duo.ps1')) -and $reg -eq [IO.Path]::GetFullPath($newApp)) $reg
         Check 'reinstallation : ancienne copie retiree, dossier compris' (-not (Test-Path $oldApp))
         Check 'reinstallation : ancien raccourci (meme renomme) remplace par les nouveaux' ($lnks -notcontains 'Mon Claude Switch.lnk' -and $lnks.Count -eq 3 -and ($wsh.CreateShortcut((Join-Path $sb 'Bureau\Claude Switch.lnk')).Arguments -like "*$([IO.Path]::GetFullPath($newApp))\ClaudeSwitch.ps1*")) ($lnks -join ', ')
-        Check 'reinstallation : comptes et reglages gardes' (Test-Path (Join-Path $sb 'data\state.json'))
+        Check 'reinstallation : comptes et reglages gardes' ((Test-Path (Join-Path $sb 'data\state.json')) -and (Test-Path (Join-Path $sb '.claudeswitch\code\a1\.claude.json')))
         for ($i = 0; $i -lt 40 -and (Test-Path $dlApp); $i++) { Start-Sleep -Milliseconds 250 }
         Check 'reinstallation : dossier telecharge retire' (-not (Test-Path $dlApp))
         & $psx -NoProfile -ExecutionPolicy Bypass -File (Join-Path $newApp 'Install.ps1') -Uninstall -Quiet -Purge
         for ($i = 0; $i -lt 40 -and (Test-Path $newApp); $i++) { Start-Sleep -Milliseconds 250 }
         $rest = @(Get-ChildItem $sb -Recurse -Force | Where-Object { -not $_.PSIsContainer } | ForEach-Object { $_.FullName.Substring($sb.Length) })
-        Check 'desinstallation complete : plus aucun fichier de l''app, ni donnees, ni raccourci' ($rest.Count -eq 0 -and -not (Test-Path $newApp) -and -not (Test-Path (Join-Path $sb 'data'))) ($rest -join ', ')
+        Check 'desinstallation complete : plus aucun fichier de l''app, ni donnees, ni raccourci' ($rest.Count -eq 0 -and -not (Test-Path $newApp) -and -not (Test-Path (Join-Path $sb 'data')) -and -not (Test-Path (Join-Path $sb '.claudeswitch'))) ($rest -join ', ')
         Check 'desinstallation complete : retiree des applis de Windows' (-not (Test-Path 'HKCU:\Software\ClaudeSwitchTest\Uninstall'))
     } finally {
         Remove-Item Env:\CLAUDESWITCH_INSTALL_TEST -ErrorAction SilentlyContinue
@@ -1446,7 +1472,7 @@ public static class CsTestId {
     $appSrc = Get-Content (Join-Path $PSScriptRoot '..\ClaudeSwitch.ps1') -Raw -Encoding UTF8
     $hb = $appSrc.Substring($appSrc.IndexOf('$ui.BtnUninstall.Add_Click')); $hb = $hb.Substring(0, $hb.IndexOf("`n})"))
     Check 'desinstaller depuis l''app : fenetre de l''installeur (confirmation), jamais en essai' ($hb -match 'Install\.ps1' -and $hb -match '-Uninstall' -and $hb -notmatch '-Quiet' -and $hb -match 'CLAUDESWITCH_ROOT')
-    Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude'($instSrc -match 'rmdir /s /q `"\$dataDir`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$dataDir')
+    Check 'tout supprimer : rmdir, qui ne suit pas les jonctions vers ~\.claude'($instSrc -match 'foreach \(\$d in \$dataDir, \$codeData\)' -and $instSrc -match 'rmdir /s /q `"\$d`"' -and $instSrc -notmatch 'Remove-Item[^\r\n]*\$(dataDir|codeData)')
 
     Write-Host 'Panne d''affichage'
     $dead = New-Object Runtime.InteropServices.COMException('UCEERR_RENDERTHREADFAILURE', [BitConverter]::ToInt32([byte[]](0x06, 0x04, 0x98, 0x88), 0))

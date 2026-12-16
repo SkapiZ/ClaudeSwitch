@@ -1,9 +1,9 @@
 {
-    "version": "1.52.5",
+    "version": "1.52.6",
     "importance": "normal",
-    "notes": "• L'icône et le compagnon redémarrent aussi quand la panne d'affichage est signalée comme « Mémoire insuffisante »",
+    "notes": "• Les conversations Claude Code dans un nouveau projet sont bien enregistrées, même avec l'historique partagé entre comptes. La correction s'applique au prochain changement de compte",
     "sha256": {
-        "ClaudeSwitch.ps1": "B2D148557189A8D7127734D0ED745FF47BFCF6861E60827E489C17AB75F35160",
+        "ClaudeSwitch.ps1": "1CE16BA29C3EC1B5D43AAF18B5A48553A89E8B321051C844B462E8DB27A25B0C",
         "ClaudeSwitch.Updates.ps1": "5E87189AAF70C5C7291CA6B4F6B3C0DED19ED870E2313B3F00726DFF441663AE",
         "ClaudeSwitch.Sessions.ps1": "072DF1C66949EFDACE919BF993EE064C85DAB3BDB8974F2FC9E1B3E27BE267BD",
         "ClaudeSwitch.Compagnon.ps1": "1FEDFE33F55C04788D89B991216611B6C665D4D7DA0E509FBA29F107F86C92FB",
@@ -13,7 +13,7 @@
         "ClaudeSwitch.lang.json": "3BCAB9632AA9EFB84F867DC581372EA42F3B3E88E82657B0BBFA6A6BCE5F5A85",
         "ClaudeSwitch.ico": "8C3112AE427B1ED2102688F638790E2003E9161025693CF5DBB104BF21C0DDDA",
         "ClaudeSwitch.png": "98D1F0FBE07C5ABC19C38A8B8F45A6B6D5A2B8E43506A39396A32AC076250E83",
-        "Install.ps1": "DC2DAACA7561A4B083F462C36E007806862B60244224477B18E6A75703694E74",
+        "Install.ps1": "3BDBC81560D6B999CAE1973976708EE910B577F63D0FA014E5A37B36944833A6",
         "Rollback.ps1": "B6D7BAA6AA6DD3BE38115A016E4AD52CE0E433A17954964B20E21BB1B4E4F470",
         "Installer.cmd": "CB963155C25474B0CA927ABEA0C3C71CA5D92FF3AB9D58462BB4C5156A2E432F",
         "Désinstaller.cmd": "C1ADD58D4878C2BA66DAC2D4AC70379D543D6D734BE7DBFC636FD3629A4D792D",
@@ -38,16 +38,31 @@
         "update.json"
     ],
     "notesI18n": {
-        "fr": "• L'icône et le compagnon redémarrent aussi quand la panne d'affichage est signalée comme « Mémoire insuffisante »",
-        "en": "• The tray icon and companion now also restart when the graphics crash is reported as “Insufficient memory”",
-        "es": "• El icono y el compañero también se reinician cuando el fallo de pantalla se indica como «Memoria insuficiente»",
-        "de": "• Symbol und Begleiter starten jetzt auch neu, wenn der Anzeigefehler als „Nicht genügend Arbeitsspeicher“ gemeldet wird",
-        "pt": "• O ícone e o companheiro também reiniciam quando a falha gráfica é indicada como «Memória insuficiente»",
-        "pt-BR": "• O ícone e o companheiro também reiniciam quando a falha de exibição aparece como “Memória insuficiente”",
-        "it": "• L'icona e il compagno si riavviano anche quando il blocco della grafica è segnalato come «Memoria insufficiente»",
-        "nl": "• Het pictogram en de metgezel starten nu ook opnieuw als de weergavefout wordt gemeld als ‘Onvoldoende geheugen’"
+        "fr": "• Les conversations Claude Code dans un nouveau projet sont bien enregistrées, même avec l'historique partagé entre comptes. La correction s'applique au prochain changement de compte",
+        "en": "• Claude Code conversations in a new project are now saved properly, even with history shared between accounts. The fix applies the next time you switch accounts",
+        "es": "• Las conversaciones de Claude Code en un proyecto nuevo se guardan bien, incluso con el historial compartido entre cuentas. La corrección se aplica en el próximo cambio de cuenta",
+        "de": "• Claude-Code-Unterhaltungen in einem neuen Projekt werden richtig gespeichert, auch bei geteiltem Verlauf zwischen Konten. Die Korrektur greift beim nächsten Kontowechsel",
+        "pt": "• As conversas do Claude Code num projeto novo ficam bem guardadas, mesmo com o histórico partilhado entre contas. A correção aplica-se na próxima mudança de conta",
+        "pt-BR": "• As conversas do Claude Code em um projeto novo são salvas corretamente, mesmo com o histórico compartilhado entre contas. A correção vale a partir da próxima troca de conta",
+        "it": "• Le conversazioni di Claude Code in un nuovo progetto vengono salvate correttamente, anche con la cronologia condivisa tra account. La correzione si applica al prossimo cambio di account",
+        "nl": "• Claude Code-gesprekken in een nieuw project worden goed opgeslagen, ook met gedeelde geschiedenis tussen accounts. De oplossing geldt vanaf de volgende accountwissel"
     },
     "history": [
+        {
+            "version": "1.52.6",
+            "date": "2026-12-16",
+            "importance": "normal",
+            "notes": {
+                "fr": "[fix] Les conversations Claude Code dans un nouveau projet sont bien enregistrées, même avec l'historique partagé entre comptes. La correction s'applique au prochain changement de compte",
+                "en": "[fix] Claude Code conversations in a new project are now saved properly, even with history shared between accounts. The fix applies the next time you switch accounts",
+                "es": "[fix] Las conversaciones de Claude Code en un proyecto nuevo se guardan bien, incluso con el historial compartido entre cuentas. La corrección se aplica en el próximo cambio de cuenta",
+                "de": "[fix] Claude-Code-Unterhaltungen in einem neuen Projekt werden richtig gespeichert, auch bei geteiltem Verlauf zwischen Konten. Die Korrektur greift beim nächsten Kontowechsel",
+                "pt": "[fix] As conversas do Claude Code num projeto novo ficam bem guardadas, mesmo com o histórico partilhado entre contas. A correção aplica-se na próxima mudança de conta",
+                "pt-BR": "[fix] As conversas do Claude Code em um projeto novo são salvas corretamente, mesmo com o histórico compartilhado entre contas. A correção vale a partir da próxima troca de conta",
+                "it": "[fix] Le conversazioni di Claude Code in un nuovo progetto vengono salvate correttamente, anche con la cronologia condivisa tra account. La correzione si applica al prossimo cambio di account",
+                "nl": "[fix] Claude Code-gesprekken in een nieuw project worden goed opgeslagen, ook met gedeelde geschiedenis tussen accounts. De oplossing geldt vanaf de volgende accountwissel"
+            }
+        },
         {
             "version": "1.52.5",
             "date": "2026-12-14",

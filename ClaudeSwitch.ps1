@@ -47,7 +47,11 @@ try {
 $Root       = $(if ($env:CLAUDESWITCH_ROOT) { $env:CLAUDESWITCH_ROOT } else { Join-Path $env:LOCALAPPDATA 'ClaudeSwitch' })
 $StateFile  = Join-Path $Root 'state.json'
 $DeskStash  = Join-Path $Root 'desktop'
-$CodeRoot   = Join-Path $Root 'code'
+# Dossiers Claude Code des comptes : hors d'AppData. Claude Desktop est un paquet Windows (MSIX) : a travers
+# une jonction placee dans AppData\Local, il ne peut creer aucun sous-dossier (et Windows ne renvoie pas
+# d'erreur). Une conversation dans un nouveau projet n'etait alors pas enregistree.
+$OldCodeRoot = Join-Path $Root 'code'   # versions <= 1.52.5, voir Move-CodeDirs
+$CodeRoot   = $(if ($env:CLAUDESWITCH_ROOT) { $OldCodeRoot } else { Join-Path $env:USERPROFILE '.claudeswitch\code' })
 $BackupRoot = Join-Path $Root 'backups'
 $AvatarRoot = Join-Path $Root 'avatars'
 $LogFile    = Join-Path $Root 'switch.log'
@@ -793,7 +797,42 @@ function Set-CodeEnv([string]$dir) {
     [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $v, 'Process')
 }
 
+# Sort d'AppData les dossiers Claude Code crees par les versions <= 1.52.5 (voir $CodeRoot). C'est un simple
+# changement de nom : tout passe, ou rien (fichier ouvert : on reessaie a la prochaine bascule). Une jonction
+# reste a l'ancien endroit pour les terminaux deja ouverts et les chemins notes par Claude Code.
+function Move-CodeDirs {
+    if ($OldCodeRoot -eq $CodeRoot) { return }
+    foreach ($a in @($script:State.accounts)) {
+        $old = Join-Path $OldCodeRoot $a.id; $new = Join-Path $CodeRoot $a.id
+        if (-not $a.codeDir -or ([string]$a.codeDir).TrimEnd('\') -ne $old) { continue }
+        try {
+            if ((Test-Path -LiteralPath $old) -and -not (Test-Junction $old)) {
+                if (Test-Path -LiteralPath $new) { throw "$new existe deja" }
+                New-Item -ItemType Directory -Force -Path $CodeRoot | Out-Null
+                [IO.Directory]::Move($old, $new)
+            }
+            $a.codeDir = $new
+            Save-State
+            if ($script:State.settings.switchCode -and $script:State.codeActive -eq $a.id) { Set-CodeEnv $new }
+            Write-Log "Dossier Claude Code de $($a.name) : $old -> $new"
+        } catch { Write-Log "Dossier Claude Code de $($a.name) pas encore deplace : $($_.Exception.Message)"; continue }
+        try { if ((Test-Path -LiteralPath $new) -and -not (Test-Path -LiteralPath $old)) { New-Item -ItemType Junction -Path $old -Target $new | Out-Null } }
+        catch { Write-Log "Lien $old : $_" }
+    }
+}
+
+# Au demarrage de l'app : seulement si aucun Claude ne tourne et qu'aucune bascule n'est en cours
+function Start-CodeDirsMove {
+    if ($OldCodeRoot -eq $CodeRoot -or @(Get-Process -Name 'claude' -ErrorAction SilentlyContinue).Count) { return }
+    $lock = New-Object Threading.Mutex($false, 'Local\ClaudeSwitchSwitching'); $got = $false
+    try {
+        try { $got = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }
+        if ($got) { [void](Sync-State); Move-CodeDirs }
+    } finally { if ($got) { $lock.ReleaseMutex() }; $lock.Dispose() }
+}
+
 function Switch-Code($target) {
+    Move-CodeDirs   # Claude est ferme a ce moment d'une bascule
     $dir = Get-CodeDir $target
     if (-not (Get-Setting 'shareCode' $true) -and $target.codeDir -and -not (Test-Path $target.codeDir)) {
         # Reglages non partages : copie unique a la creation du compte
@@ -1048,6 +1087,8 @@ function Remove-Account($acc) {
         try {
             foreach ($l in @(Get-ChildItem $acc.codeDir -Force -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })) { [IO.Directory]::Delete($l.FullName) }
             Move-ToBackup $acc.codeDir "code-supprime-$safe"
+            $link = Join-Path $OldCodeRoot $acc.id   # jonction laissee par Move-CodeDirs
+            if (Test-Junction $link) { [IO.Directory]::Delete($link) }
         } catch { Write-Log "Dossier Claude Code de $($acc.name) : $_" }
     }
     Get-ChildItem $AvatarRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -eq $acc.id -or $_.BaseName -eq "$($acc.id)-src" } | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -1096,6 +1137,7 @@ function Import-Legacy {
 
 if (-not $env:CLAUDESWITCH_ROOT) { try { Import-Legacy } catch { Write-Log "Import ancienne version : $_" } }
 try { Convert-HistorySetting } catch { Write-Log "Historique commun (ancien reglage) : $_" }
+try { Start-CodeDirsMove } catch { Write-Log "Dossiers Claude Code : $_" }
 
 . (Get-AppPart 'ClaudeSwitch.Updates.ps1')
 

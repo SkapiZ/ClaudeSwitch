@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $src        = $PSScriptRoot
 $defaultDir = Join-Path $env:LOCALAPPDATA 'Programs\ClaudeSwitch'
 $dataDir    = Join-Path $env:LOCALAPPDATA 'ClaudeSwitch'
+$codeData   = Join-Path $env:USERPROFILE '.claudeswitch'   # dossiers Claude Code des comptes (hors d'AppData)
 $regKey     = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ClaudeSwitch'
 $psExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $desk       = [Environment]::GetFolderPath('Desktop')
@@ -21,7 +22,7 @@ $codeHome   = Join-Path $env:USERPROFILE '.claude'
 # les reglages de Windows et de Claude Code ne sont jamais touches, et l'app n'est pas lancee a la fin.
 $sandbox = $env:CLAUDESWITCH_INSTALL_TEST
 if ($sandbox) {
-    $defaultDir = Join-Path $sandbox 'Programs\ClaudeSwitch'; $dataDir = Join-Path $sandbox 'data'
+    $defaultDir = Join-Path $sandbox 'Programs\ClaudeSwitch'; $dataDir = Join-Path $sandbox 'data'; $codeData = Join-Path $sandbox '.claudeswitch'
     $regKey = 'HKCU:\Software\ClaudeSwitchTest\Uninstall'
     $desk = Join-Path $sandbox 'Bureau'; $menu = Join-Path $sandbox 'Menu'; $startup = Join-Path $sandbox 'Demarrage'; $codeHome = Join-Path $sandbox '.claude'
 }
@@ -68,7 +69,7 @@ function Get-InstallTarget([string]$picked) {
 # '' si on peut installer dans $target, sinon la cle du texte qui explique pourquoi
 function Test-InstallTarget([string]$target) {
     if (-not $target -or -not [IO.Path]::IsPathRooted($target) -or $target.StartsWith('\\')) { return 'inst.err.write' }
-    if ((Test-SamePath $target $dataDir) -or (Test-Inside $target $dataDir)) { return 'inst.err.data' }
+    if ((Test-SamePath $target $dataDir) -or (Test-Inside $target $dataDir) -or (Test-SamePath $target $codeData) -or (Test-Inside $target $codeData)) { return 'inst.err.data' }
     if ((Test-Inside $target $src) -and -not (Test-SamePath $target $src)) { return 'inst.err.src' }
     try {
         New-Item -ItemType Directory -Force -Path $target | Out-Null
@@ -205,7 +206,7 @@ function Remove-AppTraces([switch]$KeepRegistration) {
     if ($sandbox) { if (-not $KeepRegistration) { Remove-Item $regKey -Recurse -Force -ErrorAction SilentlyContinue }; return }
     # Compte Claude Code : seulement s'il pointe vers un compte de l'app (jamais un reglage a soi)
     $cfg = [Environment]::GetEnvironmentVariable('CLAUDE_CONFIG_DIR', 'User')
-    if ($cfg -and ((Test-SamePath $cfg $dataDir) -or (Test-Inside $cfg $dataDir))) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User') }
+    if ($cfg -and ((Test-SamePath $cfg $dataDir) -or (Test-Inside $cfg $dataDir) -or (Test-Inside $cfg $codeData))) { [Environment]::SetEnvironmentVariable('CLAUDE_CONFIG_DIR', $null, 'User') }
     $keys = @('HKCU:\Software\Classes\AppUserModelId\ClaudeSwitch.App', 'HKCU:\Software\Classes\claudeswitch')
     if (-not $KeepRegistration) { $keys += $regKey }
     foreach ($k in $keys) { Remove-Item $k -Recurse -Force -ErrorAction SilentlyContinue }
@@ -217,11 +218,18 @@ function Remove-AppTraces([switch]$KeepRegistration) {
 # PowerShell 5.1 qui pourrait vider ~\.claude. Renvoie $true si tout est parti.
 function Remove-AppData {
     Remove-Item -LiteralPath (Join-Path $codeHome 'claudeswitch-usage.json') -Force -ErrorAction SilentlyContinue
-    for ($i = 0; $i -lt 6 -and (Test-Path -LiteralPath $dataDir); $i++) {
-        if ($i) { Start-Sleep -Milliseconds 700 }
-        cmd.exe /c "rmdir /s /q `"$dataDir`" 2>nul" | Out-Null
+    foreach ($d in $dataDir, $codeData) {
+        for ($i = 0; $i -lt 6 -and (Test-Path -LiteralPath $d); $i++) {
+            if ($i) { Start-Sleep -Milliseconds 700 }
+            cmd.exe /c "rmdir /s /q `"$d`" 2>nul" | Out-Null
+        }
     }
-    return (-not (Test-Path -LiteralPath $dataDir))
+    return (-not (Test-Path -LiteralPath $dataDir) -and -not (Test-Path -LiteralPath $codeData))
+}
+# Dossiers de donnees presents, pour les messages
+function Get-DataText([string]$sep) {
+    $d = @($dataDir, $codeData | Where-Object { Test-Path -LiteralPath $_ })
+    return $(if ($d) { $d -join $sep } else { $dataDir })
 }
 
 # ---------------------------------------------------------------------
@@ -296,13 +304,13 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
             $u.CleanHint.Text = $leftovers -join "`n"
         } else { $u.CleanBox.Visibility = $u.CleanHint.Visibility = 'Collapsed' }
         # Version deja installee : remplacee proprement ; option pour repartir de zero
-        $hasData = Test-Path -LiteralPath $dataDir
+        $hasData = (Test-Path -LiteralPath $dataDir) -or (Test-Path -LiteralPath $codeData)
         if ($existing -or $hasData) {
             $u.ExistingText.Text = $(if ($existing) {
                 (@($existing | ForEach-Object { (Tx 'inst.existing' 'Claude Switch {0} est déjà installé dans {1} : il sera remplacé proprement.') -f $(if ($_.Version) { $_.Version } else { '?' }), $_.Dir })) -join "`n"
             } else { Tx 'inst.existing.data' 'Des réglages d''une ancienne installation sont encore sur ce PC.' })
             $u.FreshBox.Content = Tx 'inst.fresh' 'Repartir de zéro'
-            $u.FreshHint.Text = (Tx 'inst.fresh.hint' 'Efface aussi les comptes enregistrés, les sauvegardes, les réglages et le journal de l''ancienne installation ({0}). Sinon, ils sont gardés.') -f $dataDir
+            $u.FreshHint.Text = (Tx 'inst.fresh.hint' 'Efface aussi les comptes enregistrés, les sauvegardes, les réglages et le journal de l''ancienne installation ({0}). Sinon, ils sont gardés.') -f (Get-DataText ', ')
             if (-not $hasData) { $u.FreshBox.Visibility = $u.FreshHint.Visibility = 'Collapsed' }
         } else { $u.ExistingPart.Visibility = 'Collapsed' }
         $u.BtnBrowse.Add_Click({
@@ -330,7 +338,7 @@ function Show-InstallDialog([string]$mode, [string]$target, [string[]]$leftovers
         $u.UnText.Text = Tx 'inst.un.text' "L'app, ses raccourcis et son icône près de l'horloge vont être retirés."
         $u.PurgeBox.Content = Tx 'inst.un.purge' 'Tout supprimer'
         $u.PurgeBox.IsChecked = $true
-        $u.PurgeHint.Text = (Tx 'inst.un.purge.hint' 'Retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal ({0}).') -f $dataDir
+        $u.PurgeHint.Text = (Tx 'inst.un.purge.hint' 'Retire aussi les comptes enregistrés, les sauvegardes, les réglages et le journal ({0}).') -f (Get-DataText ', ')
         $u.BtnGo.Content = Tx 'inst.un.go' 'Désinstaller'
         $u.BtnGo.Add_Click({ $res.Ok = $true; $res.Purge = [bool]$u.PurgeBox.IsChecked; $w.Close() })
     }
@@ -387,8 +395,8 @@ if ($Uninstall) {
     if ((Test-Path -LiteralPath $dir) -and -not (Test-Path -LiteralPath (Join-Path $dir '.git'))) { $later += @(Get-AppFiles $dir); $laterDirs += $dir }
     Start-LaterCleanup $later @() $laterDirs
     if ($Quiet) { exit }
-    $msg = $(if (-not $Purge) { (Tx 'inst.uninstalled' "Claude Switch est désinstallé.`n`nTes sessions sont toujours dans :`n{0}`n(supprime ce dossier si tu n'en as plus besoin).") -f $dataDir }
-        elseif ($left) { (Tx 'inst.purge.left' "Claude Switch est désinstallé.`n`nCertains fichiers sont encore utilisés et sont restés dans :`n{0}") -f $dataDir }
+    $msg = $(if (-not $Purge) { (Tx 'inst.uninstalled' "Claude Switch est désinstallé.`n`nTes sessions sont toujours dans :`n{0}`n(supprime ce dossier si tu n'en as plus besoin).") -f (Get-DataText "`n") }
+        elseif ($left) { (Tx 'inst.purge.left' "Claude Switch est désinstallé.`n`nCertains fichiers sont encore utilisés et sont restés dans :`n{0}") -f (Get-DataText "`n") }
         else { Tx 'inst.purged' 'Claude Switch est désinstallé, et toutes ses données ont été supprimées.' })
     $shell.Popup($msg, 0, 'Claude Switch', 64) | Out-Null
     exit
